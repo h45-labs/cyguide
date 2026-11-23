@@ -4,11 +4,11 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
+from ether.graph.store import GraphStore
 
 from cyguide.engine.learning import LearningSession
 from cyguide.engine.power_facade import PowerWorkspaceFacade
 from cyguide.engine.session import InvestigationSession
-from cyguide.engine.store import GraphStore
 
 
 @pytest.mark.asyncio

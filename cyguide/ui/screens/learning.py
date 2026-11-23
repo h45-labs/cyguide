@@ -873,7 +873,7 @@ class LearningModeScreen(Screen):
             md_parts.append(manifest.meta.theory.strip())
 
         # Target Selection Scope & Operational Precautions Guidance
-        from cyguide.engine.preflight import get_tool_target_guidance
+        from ether.gateway.preflight import get_tool_target_guidance
 
         guidance = get_tool_target_guidance(tool)
         if guidance:
@@ -1070,7 +1070,7 @@ class LearningModeScreen(Screen):
         await container.mount(self.flag_editor)
 
         # 5. Restore or Set Smart Default Target for the Tool
-        from cyguide.engine.preflight import DEFAULT_TOOL_TARGETS
+        from ether.gateway.preflight import DEFAULT_TOOL_TARGETS
 
         target_default = DEFAULT_TOOL_TARGETS.get(tool_name, "127.0.0.1")
         cached_cfg = self.session.tool_configs.get(tool_name)
@@ -1913,7 +1913,8 @@ class LearningModeScreen(Screen):
         explainer_pane = self.query_one("#explanation_text", Static)
         explainer_scroll = self.query_one("#explanation_scroll", VerticalScroll)
 
-        from cyguide.engine.gateway import ActionValidationError
+        from ether.gateway.gate import ActionValidationError
+
         from cyguide.engine.learning import (
             BriefingChunkEvent,
             BriefingCompletedEvent,

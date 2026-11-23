@@ -178,11 +178,12 @@ class CyGuideCommandPalette(CommandPalette):
 import subprocess
 from typing import Any, Dict, List, Optional
 
+from ether.core.executor import Executor
+from ether.graph.store import GraphStore
+from ether.registry.registry import ToolRegistry
+
 from cyguide.common.preferences import PreferencesStore
-from cyguide.engine.executor import Executor
 from cyguide.engine.power_facade import PowerWorkspaceFacade
-from cyguide.engine.registry import ToolRegistry
-from cyguide.engine.store import GraphStore
 from cyguide.paths import (
     get_default_checkpoints_dir,
     get_default_data_dir,
@@ -579,12 +580,9 @@ class CyGuideApp(App):
             return getattr(self, "_cached_tool_health", {}) or {}
 
         try:
-            if hasattr(reg, "check_health"):
-                new_health = reg.check_health()
-            else:
-                from cyguide.engine.diagnostics import DiagnosticEngine
+            from cyguide.engine.diagnostics import DiagnosticEngine
 
-                new_health = DiagnosticEngine.check_tool_health(reg)
+            new_health = DiagnosticEngine.check_tool_health(reg)
         except Exception:
             return getattr(self, "_cached_tool_health", {}) or {}
 

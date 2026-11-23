@@ -2,15 +2,15 @@ import asyncio
 import json
 
 import pytest
+from ether.core.executor import Executor
+from ether.graph.store import GraphStore
+from ether.registry.registry import ToolRegistry
+from ether.schemas.network import NetworkHost, NetworkService
+from ether.schemas.power import ActionRequest, ActionSource
+from ether.schemas.web import WebEndpoint
 
-from cyguide.engine.executor import Executor
 from cyguide.engine.power_facade import PowerWorkspaceFacade
-from cyguide.engine.registry import ToolRegistry
 from cyguide.engine.reporter import SessionReportService
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost, NetworkService
-from cyguide.schemas.power import ActionRequest, ActionSource
-from cyguide.schemas.web import WebEndpoint
 from tests.fixtures.mock_tools import MockNmapAdapter
 
 
@@ -29,7 +29,7 @@ async def test_full_session_lifecycle_and_portability(tmp_path):
     src_store = GraphStore(str(src_db_path))
     await src_store.initialize()
 
-    from cyguide.engine.manifest import Manifest
+    from ether.registry.manifest import Manifest
 
     registry = ToolRegistry()
     mock_manifest = Manifest(

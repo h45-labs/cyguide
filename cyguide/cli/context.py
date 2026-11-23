@@ -5,8 +5,9 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import AsyncIterator, Optional
 
-from cyguide.engine.registry import ToolRegistry
-from cyguide.engine.store import GraphStore
+from ether.graph.store import GraphStore
+from ether.registry.registry import ToolRegistry
+
 from cyguide.engine.workspace_repository import WorkspaceRepository
 from cyguide.paths import get_default_data_dir, get_default_db_path
 

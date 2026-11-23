@@ -28,7 +28,7 @@ def test_format_activity():
     """Verify that format_activity formats different schemas and event types correctly."""
     import json
 
-    from cyguide.schemas.presentation import format_activity_entry as format_activity
+    from cyguide.ui.presentation import format_activity_entry as format_activity
 
     # 1. System event (Ran nmap)
     line = format_activity("Session 22:40:20", "system.event", "Ran nmap")
@@ -615,7 +615,7 @@ async def test_session_overview_hierarchy_and_formatting(tmp_path):
     """Verify session overview card hierarchy, schema formatting, and power mode launch."""
     import uuid
 
-    from cyguide.schemas.network import NetworkHost, NetworkNetblock, NetworkService
+    from ether.schemas.network import NetworkHost, NetworkNetblock, NetworkService
 
     db_path = str(tmp_path / f"test_overview_{uuid.uuid4().hex}.db")
     app = CyGuideApp(db_path=db_path)

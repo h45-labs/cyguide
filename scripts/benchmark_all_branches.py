@@ -21,17 +21,18 @@ from typing import List, Tuple
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
+from ether.common.canonicalize import canonicalize_host, canonicalize_url
+from ether.gateway.gate import ActionGateway
+from ether.graph.store import GraphStore
+from ether.registry.registry import ToolRegistry
+from ether.schemas.network import NetworkHost, NetworkService
+from ether.schemas.power import ActionRequest
+from ether.schemas.vulnerability import VulnerabilityFound
+from ether.schemas.web import WebEndpoint
+
 from cyguide import __version__
 from cyguide.cli.router import build_parser
-from cyguide.common.canonicalize import canonicalize_host, canonicalize_url
-from cyguide.engine.gateway import ActionGateway
-from cyguide.engine.registry import ToolRegistry
 from cyguide.engine.reporter import SessionReportService
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost, NetworkService
-from cyguide.schemas.power import ActionRequest
-from cyguide.schemas.vulnerability import VulnerabilityFound
-from cyguide.schemas.web import WebEndpoint
 from cyguide.ui.widgets.power import EntityBrowser
 from cyguide.ui.widgets.terminal_stream import TerminalStreamPane
 from tests.conftest import FastMockExplainer
@@ -262,7 +263,7 @@ async def run_core_engine_benchmarks(collector: BenchmarkCollector, tmpdir: str)
     )
 
     # B. ActionGateway: Target Resolution & SSRF Invariants
-    from cyguide.engine.gateway import is_blocked_destination
+    from ether.gateway.gate import is_blocked_destination
 
     # Branch 1: Valid Target
     t0 = time.perf_counter()
@@ -344,7 +345,7 @@ async def run_core_engine_benchmarks(collector: BenchmarkCollector, tmpdir: str)
     )
 
     # Branch 7: Subprocess Environment Sanitization
-    from cyguide.engine.executor import sanitize_subprocess_env
+    from ether.core.executor import sanitize_subprocess_env
 
     dirty_env = {
         "PATH": "/usr/bin:/bin",
@@ -476,7 +477,8 @@ async def run_core_engine_benchmarks(collector: BenchmarkCollector, tmpdir: str)
     )
 
     # 8. Read-only Forensic Lock Branch
-    from cyguide.engine.execution_session import ExecutionSession
+    from ether.core.session import ExecutionSession
+
     from tests.conftest import FakeCommandRunner
 
     gw = ActionGateway(reg, store)

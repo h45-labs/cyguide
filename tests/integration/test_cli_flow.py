@@ -6,11 +6,11 @@ import sys
 from unittest.mock import patch
 
 import pytest
+from ether.graph.store import GraphStore
+from ether.schemas.network import NetworkHost
 
 from cyguide.cli import main
 from cyguide.cli.context import EXIT_SUCCESS
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost
 
 
 def _run_cli_in_thread(args):

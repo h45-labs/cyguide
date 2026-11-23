@@ -1,4 +1,4 @@
-from cyguide.common.canonicalize import canonicalize_host, canonicalize_port, canonicalize_url
+from ether.common.canonicalize import canonicalize_host, canonicalize_port, canonicalize_url
 
 
 def test_canonicalize_host():
@@ -18,7 +18,7 @@ def test_canonicalize_url():
 
 
 def test_canonicalize_field():
-    from cyguide.common.canonicalize import canonicalize_field
+    from ether.common.canonicalize import canonicalize_field
 
     assert canonicalize_field("ip", " 192.168.1.1 ") == "192.168.1.1"
     assert canonicalize_field("host_ip", "LOCALHOST") == "127.0.0.1"
@@ -30,7 +30,7 @@ def test_canonicalize_field():
 
 
 def test_canonicalize_mapping():
-    from cyguide.common.canonicalize import canonicalize_mapping
+    from ether.common.canonicalize import canonicalize_mapping
 
     raw = {
         "ip": " 10.0.0.1 ",

@@ -4,6 +4,10 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
+from ether.graph.store import GraphStore
+from ether.registry.manifest import Manifest
+from ether.registry.registry import ToolRegistry
+from ether.schemas.network import NetworkService
 
 from cyguide.engine.learning import (
     BriefingChunkEvent,
@@ -15,10 +19,6 @@ from cyguide.engine.learning import (
     ScanOutputChunkEvent,
     ScanStartedEvent,
 )
-from cyguide.engine.manifest import Manifest
-from cyguide.engine.registry import ToolRegistry
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkService
 
 
 def _create_sample_registry() -> ToolRegistry:
@@ -275,9 +275,9 @@ async def test_stream_tutor_response():
 
 @pytest.mark.asyncio
 async def test_learning_session_get_database_targets():
-    from cyguide.schemas.dns import DomainInfo
-    from cyguide.schemas.network import NetworkHost
-    from cyguide.schemas.web import WebEndpoint
+    from ether.schemas.dns import DomainInfo
+    from ether.schemas.network import NetworkHost
+    from ether.schemas.web import WebEndpoint
 
     store = GraphStore(":memory:")
     await store.initialize()

@@ -3,19 +3,18 @@ from typing import Any, AsyncIterator, Callable, Dict, List, Optional
 from uuid import UUID, uuid4
 
 import pytest
-
-from cyguide.engine.adapter import ToolAdapter
-from cyguide.engine.execution_session import (
+from ether.core.session import (
     ExecutionChunk,
     ExecutionCompleted,
     ExecutionSession,
 )
-from cyguide.engine.gateway import ActionGateway
-from cyguide.engine.registry import ToolRegistry
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.base import BaseFinding
-from cyguide.schemas.network import NetworkHost
-from cyguide.schemas.power import ActionRequest, ActionSource, JobStatusEnum
+from ether.gateway.gate import ActionGateway
+from ether.graph.store import GraphStore
+from ether.registry.adapter import ToolAdapter
+from ether.registry.registry import ToolRegistry
+from ether.schemas.base import BaseFinding
+from ether.schemas.network import NetworkHost
+from ether.schemas.power import ActionRequest, ActionSource, JobStatusEnum
 
 pytestmark = [pytest.mark.fast, pytest.mark.asyncio]
 

@@ -7,6 +7,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any, Dict, List
 
+from ether.schemas.power import JobStatus, JobStatusEnum
 from textual import events, work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
@@ -14,8 +15,7 @@ from textual.geometry import Offset
 from textual.widgets import Input, Label, ListItem, ListView, Static, Tree
 
 from cyguide.paths import get_git_branch
-from cyguide.schemas.power import JobStatus, JobStatusEnum
-from cyguide.schemas.presentation import build_ip_to_name_map, format_node_label
+from cyguide.ui.presentation import build_ip_to_name_map, format_node_label
 
 
 def _format_elapsed(seconds: float) -> str:
@@ -463,7 +463,7 @@ class CommandPalette(Vertical):
     @work(exclusive=True, group="lhost_badge")
     async def _async_update_lhost_badge(self) -> None:
         try:
-            from cyguide.engine.network import get_lhost_info
+            from ether.gateway.network import get_lhost_info
 
             ip, iface = await asyncio.to_thread(get_lhost_info)
             badge = self.query_one("#lhost_badge", Label)

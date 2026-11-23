@@ -4,14 +4,15 @@ import pytest
 
 pytestmark = pytest.mark.fast
 
-from cyguide.engine.graph_analytics import GraphAnalyticsEngine
+from ether.graph.analytics import GraphAnalyticsEngine
+from ether.graph.store import GraphStore
+from ether.registry.registry import ToolRegistry
+from ether.schemas.credential import CredentialFound
+from ether.schemas.network import NetworkHost, NetworkService
+from ether.schemas.vulnerability import VulnerabilityFound
+from ether.schemas.web import WebEndpoint
+
 from cyguide.engine.power_facade import PowerWorkspaceFacade
-from cyguide.engine.registry import ToolRegistry
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.credential import CredentialFound
-from cyguide.schemas.network import NetworkHost, NetworkService
-from cyguide.schemas.vulnerability import VulnerabilityFound
-from cyguide.schemas.web import WebEndpoint
 
 
 def test_empty_graph_analytics():
@@ -152,7 +153,7 @@ async def test_facade_graph_analytics_integration(tmp_path):
 
     await store.upsert_findings_batch(sess_id, [h, s, w, v, c])
 
-    from cyguide.engine.executor import Executor
+    from ether.core.executor import Executor
 
     executor = Executor()
     facade = PowerWorkspaceFacade(store, executor, ToolRegistry())

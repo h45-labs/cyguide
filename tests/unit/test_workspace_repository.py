@@ -1,8 +1,8 @@
 """Unit tests for the WorkspaceRepository deep module."""
 
 import pytest
+from ether.graph.store import GraphStore
 
-from cyguide.engine.store import GraphStore
 from cyguide.engine.workspace_repository import WorkspaceRepository
 
 
@@ -128,7 +128,7 @@ async def test_entity_alias_and_graph_queries():
         ws_id = await repo.create_workspace("Graph WS")
         sess_id = await repo.create_session(ws_id, "Graph Sess")
 
-        from cyguide.schemas.network import NetworkHost
+        from ether.schemas.network import NetworkHost
 
         host = NetworkHost.create(ip="192.168.1.100", hostname="dev-box")
         host.status = "confirmed"

@@ -84,8 +84,9 @@ def test_missing_tool_installation_hint():
 
 from unittest.mock import MagicMock, PropertyMock, patch
 
+from ether.registry.registry import ToolRegistry
+
 from cyguide.app import CyGuideApp, ToolHealthChanged
-from cyguide.engine.registry import ToolRegistry
 from cyguide.ui.screens.home import DashboardScreen
 
 

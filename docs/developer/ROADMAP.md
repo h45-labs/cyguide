@@ -1,6 +1,35 @@
 # CyGuide Master Project Roadmap & Unified Task Tracker
 
-This document is the **single authoritative source of truth** for all completed, active, and future tasks across the CyGuide project. It consolidates architectural milestones, operator workbench features, autonomous agent roadmap, tool ecosystem expansion, and codebase maintenance items into one unified tracker.
+This document is the **single authoritative source of truth** for all completed, active, and future tasks across the CyGuide project. It consolidates architectural milestones, educational curriculum tracks, operator workbench features, autonomous agent cockpit UI, and codebase maintenance items into one unified tracker.
+
+---
+
+## Architectural Notice: Engine Decoupling into Ether
+
+As of the v1.11.0 milestone, the low-level cybersecurity execution kernel, process supervision, PTY allocation, and raw graph persistence have been decoupled from CyGuide into the standalone headless engine **Ether** ([`https://github.com/h45sh/ether`](https://github.com/h45sh/ether)).
+
+```text
++-------------------------------------------------------------------------------+
+|                       CyGuide (Presentation & Pedagogy)                       |
+|   - Dual-Mode Textual TUI (Power Workbench & Learning Mode Mega-Course)       |
+|   - Socratic AI Explanation Tutor & Socratic Hint Generation                  |
+|   - Student Lab Practice Sandbox (.cyglab Checkpoints & Theory Briefings)     |
+|   - Agentic Cockpit UI & Human-In-The-Loop (HITL) Steering                    |
++-------------------------------------------------------------------------------+
+                                        |
+                            (pip install ether / IPC)
+                                        v
++-------------------------------------------------------------------------------+
+|                         Ether (Headless Engine Kernel)                        |
+|   - Asynchronous Execution Supervisor & POSIX PTY Allocation (pyte)           |
+|   - Deterministic GraphStore (SQLite WAL + SHA-256 PIKs + Graph Analytics)   |
+|   - Pluggable Policy Isolation (SAFE Lab Gateway vs UNRESTRICTED Beast Mode)  |
+|   - Native Model Context Protocol (MCP) Server & Zero-Token Graph Diffs       |
+|   - Pluggable Tool Adapters & DAG Pipeline Engine                             |
++-------------------------------------------------------------------------------+
+```
+
+All low-level execution primitives (PTY emulation, IPC daemon, packet crafting, AD protocol engine, offline vector RAG) are now tracked and engineered in **Ether**. CyGuide focuses entirely on the **presentation layer, operator experience, interactive pedagogy, and consuming Ether as an upstream dependency**.
 
 ---
 
@@ -17,10 +46,10 @@ This document is the **single authoritative source of truth** for all completed,
 | **v1.9.1: Finding Stream Debouncing & Tree Node Caps** | **Completed** | 2 | 2 | 0 | 100% |
 | **v1.10.0: Learning Mode Mega-Course, Schema 2.0 & Tools** | **Completed** | 32 | 32 | 0 | 100% |
 | **v1.11.0: Algorithmic Core, Diagnostics & Graph Intelligence** | **Completed (Release Ready)** | 16 | 16 | 0 | 100% |
-| **v1.12.0: Interactive Terminal PTY, IPC Daemon & Vault** | **Active Next Phase** | 11 | 0 | 11 | 0% |
+| **v1.12.0: Ether Integration, TUI Performance & Lab Curriculum** | **Active Next Phase** | 12 | 0 | 12 | 0% |
 | **v2.0.0: Mature Flagship Release & Public Launch** | **Planned (Spec Ready)** | 12 | 0 | 12 | 0% |
-| **Phase 4: Tactical Research Co-Pilot & Offensive Engine** | **Planned (Future)** | 15 | 1 | 14 | 7% |
-| **Phase 5: Multi-Agent Swarms & Collaborative Intel** | **Planned (Future)** | 6 | 0 | 6 | 0% |
+| **Phase 4: Tactical Research Cockpit UI & HITL Steering** | **Planned (Future)** | 14 | 1 | 13 | 7% |
+| **Phase 5: Multi-Agent Cockpit UI & Collaborative Intel** | **Planned (Future)** | 6 | 0 | 6 | 0% |
 | **Total Project Tasks** | **In Progress** | **181** | **138** | **43** | **76%** |
 
 ---
@@ -29,37 +58,39 @@ This document is the **single authoritative source of truth** for all completed,
 
 ```text
 [ Phase 1: Core Foundation ] ────── Smart-Adapter Model, SQLite GraphStore, PIKs, TUI Shell
-              │
+              |
 [ Phase 2: Intelligence ] ──────── Ollama/Cloud Explainer, 5 Security Tools, Recommendation Rules
-              │
+              |
 [ Phase 3: Polish & Delivery ] ──── Diagnostics CLI & Modal, Portability (Export/Import), Hardening
-              │
+              |
 [ v1.8.0: Showcase & Resilience ] ─ VHS Demo, Textual 0.89+ Crash Resilience, Release Please Automation
-              │
+              |
 [ v1.9.0 / Phase 3.5: Engine ] ─── Stream Throttling, Disk Spooling, Tab/Queue Sync, Tree Usability
-              │
+              |
 [ v1.10.0: Mega-Course & Tools ] ── 6+ Adapters (dnspython, searchsploit, ffuf, nuclei), Schema 2.0, Theory Tabs, Wordlists, Local Lab
-              │
+              |
 [ v1.11.0: Algorithmic Core & Logs ] ─ Radix Trie, Knapsack, Graph Intelligence, Crash Traps, Lab Checkpoints, VHS Preview
-              │
-[ v1.12.0: Terminal & Security ] ── Interactive PTY (pyte), AES Vault (cryptography), IPC Daemon
-              │
-[ v2.0.0: Flagship Launch ] ────── Standalone Binaries, Jinja2/WeasyPrint Reports, Dulwich Git Diffs, DuckDB, Playwright
-              │
-[ Phase 4: Tactical Co-Pilot ] ─── sqlite-vec (Offline RAG), Scapy Packet Engine, Impacket AD Suite, Metasploit PTY
-              │
-[ Phase 5: Multi-Agent Swarm ] ─── Specialized Subagents (Recon, Web, Reporter, Critic)
+              |
+[ Engine Decoupling ] ───────────── Transfer Low-Level Engine & Process Supervisor to Standalone Ether
+              |
+[ v1.12.0: Ether Integration ] ──── Rebase on Ether, PTY Terminal Widget, Advanced Web/Recon Tracks, Quizzes
+              |
+[ v2.0.0: Flagship Launch ] ────── Standalone Binaries, Jinja2/WeasyPrint Reports, Dulwich Git Diffs, DuckDB
+              |
+[ Phase 4: Tactical Cockpit ] ──── Agentic Cockpit UI, Live Reasoning Feed, HITL Risk Approval Drawer, Steering
+              |
+[ Phase 5: Multi-Agent Swarm UI ] ─ Subagent Swarm Visualizer, Student Collaboration, Executive Reports
 ```
 
 ---
 
 ### Delivered Platform Architecture & Core Foundations (Completed)
 
-All baseline architectural foundations across the engine, dataflow, security, and UI have been delivered and verified:
+All baseline architectural foundations across presentation, pedagogical engine, diagnostics, and UI have been delivered and verified:
 
 * **Smart-Adapter Architecture**: Implemented decoupled "Smart Adapter / Stupid Framework" isolating security CLI tools from engine logic ([`cyguide/engine/adapter.py`](../../cyguide/engine/adapter.py)).
 * **Reactive SQLite Graph Store**: Relational `GraphStore` with deterministic SHA-256 Primary Identity Key (PIK) upserting, edge auto-wiring, and WAL mode ([`cyguide/engine/store.py`](../../cyguide/engine/store.py)).
-* **Asynchronous Process Execution Engine**: Pure subprocess execution engine with real-time stream draining, output ring-buffering, and zero memory leaks ([`cyguide/engine/execution_session.py`](../../cyguide/engine/execution_session.py)).
+* **Asynchronous Process Execution Engine**: Subprocess execution engine with real-time stream draining, output ring-buffering, and zero memory leaks ([`cyguide/engine/execution_session.py`](../../cyguide/engine/execution_session.py)).
 * **Dual-Mode Textual TUI**: Advanced Operator Workbench (Power Mode) and Guided Curriculum (Learning Mode) with 60 FPS fluid edge resizing and split panes ([`cyguide/ui/`](../../cyguide/ui)).
 * **Security Tool Ecosystem**: 11 production adapters with typed finding parsers, structured manifests, and curriculum recipes: `nmap`, `gobuster`, `nikto`, `whois`, `subfinder`, `nuclei`, `ffuf`, `searchsploit`, `sqlmap`, `netexec`, and `dnspython` ([`tools/`](../../tools)).
 * **Unified Headless CLI 2.0**: Decoupled POSIX command architecture with domain modules (`cyg workspace`, `cyg session`, `cyg tool`, `cyg lab`, `cyg logs`, `cyg doctor`) and universal `--json` serialization ([`cyguide/cli/`](../../cyguide/cli)).
@@ -109,65 +140,73 @@ All baseline architectural foundations across the engine, dataflow, security, an
   - Implemented 400ms trailing write-behind settings debounce in [`cyguide/app.py`](../../cyguide/app.py), deadband column filtering in [`cyguide/ui/widgets/resizer.py`](../../cyguide/ui/widgets/resizer.py), transition decoupling (`-resizing`, `-fast-stepping`), and breakpoint tier memoization in [`cyguide/ui/screens/learning.py`](../../cyguide/ui/screens/learning.py) and [`cyguide/ui/screens/power.py`](../../cyguide/ui/screens/power.py) achieving 60 FPS buttery-smooth pane transitions.
 - [x] **Unify Split Workspace & Session Management (Deepening Candidate 4)**:
   - *Priority*: **P2** | *Complexity*: Medium | *Track*: Architecture / IPC
-  - Consolidate parallel entity operations currently split across `GraphStore` and `PowerWorkspaceFacade` in dashboard views into a single deep Workspace/Session repository seam, designed to serve both the local TUI and the Unix domain socket IPC daemon ([`cyguide/engine/workspace_repository.py`](../../cyguide/engine/workspace_repository.py), [`tests/unit/test_workspace_repository.py`](../../tests/unit/test_workspace_repository.py)).
+  - Consolidate parallel entity operations currently split across `GraphStore` and `PowerWorkspaceFacade` in dashboard views into a single deep Workspace/Session repository seam ([`cyguide/engine/workspace_repository.py`](../../cyguide/engine/workspace_repository.py), [`tests/unit/test_workspace_repository.py`](../../tests/unit/test_workspace_repository.py)).
 - [x] **Declarative CIDR Scope Enforcement**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: Security
   - Added explicit CIDR boundary validation in `ActionGateway` (`allowed_cidrs: ["10.0.0.0/8"]`) rejecting out-of-scope targets and entity IPs before subprocess dispatch ([`cyguide/engine/gateway.py`](../../cyguide/engine/gateway.py), [`tests/unit/test_gateway.py`](../../tests/unit/test_gateway.py)).
 - [x] **LLM Prompt Boundary Sandboxing**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: AI Safety
-  - Enclose untrusted terminal output in ephemeral cryptographically randomized tokens (`<<<UNTRUSTED_SCAN_OUTPUT_{UUID}>>>`) with XML escaping to neutralize prompt injections.
+  - Enclose untrusted terminal output in ephemeral cryptographically randomized tokens (`<<<UNTRUSTED_SCAN_OUTPUT_{UUID}>>>`) with tag breakout neutralization to eliminate prompt injections.
 - [x] **Automated CI Performance Regression Gate (`scripts/generate_benchmark_report.py --check`)**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Benchmarking / Quality Gate
-  - Integrate benchmark checks into GitHub Actions PR workflow to automatically block merges on critical regressions across cold start, streaming ingestion, or SQLite batching ([`scripts/generate_benchmark_report.py`](../../scripts/generate_benchmark_report.py), [`.github/workflows/ci.yml:109`](../../.github/workflows/ci.yml#L109)).
+  - Integrate benchmark checks into GitHub Actions PR workflow to automatically block merges on critical regressions across cold start, streaming ingestion, or SQLite batching ([`scripts/generate_benchmark_report.py`](../../scripts/generate_benchmark_report.py)).
 - [x] **Automated VHS Terminal Assets Pipeline (`assets/cli.tape`)**:
   - *Priority*: **P2** | *Complexity*: Low | *Track*: Visual Assets / Community
   - Author automated Charm VHS recording tape (`assets/cli.tape`) and regenerate high-resolution, uncropped [assets/cli.png](../../assets/cli.png) with Catppuccin Mocha theme, colorful window decorations, and full CLI subcommand documentation.
 - [x] **Autonomous Agent Collective Memory Engine (`.agents/`)**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Architecture / Agent System
-  - Embed self-evolving memory architecture with strict line budgets (Tier 1 $\le 250$ lines, Tier 2 $\le 150$ lines), automated AST reference audits, and zero dead links ([`scripts/agg.py`](../../scripts/agg.py), [`.agents/knowledge/`](../../.agents/knowledge)).
+  - Embed self-evolving memory architecture with strict line budgets (Tier 1 <= 250 lines, Tier 2 <= 150 lines), automated AST reference audits, and zero dead links ([`scripts/agg.py`](../../scripts/agg.py), [`.agents/knowledge/`](../../.agents/knowledge)).
 - [x] **Preflight Verification & Remediation Engine**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: Engine / User Experience
   - Implement comprehensive dependency, parameter, and target preflight verification with one-click automated remedy guidance across all 11 supported tool adapters ([`cyguide/engine/preflight.py`](../../cyguide/engine/preflight.py)).
 
 ---
 
-### Milestone: v1.12.0 — Advanced Terminal Capabilities, IPC & Security/Encryption (Active Next Phase)
+### Milestone: v1.12.0 — Ether Integration, TUI Performance & Advanced Lab Curriculum (Active Next Phase)
 
-- [ ] **Dual-Path Interactive PTY Architecture (`pyte` + `ptyprocess`)**:
-  - *Priority*: **P1** | *Complexity*: High | *Track*: Terminal
-  - Implement OS pseudo-terminal pair (`master_fd`/`slave_fd`) via `os.openpty()` / `ptyprocess` in `Executor` for interactive commands, replacing `stdin=DEVNULL`.
-  - Use `pyte` in-memory VT102/xterm screen emulator to maintain ANSI escape codes, cursor positions, and color buffers for interactive prompts (`sudo`, `ssh`, `[y/N]` confirmations, and live bash shells) inside workbench tabs.
-- [ ] **Terminal Window Resize Signals (`SIGWINCH`)**:
-  - *Priority*: **P1** | *Complexity*: Medium | *Track*: Terminal
-  - Forward terminal geometry adjustments to the active PTY via `fcntl.ioctl` with `termios.TIOCSWINSZ` on UI pane resize.
+*Note on Engine Tasks:* Low-level PTY allocation, OS pseudo-terminals, Unix domain socket IPC daemon, and AES-256-GCM database encryption have been transferred to **Ether** ([`ether/ROADMAP.md`](../../../ether/ROADMAP.md)). CyGuide integrates these via client abstractions.
+
+- [ ] **Rebase CyGuide Core onto Upstream Ether (`pip install ether`)**:
+  - *Priority*: **P1** | *Complexity*: High | *Track*: Architecture
+  - Replace internal bundled engine imports (`cyguide.engine.store`, `cyguide.engine.execution_session`, `cyguide.engine.gateway`, `cyguide.engine.registry`) with upstream `ether` package imports (`ether.core`, `ether.graph`, `ether.gateway`, `ether.registry`).
+  - Update `pyproject.toml` to declare `ether>=0.1.0` dependency.
+  - Bind `PowerWorkspaceFacade` and `LearningSession` to Ether's high-level session abstractions.
+- [ ] **Interactive PTY Terminal Widget Integration (Consuming Ether PTY)**:
+  - *Priority*: **P1** | *Complexity*: High | *Track*: UI / Terminal
+  - Implement Textual custom widget (`PTYTerminalPane`) that renders live terminal streams from Ether's supervised PTY.
+  - Forward user keystrokes (`stdin`), handle interactive password/confirmation prompts (`sudo`, `ssh`, `[y/N]`), and dispatch terminal window resize events (`SIGWINCH`) to Ether on UI pane resizing.
+- [ ] **Advanced Web Exploitation Curriculum Track**:
+  - *Priority*: **P1** | *Complexity*: Medium | *Track*: Pedagogy / Learning Mode
+  - Add comprehensive guided course track covering Server-Side Request Forgery (SSRF), SQL Injection (Boolean & Time-Based via `sqlmap`), and JWT validation bypass.
+  - Author complete theory tabs, RFC references, and step-by-step guided instructions with local lab verification targets.
+- [ ] **Network Reconnaissance & Vulnerability Assessment Track**:
+  - *Priority*: **P1** | *Complexity*: Medium | *Track*: Pedagogy / Learning Mode
+  - Add curriculum track covering CIDR subnet scanning (`nmap`), DNS zone transfers (`dnspython`), virtual host discovery (`ffuf`), and CVE profiling (`nuclei`).
+- [ ] **In-TUI Knowledge Check & Interactive Quiz Engine**:
+  - *Priority*: **P2** | *Complexity*: Medium | *Track*: UI / Learning Mode
+  - Build interactive modal quiz widget integrated into Learning Mode theory tabs.
+  - Tests student conceptual understanding before allowing advancement to live tool execution stages; tracks score cards in `.cyglab` checkpoints.
 - [ ] **In-TUI Syntax Highlighting for Loot & Exploits (`pygments`)**:
   - *Priority*: **P2** | *Complexity*: Low | *Track*: UI / Detail Dock
   - Integrate `pygments` lexers to provide rich syntax highlighting for captured credentials, extracted `.env`/config files, and exploit code snippets within the TUI detail and scratchpad views.
-- [ ] **Native TLS/SSL Certificate Inspector (`cryptography`)**:
-  - *Priority*: **P2** | *Complexity*: Low | *Track*: Zero-Binary Probes
-  - Pure-Python TLS certificate inspection for HTTPS services extracting Subject Alternative Names (SANs), issuer information, and validity periods without external CLI dependencies.
-- [ ] **Decoupled Asynchronous IPC & Daemon Architecture**:
-  - *Priority*: **P1** | *Complexity*: High | *Track*: Architecture
-  - Decouple background command execution from the Textual UI loop via an internal event bus and optional Unix domain socket (`~/.cyguide/run/cyguide.sock`).
-  - Allows background scans to continue across UI reloads and enables headless external triggers.
-- [ ] **Encrypted Session Archives (`cyg session export --encrypt` via `cryptography`)**:
-  - *Priority*: **P1** | *Complexity*: Medium | *Track*: Security
-  - Add AES-256-GCM authenticated encryption for exported session databases with Argon2id passphrase key derivation using Python's `cryptography` package.
-- [ ] **Zero-Leakage In-Memory Credential Scrubbing**:
-  - *Priority*: **P2** | *Complexity*: Low | *Track*: Security
-  - Scrub transient credentials, secret tokens, and API keys from memory upon task completion.
+- [ ] **Native TLS/SSL Certificate Inspector View**:
+  - *Priority*: **P2** | *Complexity*: Low | *Track*: UI / Detail Dock
+  - Display parsed Subject Alternative Names (SANs), certificate issuer details, validity windows, and potential subdomain takeovers extracted by Ether's probe adapters directly in the Detail Dock.
 - [ ] **Cross-Session Approval Context Swapping**:
   - *Priority*: **P2** | *Complexity*: Low | *Track*: UI/UX
   - Automatically swap the active TUI session context when approving suggestions originated from another session in the global graph.
-- [ ] **Encrypted Archive Integrity & Tamper Fuzzing**:
-  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Security / Reliability
-  - Automated test suite verifying cryptographic rejection of truncated, bit-flipped, or maliciously crafted session archives (Argon2id + AES-256-GCM auth tag failures).
-- [ ] **Continuous Memory RSS & Heap Profiling**:
+- [ ] **Continuous Memory RSS & Heap Profiling (UI Layer)**:
   - *Priority*: **P2** | *Complexity*: Medium | *Track*: Performance / Reliability
-  - Profile sustained resident memory (RSS) and Python heap allocation over 50,000+ line scanner runs, verifying zero leak accumulation under long-running daemon workloads.
-- [ ] **Multi-Session Concurrent Background Benchmark**:
+  - Profile sustained resident memory (RSS) and Textual DOM widget tree heap allocation over 50,000+ line scanner runs, verifying UI heap consumption stays under 3 MB.
+- [ ] **Multi-Session Concurrent Background Benchmark (UI Layer)**:
   - *Priority*: **P2** | *Complexity*: Medium | *Track*: Concurrency / Performance
-  - Benchmark SQLite WAL lock contention and CPU utilization when executing 5+ parallel tool adapters simultaneously across multiple tabs.
+  - Benchmark Textual event-loop responsiveness (target: 60 FPS) when 5+ background tools execute concurrently across active workbench tabs.
+- [ ] **Student Lab Analytics & Instructor Assessment Export**:
+  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Pedagogy / BITS Pilani Pilot
+  - Generate anonymized student lab performance summaries from `.cyglab` archives (time-to-complete, hint requests, quiz accuracy) for university course instructors.
+- [ ] **Linux Privilege Escalation 101 Track (Preparation)**:
+  - *Priority*: **P3** | *Complexity*: Medium | *Track*: Pedagogy / Learning Mode
+  - Scaffold curriculum content for SUID binaries, cron job misconfigurations, and capability enumeration.
 
 ---
 
@@ -176,27 +215,27 @@ All baseline architectural foundations across the engine, dataflow, security, an
 - [ ] **Standalone Linux Binary Distribution (`cyguide-linux-x86_64`)**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: Distribution
   - Configure GitHub Actions workflow building portable single-file binary releases via PyInstaller/Shiv with zero Python dependency requirements.
-- [ ] **Executive & Technical Pentest Reporting (`jinja2` + `weasyprint` / `typst-py`)**:
+- [ ] **Executive & Student Lab Pentest Reporting (`jinja2` + `weasyprint` / `typst-py`)**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: Reporting
-  - Template-driven HTML and PDF report generator producing formal client-ready pentest deliverables with CVSS scorecards, attack path charts, and finding evidence tables.
+  - Template-driven HTML and PDF report generator producing formal client-ready pentest deliverables and student lab completion certificates with CVSS scorecards, attack path charts, and finding evidence tables.
 - [ ] **Pure-Python Git Engagement Versioning (`dulwich`)**:
   - *Priority*: **P2** | *Complexity*: Low | *Track*: Versioning / Diffing
   - Automatic silent Git versioning of target graphs under `~/.cyguide/workspaces/<ws_id>/.git`, enabling time-travel delta comparisons (`cyg diff`) across sessions.
 - [ ] **Analytical Log & Wordlist Search Engine (`duckdb`)**:
   - *Priority*: **P2** | *Complexity*: Medium | *Track*: Scale / Analytics
   - In-process analytical database engine enabling sub-millisecond queries across 500k+ wordlists, fuzzing logs, and large-scale subnet sweeps.
-- [ ] **Headless DOM & Screenshot Extractor (`playwright`)**:
-  - *Priority*: **P3** | *Complexity*: Medium | *Track*: Deep Web Recon
-  - Optional deep web reconnaissance worker extracting form fields, auth tokens, client-side frameworks, and page captures.
 - [ ] **Target Delta / Diff View**:
   - *Priority*: **P2** | *Complexity*: Medium | *Track*: Operator Features
-  - Visually highlight newly opened ports, services, or endpoints discovered across assessment sessions in diff colors.
+  - Visually highlight newly opened ports, services, or endpoints discovered across assessment sessions in diff colors directly in the Entity Tree.
+- [ ] **Headless DOM & Screenshot Preview (`playwright`)**:
+  - *Priority*: **P3** | *Complexity*: Medium | *Track*: Deep Web Recon
+  - Optional deep web reconnaissance worker extracting form fields, auth tokens, client-side frameworks, and page captures rendered in TUI modals.
 - [ ] **Headless CLI Scripting Execution (`cyg run`)**:
   - *Priority*: **P2** | *Complexity*: Medium | *Track*: Automation
-  - Support non-interactive CLI execution storing findings directly into the SQLite graph without launching the TUI.
+  - Support non-interactive CLI execution delegating commands to Ether and saving findings directly into the SQLite graph without launching the TUI.
 - [ ] **GitHub Social Preview Card & Out-of-the-Box Badges**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Branding
-  - Deploy 1280×640 Open Graph banner and adapter badges (`Nmap`, `Gobuster`, `Nikto`, `Nuclei`, `FFUF`, `SQLMap`) to `README.md`.
+  - Deploy 1280x640 Open Graph banner and adapter badges (`Nmap`, `Gobuster`, `Nikto`, `Nuclei`, `FFUF`, `SQLMap`) to `README.md`.
 - [ ] **Public Community Launch Sequence**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Community
   - Execute coordinated releases across Hacker News (Show HN), Reddit (`r/commandline`, `r/Python`, `r/cybersecurity`), and PRs to `awesome-python`, `awesome-tui`, and `awesome-pentest`.
@@ -205,21 +244,23 @@ All baseline architectural foundations across the engine, dataflow, security, an
   - Submit Intent-to-Package (ITP) issues to Kali Linux and BlackArch package repositories.
 - [ ] **Architectural Boundary Linting & Import Isolation**:
   - *Priority*: **P2** | *Complexity*: Low | *Track*: Codebase Integrity
-  - Automated CI check enforcing import isolation: `tools/` adapters cannot import UI or SQLite layers, and `cyguide.schemas` cannot depend on external execution logic.
+  - Automated CI check enforcing import isolation: UI widgets cannot spawn subprocesses directly or run raw SQL queries.
 - [ ] **LLM Anti-Injection & Golden Dataset Evaluation**:
   - *Priority*: **P2** | *Complexity*: Medium | *Track*: AI Safety & Reliability
-  - Automated evaluation harness testing LLM Explainer and future ReAct agents against golden benchmark scan outputs to ensure prompt boundaries (`<<<UNTRUSTED_SCAN_OUTPUT>>>`) neutralize injection payloads and maintain schema compliance.
+  - Automated evaluation harness testing LLM Explainer against golden benchmark scan outputs to ensure prompt boundaries neutralize injection payloads and maintain schema compliance.
 
 ---
 
-### Phase 4: Tactical Security Research Co-Pilot & Offensive Engine (Post-v2.0.0)
+### Phase 4: Tactical Security Research Cockpit UI & HITL Steering (Post-v2.0.0)
 
-Evolves CyGuide into an **Augmented Security Research Cockpit** engineered for hypothesis-driven investigation, offline intelligence, and tactical offensive workflows:
+Evolves CyGuide into an **Augmented Security Research Cockpit** engineered for hypothesis-driven investigation, offline intelligence, and tactical offensive workflows.
 
-#### Track 1: Autonomous ReAct Decision Loop & Orchestrator
+*Note on Engine Offense:* Packet crafting (`scapy`), Active Directory protocol engines (`impacket`), Metasploit PTY (`msfconsole`), and offline vector storage (`sqlite-vec`) are provided by upstream **Ether**. CyGuide provides the cockpit interface, reasoning streams, and HITL governance.
+
+#### Track 1: Autonomous ReAct Decision Loop & Orchestrator UI
 - [ ] **Autonomous ReAct Investigation Loop (`AgentOrchestrator`)**:
   - *Priority*: **P1** | *Complexity*: High
-  - Iterative `Observe → Reason → Plan → Execute → Synthesize` loop that queries `WorkspaceContext` and calls `submit_action()`.
+  - Iterative `Observe -> Reason -> Plan -> Execute -> Synthesize` loop that queries Ether's `WorkspaceContext` and dispatches verified actions.
   - Driven by local Ollama or cloud models using structured tool calling schemas.
 - [x] **Declarative CIDR Scope Enforcement**:
   - *Priority*: **P1** | *Complexity*: Medium
@@ -234,15 +275,15 @@ Evolves CyGuide into an **Augmented Security Research Cockpit** engineered for h
 - [ ] **Agent Reasoning & Hypothesis Stream**:
   - *Priority*: **P1** | *Complexity*: Medium
   - Live structured feed exposing agent cognitive states: `Objective`, `Hypothesis`, `Decision Rationale`, and `Next Planned Moves`.
-- [ ] **Attack Path Visualization & Root Cause Lineage**:
+- [ ] **Attack Chain Visualizer & Root Cause Lineage**:
   - *Priority*: **P2** | *Complexity*: High
-  - Transform the hierarchical entity tree into an **Attack Chain Visualizer** (`Host ❯ Port ❯ Endpoint ❯ Vulnerability ❯ Credential ❯ Pivot Target`).
+  - Transform the hierarchical entity tree into an **Attack Chain Visualizer** (`Host -> Port -> Endpoint -> Vulnerability -> Credential -> Pivot Target`).
   - Highlight the full discovery lineage for any compromised entity with a single click.
 
 #### Track 3: Security Governance & Risk-Tiered HITL
-- [ ] **Risk-Tiered Action Matrix & Approval Gate**:
+- [ ] **Risk-Tiered Action Matrix & Approval Drawer**:
   - *Priority*: **P1** | *Complexity*: Medium
-  - Replace binary USER/AGENT checks with a 4-tier risk policy:
+  - Replace binary USER/AGENT checks with a 4-tier risk policy in the TUI:
     - *Tier 1 (Passive Recon)*: Auto-approved (WHOIS, DNS, passive subdomains).
     - *Tier 2 (Active Non-Intrusive)*: Auto-approved with rate limits (SYN port scans, HTTP HEAD/GET).
     - *Tier 3 (Active Intrusive / Fuzzing)*: Requires policy rule or operator approval (directory fuzzing, vulnerability scanners).
@@ -250,7 +291,7 @@ Evolves CyGuide into an **Augmented Security Research Cockpit** engineered for h
 - [ ] **Real-Time Agent Steering & Life-Cycle Controls**:
   - *Priority*: **P1** | *Complexity*: Medium
   - Add Global Agent Pause (`Space` / `F5`) and **Natural Language Steering**: allows the operator to inject directional guidance (`"Avoid internal subnet 192.168.1.0/24, focus on port 8080"`) without terminating the agent session.
-- [ ] **Execution Governor & Rate-Limiter**:
+- [ ] **Execution Governor & Rate-Limiter UI**:
   - *Priority*: **P2** | *Complexity*: Medium
   - Configurable concurrency quotas per target host, request-per-second throttling, and target backoff on connection resets to prevent WAF bans or accidental denial-of-service.
 
@@ -268,40 +309,37 @@ Evolves CyGuide into an **Augmented Security Research Cockpit** engineered for h
   - *Priority*: **P2** | *Complexity*: Low | *Track*: UI / Workbench
   - Automatically switch active TUI session when approving a suggested action originating from another session to maintain variable resolution integrity.
 
-#### Track 5: Offline Knowledge & Advanced Offensive Probes
-- [ ] **Embedded Offline Security Knowledge Base & RAG (`sqlite-vec`)**:
-  - *Priority*: **P1** | *Complexity*: Medium | *Track*: Offline Knowledge
-  - Integrate `sqlite-vec` vector embeddings directly in SQLite to store offline MITRE ATT&CK techniques, Exploit-DB titles, and HackTricks checklists for instant local semantic search on discovered services without internet access.
-- [ ] **Native Packet Crafting & Stealth Network Engine (`scapy`)**:
-  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Offensive Engine
-  - Pure-Python stealth TCP SYN scanning, custom port-knocking sequences, and local ARP network sniffing with zero external binary dependencies.
-- [ ] **Enterprise Active Directory Protocol Suite (`impacket`)**:
-  - *Priority*: **P2** | *Complexity*: High | *Track*: Enterprise Offensive
-  - Python-native Active Directory assessment engine providing Kerberoasting, AS-REP roasting, and SMB/RPC interaction commands within the CyGuide workbench.
-- [ ] **Metasploit Interactive Session Integration (`msfconsole` via PTY)**:
-  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Exploit Console
-  - Dedicated PTY tab integration for managing active Metasploit shells, meterpreter sessions, and payload handlers directly from the CyGuide workbench.
+#### Track 5: Pedagogical Co-Pilot & Lab Evaluation
+- [ ] **Pedagogical Socratic Co-Pilot**:
+  - *Priority*: **P1** | *Complexity*: Medium | *Track*: Pedagogy / AI Tutor
+  - Socratic tutor agent that monitors student terminal command attempts in Learning Mode and offers progressive, non-spoiling hints when students hit execution errors or dead ends.
+- [ ] **Automated CTF & Lab Challenge Evaluator**:
+  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Pedagogy / Labs
+  - In-TUI automated flag submission, challenge verification, and instant feedback for offline practice targets.
 
 ---
 
-### Phase 5: Multi-Agent Swarms & Collaborative Intel (Planned)
-- [ ] **Reconnaissance Subagent (`ReconAgent`)**:
-  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Multi-Agent
-  - Specializes in attack surface enumeration (`nmap`, `whois`, `subfinder`), feeding confirmed host entities into the graph.
-- [ ] **Web Application Subagent (`WebAgent`)**:
-  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Multi-Agent
-  - Specializes in HTTP/HTTPS service fuzzing (`gobuster`) and vulnerability profiling (`nikto`).
-- [ ] **Critic & Safety Audit Subagent (`CriticAgent`)**:
-  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Multi-Agent
-  - Continuously audits proposed action batches against engagement scope boundaries, rate limits, and scan budgets.
-- [ ] **Executive Reporter Subagent (`ReporterAgent`)**:
-  - *Priority*: **P3** | *Complexity*: Low | *Track*: Multi-Agent
-  - Reads append-only `event_log` upon engagement completion and synthesizes structured risk matrices and executive summaries.
-- [ ] **Persistent Agent Cognitive Journal**:
-  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Memory
-  - SQLite-backed memory preserving agent hypotheses, ruled-out vectors, and high-level milestones across session disconnects.
-- [ ] **Cross-Session Knowledge Sharing & Workspace Graph Rollups**:
-  - *Priority*: **P3** | *Complexity*: Medium | *Track*: Intelligence
+### Phase 5: Multi-Agent Cockpit UI & Collaborative Intel (Planned)
+
+Focuses on the operator visualization and collaborative team experience across multi-agent workflows:
+
+- [ ] **Subagent Telemetry Visualizer (`SwarmVisualizerPane`)**:
+  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Multi-Agent UI
+  - Real-time visual dashboard tracking specialized subagents (Recon, Web, Critic, Reporter) dispatched by Ether, displaying their active tasks, target scopes, and finding throughput.
+- [ ] **Student Team Collaboration Mode (Lab Mesh)**:
+  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Pedagogy / Collaboration
+  - Allows multiple students in a classroom or university lab (e.g. BITS Pilani) to connect to a shared Ether target graph and collaborate on red-team/blue-team scenarios.
+- [ ] **Critic & Safety Audit Alert Drawer**:
+  - *Priority*: **P2** | *Complexity*: Medium | *Track*: HITL UI
+  - Real-time visual alert feed when Critic subagents flag proposed action batches as exceeding engagement scope boundaries or rate limits.
+- [ ] **Executive Pentest & Student Lab Report Generator**:
+  - *Priority*: **P3** | *Complexity*: Low | *Track*: Reporting
+  - Automatic synthesis of executive summaries, risk matrices, and student learning scorecards upon engagement or curriculum module completion.
+- [ ] **Persistent Agent Cognitive Journal Viewer**:
+  - *Priority*: **P2** | *Complexity*: Medium | *Track*: Memory UI
+  - TUI timeline viewer displaying agent hypotheses, ruled-out attack vectors, and high-level milestones across session disconnects.
+- [ ] **Cross-Session Workspace Graph Rollup Views**:
+  - *Priority*: **P3** | *Complexity*: Medium | *Track*: Intelligence UI
   - Correlate discoveries across multiple engagements to detect shared infrastructure, identical SSL certificates, and enterprise-wide vulnerabilities.
 
 ---
@@ -366,3 +404,4 @@ For detailed architecture specifications, system contracts, and execution pipeli
 * **[System Architecture Blueprint](ARCHITECTURE.md)**
 * **[Database Architecture & Relational Contracts](DATABASE.md)**
 * **[Standard Schema Registry](SCHEMA_REGISTRY.md)**
+* **[Ether Master Architecture & Roadmap](../../../ether/ROADMAP.md)**

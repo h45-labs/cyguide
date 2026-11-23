@@ -29,12 +29,20 @@ logger = logging.getLogger("cyguide")
 
 # Sensitive token redaction regex patterns
 REDACT_PATTERNS: List[Tuple[re.Pattern, str]] = [
-    (re.compile(r"(?i)(api[_-]?key|secret|token|password|passwd|auth)\s*[:=]\s*['\"]?([^\s'\"]{6,})['\"]?"), r"\1=***REDACTED***"),
+    (
+        re.compile(
+            r"(?i)(api[_-]?key|secret|token|password|passwd|auth)\s*[:=]\s*['\"]?([^\s'\"]{6,})['\"]?"
+        ),
+        r"\1=***REDACTED***",
+    ),
     (re.compile(r"Bearer\s+[A-Za-z0-9_\-\.]{15,}"), "Bearer ***REDACTED***"),
     (re.compile(r"sk-[A-Za-z0-9]{20,}"), "sk-***REDACTED***"),
     (re.compile(r"ghp_[A-Za-z0-9]{20,}"), "ghp_***REDACTED***"),
     (re.compile(r"://([^:]+):([^@]+)@"), r"://\1:***@"),
-    (re.compile(r"-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----"), "-----BEGIN PRIVATE KEY----- [***REDACTED***] -----END PRIVATE KEY-----"),
+    (
+        re.compile(r"-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----"),
+        "-----BEGIN PRIVATE KEY----- [***REDACTED***] -----END PRIVATE KEY-----",
+    ),
 ]
 
 
@@ -285,7 +293,9 @@ def install_global_exception_traps(loop: Optional[asyncio.AbstractEventLoop] = N
             return
 
         breadcrumbs = FlightRecorder.get_instance().format_breadcrumbs(35)
-        tb_str = "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
+        tb_str = "".join(
+            traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)
+        )
 
         logger.critical(
             "FATAL UNHANDLED EXCEPTION IN BACKGROUND THREAD '%s':\n"
@@ -316,7 +326,9 @@ def _attach_asyncio_exception_handler(loop: asyncio.AbstractEventLoop) -> None:
     """Attach defensive crash logger to asyncio event loop."""
     orig_handler = loop.get_exception_handler()
 
-    def _async_exception_handler(current_loop: asyncio.AbstractEventLoop, context: Dict[str, Any]) -> None:
+    def _async_exception_handler(
+        current_loop: asyncio.AbstractEventLoop, context: Dict[str, Any]
+    ) -> None:
         exc = context.get("exception")
         msg = context.get("message", "Unhandled asyncio event loop exception")
 
@@ -430,7 +442,9 @@ def install_textual_crash_traps(app_class: Any) -> None:
         app_class._cyguide_trap_installed = True
 
 
-def get_recent_crash_summary(data_dir: Optional[str] = None, max_lines: int = 150) -> Optional[Dict[str, Any]]:
+def get_recent_crash_summary(
+    data_dir: Optional[str] = None, max_lines: int = 150
+) -> Optional[Dict[str, Any]]:
     """Scan ~/.cyguide/logs/cyguide.log for the most recent critical crash traceback block.
 
     Returns structured summary if found, or None.
@@ -453,7 +467,9 @@ def get_recent_crash_summary(data_dir: Optional[str] = None, max_lines: int = 15
     crash_marker_indices = [
         i
         for i, l in enumerate(lines)
-        if "FATAL UNHANDLED EXCEPTION" in l or "TEXTUAL UI COMPONENT CRASH" in l or "TEXTUAL UI PANIC" in l
+        if "FATAL UNHANDLED EXCEPTION" in l
+        or "TEXTUAL UI COMPONENT CRASH" in l
+        or "TEXTUAL UI PANIC" in l
     ]
 
     if not crash_marker_indices:

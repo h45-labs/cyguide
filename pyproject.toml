@@ -19,6 +19,7 @@ classifiers = [
     "Intended Audience :: Education",
 ]
 dependencies = [
+    "ether-core>=0.1.0",
     "textual>=1.0.0",
     "pydantic>=2.0.0",
     "aiosqlite>=0.20.0",
@@ -44,11 +45,10 @@ Repository = "https://github.com/h45sh/cyguide"
 Issues = "https://github.com/h45sh/cyguide/issues"
 
 [tool.setuptools.packages.find]
-include = ["cyguide*", "tools*"]
+include = ["cyguide*"]
 
 [tool.setuptools.package-data]
-cyguide = ["ui/style.css", "assets/wordlists/*.gz", "assets/wordlists/*.txt"]
-tools = ["*/*.toml", "*/*.txt"]
+cyguide = ["ui/style.css"]
 
 [project.scripts]
 cyg = "cyguide.cli:main"

@@ -13,18 +13,20 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent
 sys.path.append(str(project_root))
 
-from cyguide.schemas.base import BaseFinding
+from ether.schemas.base import BaseFinding
 
 
 def get_all_finding_schemas():
+    import ether.schemas
+
     schemas = []
-    schemas_dir = project_root / "cyguide" / "schemas"
+    schemas_dir = Path(ether.schemas.__file__).parent
 
     for file in schemas_dir.glob("*.py"):
         if file.name == "__init__.py":
             continue
 
-        module_name = f"cyguide.schemas.{file.stem}"
+        module_name = f"ether.schemas.{file.stem}"
         module = importlib.import_module(module_name)
 
         for _name, obj in inspect.getmembers(module):

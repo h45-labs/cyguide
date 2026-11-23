@@ -1,10 +1,9 @@
 """Unit tests for ActionTimelineRepository deep module."""
 
 import pytest
-
-from cyguide.engine.store import GraphStore
-from cyguide.engine.timeline import ActionTimelineRepository
-from cyguide.schemas.power import ActionRequest, ActionSource
+from ether.graph.store import GraphStore
+from ether.graph.timeline import ActionTimelineRepository
+from ether.schemas.power import ActionRequest, ActionSource
 
 
 @pytest.mark.asyncio

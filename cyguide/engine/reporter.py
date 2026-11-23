@@ -7,7 +7,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
-from cyguide.engine.store import GraphStore
+from ether.graph.store import GraphStore
 
 
 class SessionReportService:

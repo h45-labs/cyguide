@@ -1,20 +1,19 @@
 import pytest
-
-from cyguide.schemas.credential import CredentialFound
-from cyguide.schemas.dns import DnsRecord, DomainInfo, EntityAlias
-from cyguide.schemas.host_internal import FileSystemObject, ProcessRunning, SoftwarePackage
-from cyguide.schemas.network import (
+from ether.schemas.credential import CredentialFound
+from ether.schemas.dns import DnsRecord, DomainInfo, EntityAlias
+from ether.schemas.host_internal import FileSystemObject, ProcessRunning, SoftwarePackage
+from ether.schemas.network import (
     NetworkHost,
     NetworkNetblock,
     NetworkService,
     TLSCertificate,
 )
-from cyguide.schemas.vulnerability import (
+from ether.schemas.vulnerability import (
     AuditMisconfig,
     ExploitReference,
     VulnerabilityFound,
 )
-from cyguide.schemas.web import (
+from ether.schemas.web import (
     WebEndpoint,
     WebResource,
     WebTechnology,
@@ -323,7 +322,7 @@ def test_schema_status_toggle():
 
 
 def test_declarative_canonicalization():
-    from cyguide.schemas.base import BaseFinding, Relation
+    from ether.schemas.base import BaseFinding, Relation
 
     finding = BaseFinding(
         schema_type="test.entity",
@@ -348,7 +347,7 @@ def test_declarative_canonicalization():
 def test_action_request_creation():
     from uuid import uuid4
 
-    from cyguide.schemas.power import ActionRequest, ActionSource
+    from ether.schemas.power import ActionRequest, ActionSource
 
     session_id = uuid4()
     action = ActionRequest(
@@ -366,7 +365,7 @@ def test_action_request_creation():
 def test_workspace_context_defaults():
     from uuid import uuid4
 
-    from cyguide.schemas.power import WorkspaceContext
+    from ether.schemas.power import WorkspaceContext
 
     session_id = uuid4()
     ctx = WorkspaceContext(session_id=session_id, session_name="Test Session")
@@ -390,7 +389,7 @@ def test_schema_version_default_and_custom():
 def test_new_schemas_presentation_metadata():
     import json
 
-    from cyguide.schemas.presentation import (
+    from cyguide.ui.presentation import (
         format_activity_entry,
         format_node_label,
         get_schema_display_meta,

@@ -1,10 +1,10 @@
 """Unit tests verifying SQLite-backed notes isolation across Power Mode and Learning Mode."""
 
 import pytest
+from ether.graph.store import GraphStore
 
 from cyguide.engine.learning import LearningSession
 from cyguide.engine.power_facade import PowerWorkspaceFacade
-from cyguide.engine.store import GraphStore
 
 
 @pytest.mark.asyncio

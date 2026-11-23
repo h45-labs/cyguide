@@ -1,7 +1,7 @@
 import pytest
+from ether.core.executor import Executor, sanitize_subprocess_env
+from ether.schemas.network import NetworkHost
 
-from cyguide.engine.executor import Executor, sanitize_subprocess_env
-from cyguide.schemas.network import NetworkHost
 from tests.fixtures.mock_tools import MockNmapAdapter
 
 

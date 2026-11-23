@@ -3,10 +3,10 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from ether.gateway.network import get_lhost_info
+from ether.graph.store import GraphStore
 
-from cyguide.engine.network import get_lhost_info
 from cyguide.engine.power_facade import PowerWorkspaceFacade
-from cyguide.engine.store import GraphStore
 
 
 def test_get_lhost_info_vpn_priority():
@@ -14,7 +14,7 @@ def test_get_lhost_info_vpn_priority():
 eth0 UP 192.168.1.100/24 fe80::1/64
 tun0 UNKNOWN 10.10.14.33/23 fe80::2/64
 """
-    with patch("cyguide.engine.network.subprocess.run") as mock_run:
+    with patch("ether.gateway.network.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stdout=mock_ip_out)
         ip, iface = get_lhost_info(ttl=0.0, force_refresh=True)
         assert ip == "10.10.14.33"
@@ -26,7 +26,7 @@ def test_get_lhost_info_regular_up():
 eth0 UP 192.168.1.45/24
 wlan0 DOWN 192.168.1.99/24
 """
-    with patch("cyguide.engine.network.subprocess.run") as mock_run:
+    with patch("ether.gateway.network.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stdout=mock_ip_out)
         ip, iface = get_lhost_info(ttl=0.0, force_refresh=True)
         assert ip == "192.168.1.45"
@@ -34,8 +34,8 @@ wlan0 DOWN 192.168.1.99/24
 
 
 def test_get_lhost_info_socket_fallback():
-    with patch("cyguide.engine.network.subprocess.run", side_effect=OSError("no ip command")):
-        with patch("cyguide.engine.network.socket.socket") as mock_socket_cls:
+    with patch("ether.gateway.network.subprocess.run", side_effect=OSError("no ip command")):
+        with patch("ether.gateway.network.socket.socket") as mock_socket_cls:
             mock_sock = MagicMock()
             mock_sock.getsockname.return_value = ("172.16.0.22", 54321)
             mock_socket_cls.return_value = mock_sock
@@ -45,8 +45,8 @@ def test_get_lhost_info_socket_fallback():
 
 
 def test_get_lhost_info_loopback_fallback():
-    with patch("cyguide.engine.network.subprocess.run", side_effect=OSError("fail")):
-        with patch("cyguide.engine.network.socket.socket", side_effect=OSError("fail")):
+    with patch("ether.gateway.network.subprocess.run", side_effect=OSError("fail")):
+        with patch("ether.gateway.network.socket.socket", side_effect=OSError("fail")):
             ip, iface = get_lhost_info(ttl=0.0, force_refresh=True)
             assert ip == "127.0.0.1"
             assert iface == "lo"

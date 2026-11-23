@@ -12,9 +12,10 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 import httpx
 
 if TYPE_CHECKING:
-    from cyguide.engine.registry import ToolRegistry
+    from ether.registry.registry import ToolRegistry
 
-from cyguide.engine.store import GraphStore
+from ether.graph.store import GraphStore
+
 from cyguide.paths import get_default_db_path
 
 INSTALLATION_HINTS: Dict[str, str] = {
@@ -255,7 +256,7 @@ class DiagnosticEngine:
 
     def _check_tools(self, report: DiagnosticReport) -> None:
         """Inspect all registered security tool adapters and executable PATH binaries."""
-        from cyguide.engine.registry import ToolRegistry
+        from ether.registry.registry import ToolRegistry
 
         registry = ToolRegistry(tools_dir=self.tools_dir)
         registry.load_tools()

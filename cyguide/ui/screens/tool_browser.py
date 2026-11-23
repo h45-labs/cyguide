@@ -2,13 +2,13 @@ import asyncio
 import shutil
 from typing import Dict, List, Optional
 
+from ether.registry.manifest import Manifest
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Input, Label, ListItem, ListView, Static
 
-from cyguide.engine.manifest import Manifest
 from cyguide.ui.widgets.markdown import CyGuideMarkdown, render_markdown
 
 _THEORY_MD_CACHE: Dict[str, CyGuideMarkdown] = {}
@@ -48,7 +48,7 @@ CANONICAL_CATEGORIES = [
 
 CANONICAL_TOOL_ORDER = {
     "Network Reconnaissance": ["nmap", "whois", "subfinder", "dnspython", "netexec"],
-    "Web Enumeration": ["gobuster", "ffuf"],
+    "Web Enumeration": ["gobuster", "ffuf", "http_probe"],
     "Vulnerability Assessment": ["nikto", "searchsploit", "nuclei", "sqlmap"],
 }
 

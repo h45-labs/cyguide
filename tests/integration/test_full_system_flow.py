@@ -4,11 +4,11 @@ import os
 from unittest.mock import patch
 
 import pytest
+from ether.core.executor import Executor
+from ether.graph.store import GraphStore
+from ether.registry.adapter import clear_binary_cache
+from ether.schemas.network import NetworkHost
 
-from cyguide.engine.adapter import clear_binary_cache
-from cyguide.engine.executor import Executor
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost
 from tools.nmap.adapter import NmapAdapter
 
 MOCK_NMAP_CONTENT = """#!/usr/bin/env python3

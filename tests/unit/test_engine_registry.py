@@ -1,6 +1,6 @@
 import textwrap
 
-from cyguide.engine.registry import ToolRegistry
+from ether.registry.registry import ToolRegistry
 
 
 def test_tool_registry_discovery(tmp_path):
@@ -34,8 +34,8 @@ def test_tool_registry_discovery(tmp_path):
 
     adapter_content = textwrap.dedent("""
         from typing import Dict, Any, AsyncIterator, List
-        from cyguide.engine.adapter import ToolAdapter
-        from cyguide.schemas.base import BaseFinding
+        from ether.registry.adapter import ToolAdapter
+        from ether.schemas.base import BaseFinding
 
         class MockAdapter(ToolAdapter):
             def validate_install(self) -> bool: return True

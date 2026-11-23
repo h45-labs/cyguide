@@ -6,9 +6,9 @@ import stat
 
 import aiosqlite
 import pytest
+from ether.graph.store import GraphStore
 
 from cyguide.engine.learning import LearningSession
-from cyguide.engine.store import GraphStore
 from cyguide.ui.screens.checkpoint_modals import LoadCheckpointModal, SaveCheckpointModal
 
 
@@ -24,7 +24,7 @@ async def test_learning_session_save_and_load_checkpoint(tmp_path):
     sess_id = await store.create_session(ws_id, "Test Lab")
 
     # Insert a test node and event
-    from cyguide.schemas.network import NetworkHost
+    from ether.schemas.network import NetworkHost
 
     host = NetworkHost.create(ip="10.0.0.1")
     await store.upsert_finding(sess_id, host)
@@ -109,8 +109,8 @@ async def test_learning_session_save_and_load_checkpoint(tmp_path):
 @pytest.mark.asyncio
 async def test_learning_session_multi_tool_checkpoint(tmp_path):
     """Verify universal multi-tool session persistence across nmap and gobuster."""
-    from cyguide.schemas.network import NetworkHost
-    from cyguide.schemas.web import WebEndpoint
+    from ether.schemas.network import NetworkHost
+    from ether.schemas.web import WebEndpoint
 
     db_file = str(tmp_path / "multi_tool_main.db")
     store = GraphStore(db_file)
