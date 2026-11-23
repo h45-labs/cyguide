@@ -215,13 +215,10 @@ class DiagnosticEngine:
                 )
                 report.healthy = False
 
+        store = GraphStore(self.db_path)
         try:
-            store = GraphStore(self.db_path)
             await store.initialize()
-            try:
-                integrity_status, tables = await store.check_integrity()
-            finally:
-                await store.close()
+            integrity_status, tables = await store.check_integrity()
 
             if integrity_status == "ok":
                 report.checks.append(
@@ -253,6 +250,8 @@ class DiagnosticEngine:
                 )
             )
             report.healthy = False
+        finally:
+            await store.close()
 
     def _check_tools(self, report: DiagnosticReport) -> None:
         """Inspect all registered security tool adapters and executable PATH binaries."""
