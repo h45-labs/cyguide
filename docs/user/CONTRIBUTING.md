@@ -302,6 +302,6 @@ We follow the [Conventional Commits](https://www.conventionalcommits.org/) speci
 2. **One Feature per PR**: Keep changes focused and atomic to simplify review and rollbacks.
 3. **No Decorative Emojis**: Documentation and code comments must remain clean and readable in standard terminal displays without decorative emojis.
 4. **No Ephemeral Metrics in Documentation**: Avoid hardcoding transient metrics (such as exact test counts or temporary task numbers) in permanent documentation. Describe architectural invariants, capabilities, and system contracts instead to avoid documentation rot.
-5. **Code Ownership Approval**: Any modifications touching Tier 1 files (`cyguide/engine/store.py`, `cyguide/schemas/base.py`) automatically assign `@h45sh` as a required reviewer via [`.github/CODEOWNERS`](../../.github/CODEOWNERS).
+5. **Code Ownership Approval**: Any modifications touching Tier 1 pedagogical/facade files automatically assign `@h45sh` as a required reviewer via [`.github/CODEOWNERS`](../../.github/CODEOWNERS).
 
 

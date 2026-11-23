@@ -4,17 +4,14 @@
 # Default maintainer for the repository
 *                                   @h45sh
 
-# Tier 1: Core Foundation & Deterministic Engine Contracts
-# Breaking changes here silently corrupt the entity graph or break all adapters.
-/cyguide/schemas/base.py            @h45sh
-/cyguide/engine/store.py            @h45sh
-/cyguide/engine/registry.py         @h45sh
-/cyguide/common/canonicalize.py     @h45sh
+# Tier 1: Core Pedagogical & Facade Contracts
 /cyguide/paths.py                   @h45sh
-
-# Tier 2: Security Gateways & Subprocess Execution
-/cyguide/engine/executor.py         @h45sh
-/cyguide/engine/gateway.py          @h45sh
+/cyguide/engine/power_facade.py     @h45sh
+/cyguide/engine/learning.py         @h45sh
+/cyguide/engine/explainer.py        @h45sh
+/cyguide/engine/reporter.py         @h45sh
+/cyguide/engine/session.py          @h45sh
+/cyguide/engine/workspace_repository.py @h45sh
 
 # CI/CD Workflows, OIDC Releases, Security & Containerization
 /.github/workflows/                 @h45sh
