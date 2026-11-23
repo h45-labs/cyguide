@@ -16,8 +16,8 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
-from cyguide.engine.reporter import SessionReportService
-from cyguide.engine.workspace_repository import WorkspaceRepository
+from cyguide.coordination.reporter import SessionReportService
+from cyguide.coordination.workspace_repository import WorkspaceRepository
 
 
 async def _resolve_session(identifier: str, repo: WorkspaceRepository) -> Optional[dict]:

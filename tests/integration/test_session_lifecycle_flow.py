@@ -9,8 +9,8 @@ from ether.schemas.network import NetworkHost, NetworkService
 from ether.schemas.power import ActionRequest, ActionSource
 from ether.schemas.web import WebEndpoint
 
-from cyguide.engine.power_facade import PowerWorkspaceFacade
-from cyguide.engine.reporter import SessionReportService
+from cyguide.coordination.power_facade import PowerWorkspaceFacade
+from cyguide.coordination.reporter import SessionReportService
 from tests.fixtures.mock_tools import MockNmapAdapter
 
 

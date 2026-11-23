@@ -12,7 +12,7 @@ from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.widgets import Input, Label, Static
 
-from cyguide.engine.learning import RecipeBinding, ResolvedInvocation
+from cyguide.pedagogy.learning import RecipeBinding, ResolvedInvocation
 
 
 def _contains_sudo(flags: str, target: str) -> bool:

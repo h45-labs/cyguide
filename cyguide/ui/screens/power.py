@@ -28,7 +28,7 @@ from textual.widgets import (
 
 from cyguide.common import CTF_FLAG_RE
 from cyguide.common.preferences import PreferencesStore
-from cyguide.engine.power_facade import send_desktop_notification
+from cyguide.coordination.power_facade import send_desktop_notification
 from cyguide.paths import get_default_exports_dir, get_default_reports_dir
 from cyguide.ui.dialogs import RenameDialog
 from cyguide.ui.widgets.markdown import render_markdown

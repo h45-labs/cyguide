@@ -17,7 +17,7 @@ from ether.core.session import CommandRunner
 from ether.graph.store import GraphStore
 from ether.schemas.network import NetworkHost
 
-from cyguide.engine.explainer import ExplainerBackend
+from cyguide.pedagogy.explainer import ExplainerBackend
 
 
 @pytest.fixture(autouse=True)

@@ -183,7 +183,7 @@ from ether.graph.store import GraphStore
 from ether.registry.registry import ToolRegistry
 
 from cyguide.common.preferences import PreferencesStore
-from cyguide.engine.power_facade import PowerWorkspaceFacade
+from cyguide.coordination.power_facade import PowerWorkspaceFacade
 from cyguide.paths import (
     get_default_checkpoints_dir,
     get_default_data_dir,
@@ -580,7 +580,7 @@ class CyGuideApp(App):
             return getattr(self, "_cached_tool_health", {}) or {}
 
         try:
-            from cyguide.engine.diagnostics import DiagnosticEngine
+            from cyguide.coordination.diagnostics import DiagnosticEngine
 
             new_health = DiagnosticEngine.check_tool_health(reg)
         except Exception:
@@ -659,7 +659,7 @@ class CyGuideApp(App):
         self.workspace_repo = self.power_facade.workspaces
         self.workspaces = self.workspace_repo
 
-        from cyguide.engine.learning import LearningSession
+        from cyguide.pedagogy.learning import LearningSession
 
         self.learning_session = LearningSession(
             store=self.store,
@@ -714,7 +714,7 @@ class CyGuideApp(App):
 
         load_dotenv()
         ollama_base_url = self.settings.get("ollama_base_url", "http://localhost:11434")
-        from cyguide.engine.explainer import CloudKeyProfile, ExplanationTutor, OllamaBackend
+        from cyguide.pedagogy.explainer import CloudKeyProfile, ExplanationTutor, OllamaBackend
 
         profiles: List[CloudKeyProfile] = []
         if hasattr(self, "cloud_keys") and self.cloud_keys:
