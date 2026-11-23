@@ -3,8 +3,8 @@
 import logging
 from typing import Any, Dict, List, Optional
 
-from cyguide.engine.execution_session import ExecutionSession
-from cyguide.engine.store import GraphStore
+from ether.core.session import ExecutionSession
+from ether.graph.store import GraphStore
 
 logger = logging.getLogger(__name__)
 

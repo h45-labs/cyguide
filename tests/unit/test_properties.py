@@ -23,17 +23,16 @@ hypothesis = pytest.importorskip("hypothesis")
 if hasattr(hypothesis, "configuration"):
     hypothesis.configuration.set_hypothesis_home_dir(Path(__file__).parents[1] / ".hypothesis")
 
-from hypothesis import given
-from hypothesis import strategies as st
-
-from cyguide.common.canonicalize import (
+from ether.common.canonicalize import (
     canonicalize_host,
     canonicalize_mapping,
     canonicalize_port,
 )
-from cyguide.engine.gateway import is_blocked_destination
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost, NetworkService
+from ether.gateway.gate import is_blocked_destination
+from ether.graph.store import GraphStore
+from ether.schemas.network import NetworkHost, NetworkService
+from hypothesis import given
+from hypothesis import strategies as st
 
 # ---------------------------------------------------------------------------
 # Pillar 1.A: Canonicalization & PIK Invariants

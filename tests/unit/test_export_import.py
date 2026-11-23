@@ -3,11 +3,11 @@ import os
 from uuid import uuid4
 
 import pytest
+from ether.graph.store import GraphStore
+from ether.schemas.network import NetworkHost
+from ether.schemas.power import ActionRequest, ActionSource
 
 from cyguide.engine.reporter import SessionReportService
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost
-from cyguide.schemas.power import ActionRequest, ActionSource
 
 
 @pytest.mark.asyncio
@@ -232,8 +232,9 @@ def test_reporter_html_escaping():
 async def test_reporter_backtick_command_escaping():
     from uuid import uuid4
 
+    from ether.schemas.power import ActionRequest, ActionSource
+
     from cyguide.engine.reporter import SessionReportService
-    from cyguide.schemas.power import ActionRequest, ActionSource
 
     store = GraphStore(":memory:")
     await store.initialize()

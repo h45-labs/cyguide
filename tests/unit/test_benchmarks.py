@@ -15,8 +15,9 @@ import pytest
 
 pytestmark = pytest.mark.slow
 
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost, NetworkService
+from ether.graph.store import GraphStore
+from ether.schemas.network import NetworkHost, NetworkService
+
 from cyguide.ui.widgets.power import EntityBrowser
 from cyguide.ui.widgets.terminal_stream import TerminalStreamPane
 

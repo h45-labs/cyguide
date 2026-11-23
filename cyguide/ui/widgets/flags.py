@@ -6,13 +6,13 @@ import re
 import shlex
 from typing import Any, Dict, List, Optional, Tuple, Union
 
+from ether.gateway.preflight import PreflightVerifier
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.widgets import Input, Label, Static
 
 from cyguide.engine.learning import RecipeBinding, ResolvedInvocation
-from cyguide.engine.preflight import PreflightVerifier
 
 
 def _contains_sudo(flags: str, target: str) -> bool:

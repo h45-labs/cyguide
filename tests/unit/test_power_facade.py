@@ -2,11 +2,11 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
+from ether.graph.store import GraphStore
+from ether.schemas.network import NetworkHost
+from ether.schemas.power import ActionRequest, ActionSource
 
 from cyguide.engine.power_facade import PowerWorkspaceFacade
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost
-from cyguide.schemas.power import ActionRequest, ActionSource
 
 
 @pytest.mark.asyncio
@@ -158,7 +158,7 @@ async def test_facade_deletion_cleanup():
     import datetime
     from uuid import UUID
 
-    from cyguide.schemas.power import JobStatus, JobStatusEnum
+    from ether.schemas.power import JobStatus, JobStatusEnum
 
     job_uuid = uuid4()
     job = JobStatus(
@@ -187,7 +187,7 @@ async def test_facade_deletion_cleanup():
 async def test_facade_job_output_buffering_and_subscription():
     from uuid import UUID
 
-    from cyguide.schemas.power import JobStatus, JobStatusEnum
+    from ether.schemas.power import JobStatus, JobStatusEnum
 
     store = GraphStore(":memory:")
     await store.initialize()
@@ -230,7 +230,7 @@ async def test_facade_job_output_buffering_and_subscription():
 async def test_facade_workspace_and_session_running_counts():
     from uuid import UUID
 
-    from cyguide.schemas.power import JobStatus, JobStatusEnum
+    from ether.schemas.power import JobStatus, JobStatusEnum
 
     store = GraphStore(":memory:")
     await store.initialize()
@@ -317,8 +317,9 @@ async def test_facade_shutdown_graceful_drain():
 
 @pytest.mark.asyncio
 async def test_workspace_context_builder():
+    from ether.schemas.network import NetworkHost
+
     from cyguide.engine.context_builder import WorkspaceContextBuilder
-    from cyguide.schemas.network import NetworkHost
 
     store = GraphStore(":memory:")
     await store.initialize()

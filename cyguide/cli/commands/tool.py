@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from ether.registry.adapter import clear_binary_cache
+
 from cyguide.cli.context import (
     EXIT_MISSING_DEP,
     EXIT_SUCCESS,
@@ -15,7 +17,6 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
-from cyguide.engine.adapter import clear_binary_cache
 
 
 def handle_tool(args: Any, context: CliContext) -> int:

@@ -13,10 +13,11 @@ try:
 except ImportError:
     pass
 
-from cyguide.engine.execution_session import CommandRunner
+from ether.core.session import CommandRunner
+from ether.graph.store import GraphStore
+from ether.schemas.network import NetworkHost
+
 from cyguide.engine.explainer import ExplainerBackend
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost
 
 
 @pytest.fixture(autouse=True)

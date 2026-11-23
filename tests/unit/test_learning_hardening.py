@@ -278,12 +278,10 @@ async def test_learning_ask_ai_and_run_buttons():
 
         from unittest.mock import MagicMock
 
-        from cyguide.engine.preflight import PreflightReport
+        from ether.gateway.preflight import PreflightReport
 
         screen.session.verify_preflight = MagicMock(
-            return_value=PreflightReport(
-                tool_name="nmap", target="127.0.0.1", flags="", issues=[]
-            )
+            return_value=PreflightReport(tool_name="nmap", target="127.0.0.1", flags="", issues=[])
         )
         tabs = screen.query_one("#learning_tabs", TabbedContent)
 

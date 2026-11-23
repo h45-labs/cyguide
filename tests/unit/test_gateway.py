@@ -2,12 +2,11 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
-
-from cyguide.engine.gateway import ActionGateway, ActionValidationError
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.dns import DnsRecord
-from cyguide.schemas.network import NetworkHost
-from cyguide.schemas.power import ActionRequest, ActionSource
+from ether.gateway.gate import ActionGateway, ActionValidationError
+from ether.graph.store import GraphStore
+from ether.schemas.dns import DnsRecord
+from ether.schemas.network import NetworkHost
+from ether.schemas.power import ActionRequest, ActionSource
 
 
 def get_mock_registry():
@@ -251,7 +250,7 @@ async def test_gateway_blocks_extended_metadata():
 
 
 def test_gateway_imds_canonicalization_direct():
-    from cyguide.engine.gateway import is_blocked_destination
+    from ether.gateway.gate import is_blocked_destination
 
     assert is_blocked_destination("169.254.169.254") is True
     assert is_blocked_destination("0251.0376.0251.0376") is True
@@ -317,7 +316,8 @@ async def test_gateway_imds_canonicalization_action_request():
 
 
 def test_adapter_flag_injection_prevention():
-    from cyguide.schemas.web import WebEndpoint
+    from ether.schemas.web import WebEndpoint
+
     from tools.gobuster.adapter import GobusterAdapter
     from tools.nikto.adapter import NiktoAdapter
     from tools.subfinder.adapter import SubfinderAdapter

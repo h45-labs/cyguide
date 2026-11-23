@@ -37,11 +37,11 @@ CyGuide strictly adheres to John Ousterhout’s philosophy of software design (*
      ```
      Presentation Layer (TUI / CLI: cyguide/ui/, cyguide/cli/, cyguide/__main__.py)
        ↓
-     Coordination & Intelligence Layer (cyguide/engine/power_facade.py, learning.py, gateway.py, context_builder.py, explainer.py, reporter.py)
+     Coordination & Pedagogical Layer (cyguide/engine/power_facade.py, learning.py, explainer.py, reporter.py)
        ↓
-     Core Engine (cyguide/engine/execution_session.py, store.py, registry.py, timeline.py)
+     Upstream Headless Engine (ether-core: ether.core, ether.graph, ether.gateway, ether.registry, ether.schemas)
        ↓
-     Pluggable Tools (tools/*/manifest.toml & adapter.py)
+     Pluggable Tools (ether-core: tools/*/manifest.toml & adapter.py)
      ```
    - **Presentation Layer Rules**:
      - UI screens and widgets (`cyguide/ui/`) must **NEVER**:
@@ -208,8 +208,8 @@ Adhere to the file modification governance policy:
 
 | Tier | Category | Files | Policy |
 | :--- | :--- | :--- | :--- |
-| **Tier 1** | **Frozen Core** | `cyguide/schemas/base.py`<br>`cyguide/engine/store.py`<br>`cyguide/common/canonicalize.py`<br>`cyguide/engine/registry.py`<br>`cyguide/paths.py` | Core infrastructure. Must not be modified or refactored casually. Zero breaking contract changes. |
-| **Tier 2** | **Review Required** | `tools/*/adapter.py`<br>`cyguide/schemas/*.py`<br>`cyguide/engine/executor.py`<br>`cyguide/engine/power_facade.py`<br>`cyguide/engine/explainer.py`<br>`cyguide/engine/gateway.py` | Architectural components. Any modifications require comprehensive unit tests verifying backward compatibility. |
+| **Tier 1** | **Upstream Core** | `ether-core` (`ether.*`, `tools/*`) | Standalone headless engine. Must not be duplicated inside CyGuide. |
+| **Tier 2** | **Pedagogy & Facades** | `cyguide/engine/power_facade.py`<br>`cyguide/engine/learning.py`<br>`cyguide/engine/explainer.py`<br>`cyguide/engine/reporter.py` | Pedagogical coordinators, tutor, and UI bridges. |
 | **Tier 3** | **Free to Change** | `cyguide/ui/` (Screens, Widgets, Styles)<br>`docs/`<br>`scripts/`<br>`tests/` | Layouts, UI widgets, styles, tests, documentation, and tooling. |
 
 ---

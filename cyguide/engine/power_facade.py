@@ -6,23 +6,24 @@ import shutil
 from typing import Any, Callable, Coroutine, Dict, List, Optional, Tuple
 from uuid import UUID
 
-from cyguide.engine.context_builder import WorkspaceContextBuilder
-from cyguide.engine.execution_session import (
+from ether.core.executor import Executor, sanitize_subprocess_env
+from ether.core.session import (
     CommandRunner,
     ExecutionSession,
     SubprocessCommandRunner,
     TerminalSuspendContext,
 )
-from cyguide.engine.executor import Executor, sanitize_subprocess_env
-from cyguide.engine.gateway import ActionGateway
-from cyguide.engine.graph_analytics import GraphAnalyticsEngine
-from cyguide.engine.network import get_lhost_info
-from cyguide.engine.preflight import PreflightReport, PreflightVerifier
-from cyguide.engine.registry import ToolRegistry
-from cyguide.engine.store import GraphStore
+from ether.gateway.gate import ActionGateway
+from ether.gateway.network import get_lhost_info
+from ether.gateway.preflight import PreflightReport, PreflightVerifier
+from ether.graph.analytics import GraphAnalyticsEngine
+from ether.graph.store import GraphStore
+from ether.registry.registry import ToolRegistry
+from ether.schemas.power import ActionRequest, JobStatus, JobStatusEnum, WorkspaceContext
+
+from cyguide.engine.context_builder import WorkspaceContextBuilder
 from cyguide.engine.workspace_repository import WorkspaceRepository
 from cyguide.paths import get_action_log_path
-from cyguide.schemas.power import ActionRequest, JobStatus, JobStatusEnum, WorkspaceContext
 
 __all__ = ["PowerWorkspaceFacade", "get_lhost_info", "send_desktop_notification"]
 

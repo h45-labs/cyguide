@@ -2,9 +2,8 @@ import json
 import os
 
 import pytest
-
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost, NetworkService
+from ether.graph.store import GraphStore
+from ether.schemas.network import NetworkHost, NetworkService
 
 
 @pytest.mark.asyncio

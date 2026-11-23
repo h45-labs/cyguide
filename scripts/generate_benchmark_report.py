@@ -65,8 +65,8 @@ def bench_imports(python_bin: str) -> Dict[str, Any]:
         ("httpx", "import httpx"),
         ("dnspython", "import dns.resolver"),
         ("cyguide.paths", "from cyguide.paths import get_default_data_dir"),
-        ("cyguide.schemas", "from cyguide.schemas.network import NetworkHost"),
-        ("cyguide.engine.store", "from cyguide.engine.store import GraphStore"),
+        ("cyguide.schemas", "from ether.schemas.network import NetworkHost"),
+        ("cyguide.engine.store", "from ether.graph.store import GraphStore"),
         ("cyguide.ui.widgets.power", "from cyguide.ui.widgets.power import EntityBrowser"),
         ("cyguide.app (FULL APP)", "from cyguide.app import CyGuideApp"),
     ]
@@ -138,8 +138,8 @@ def bench_streaming() -> List[Dict[str, Any]]:
 
 
 async def bench_graphstore() -> Dict[str, Any]:
-    from cyguide.engine.store import GraphStore
-    from cyguide.schemas.network import NetworkHost, NetworkService
+    from ether.graph.store import GraphStore
+    from ether.schemas.network import NetworkHost, NetworkService
 
     scales = [1000, 5000, 10000]
     scale_results = []
@@ -253,8 +253,8 @@ async def bench_graphstore() -> Dict[str, Any]:
 def bench_schemas_and_parsing() -> Dict[str, Any]:
     import re
 
-    from cyguide.schemas.network import NetworkHost
-    from cyguide.schemas.web import WebEndpoint
+    from ether.schemas.network import NetworkHost
+    from ether.schemas.web import WebEndpoint
 
     results = {}
     for n in [10_000, 50_000]:

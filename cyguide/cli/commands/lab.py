@@ -4,6 +4,8 @@ import asyncio
 import os
 from typing import Any
 
+from ether.core.executor import Executor
+
 from cyguide.cli.context import (
     EXIT_RUNTIME_ERROR,
     EXIT_SUCCESS,
@@ -17,7 +19,6 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
-from cyguide.engine.executor import Executor
 from cyguide.engine.lab_server import LabMockServer
 from cyguide.engine.learning import LearningSession
 from cyguide.engine.power_facade import PowerWorkspaceFacade

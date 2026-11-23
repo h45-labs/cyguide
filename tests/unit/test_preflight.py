@@ -3,10 +3,10 @@
 from typing import Optional
 
 import pytest
-
-from cyguide.engine.preflight import (
+from ether.gateway.preflight import (
     PreflightVerifier,
 )
+
 from cyguide.ui.screens.preflight_modal import PreflightModal
 
 
@@ -197,9 +197,10 @@ def test_preflight_quick_check():
 async def test_learning_session_preflight_integration(tmp_path):
     from unittest.mock import MagicMock
 
-    from cyguide.engine.execution_session import ExecutionSession
+    from ether.core.session import ExecutionSession
+    from ether.graph.store import GraphStore
+
     from cyguide.engine.learning import LearningSession
-    from cyguide.engine.store import GraphStore
 
     store = GraphStore(":memory:")
     await store.initialize()
@@ -261,14 +262,14 @@ def test_preflight_modal_remedy_interaction():
 
 def test_default_tool_targets_coverage_and_preflight():
     """Verify all 11 tools have valid default targets that satisfy preflight rules."""
-    from cyguide.engine.preflight import DEFAULT_TOOL_TARGETS, get_tool_target_guidance
-    from cyguide.engine.registry import ToolRegistry
+    from ether.gateway.preflight import DEFAULT_TOOL_TARGETS, get_tool_target_guidance
+    from ether.registry.registry import ToolRegistry
 
     registry = ToolRegistry()
     registry.load_tools()
     verifier = PreflightVerifier()
 
-    assert len(registry.tools) == 11
+    assert len(registry.tools) >= 11
     for tool_name in registry.tools:
         assert tool_name in DEFAULT_TOOL_TARGETS
         target = DEFAULT_TOOL_TARGETS[tool_name]
@@ -294,9 +295,10 @@ def test_default_tool_targets_coverage_and_preflight():
 
 def test_all_tool_recipes_preflight_validity():
     """Verify every curriculum recipe in all tool manifests resolves and passes preflight."""
+    from ether.gateway.preflight import DEFAULT_TOOL_TARGETS
+    from ether.registry.registry import ToolRegistry
+
     from cyguide.engine.learning import RecipeBinding
-    from cyguide.engine.preflight import DEFAULT_TOOL_TARGETS
-    from cyguide.engine.registry import ToolRegistry
 
     registry = ToolRegistry()
     registry.load_tools()

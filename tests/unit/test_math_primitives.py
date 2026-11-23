@@ -16,14 +16,15 @@ import pytest
 
 pytestmark = pytest.mark.fast
 
-from cyguide.common import dfa_strip_ansi
-from cyguide.common.algorithms import (
+from ether.common.algorithms import (
     BloomFilter,
     DisjointSet,
     IPRadixTrie,
     MinHash,
     knapsack_01,
 )
+
+from cyguide.common import dfa_strip_ansi
 
 # ============================================================================
 # 1. IPRadixTrie (Bitwise Patricia Radix Trie)

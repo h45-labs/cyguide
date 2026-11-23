@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 from uuid import UUID
 
+from ether.schemas.power import ActionRequest, ActionSource, JobStatus, JobStatusEnum
 from rich.markup import escape
 from rich.text import Text
 from textual import events, work
@@ -29,7 +30,6 @@ from cyguide.common import CTF_FLAG_RE
 from cyguide.common.preferences import PreferencesStore
 from cyguide.engine.power_facade import send_desktop_notification
 from cyguide.paths import get_default_exports_dir, get_default_reports_dir
-from cyguide.schemas.power import ActionRequest, ActionSource, JobStatus, JobStatusEnum
 from cyguide.ui.dialogs import RenameDialog
 from cyguide.ui.widgets.markdown import render_markdown
 from cyguide.ui.widgets.power import CommandPalette, EntityBrowser, JobQueue
@@ -922,9 +922,12 @@ class PowerModeScreen(Screen):
         elif tool_name == "clear":
             tabs = self.query_one("#job_tabs", TabbedContent)
             active_tab_id = tabs.active
-            if active_tab_id:
-                log = self.query_one(f"#log_{active_tab_id}", RichLog)
-                log.clear()
+            if active_tab_id and active_tab_id.startswith("term_"):
+                try:
+                    log = self.query_one(f"#log_{active_tab_id}", RichLog)
+                    log.clear()
+                except Exception:
+                    pass
             self.refresh(repaint=True, layout=True)
             return
 
@@ -933,13 +936,19 @@ class PowerModeScreen(Screen):
         except Exception as e:
             tabs = self.query_one("#job_tabs", TabbedContent)
             active_tab_id = tabs.active
-            if not active_tab_id:
+            if not active_tab_id or not active_tab_id.startswith("term_"):
                 active_tab_id = await self.action_new_terminal_tab(title=f"Error: {tool_name}")
 
-            job_log = self.query_one(f"#log_{active_tab_id}", RichLog)
-            job_log.write(
-                Text.from_markup(f"\n[bold #f85149]Validation Error:[/] [red]{escape(str(e))}[/]\n")
-            )
+            try:
+                job_log = self.query_one(f"#log_{active_tab_id}", RichLog)
+                job_log.write(
+                    Text.from_markup(
+                        f"\n[bold #f85149]Validation Error:[/] [red]{escape(str(e))}[/]\n"
+                    )
+                )
+            except Exception:
+                pass
+            self.notify(f"Validation Error: {e}", severity="error")
             return
 
         # Note: 'sudo' execution is handled through ExecutionSession with self.app suspend_context
@@ -1261,7 +1270,7 @@ class PowerModeScreen(Screen):
         tabs = self.query_one("#job_tabs", TabbedContent)
         active_tab_id = tabs.active
 
-        if not active_tab_id:
+        if not active_tab_id or not active_tab_id.startswith("term_"):
             return
 
         # Kill and remove job if it exists
@@ -1292,7 +1301,7 @@ class PowerModeScreen(Screen):
         tabs = self.query_one("#job_tabs", TabbedContent)
         active_tab_id = tabs.active
 
-        if not active_tab_id:
+        if not active_tab_id or not active_tab_id.startswith("term_"):
             return
 
         target_job_id = self.tab_to_job.get(active_tab_id)
@@ -1361,7 +1370,7 @@ class PowerModeScreen(Screen):
         """Copy the active terminal tab's log output to the system clipboard."""
         tabs = self.query_one("#job_tabs", TabbedContent)
         active_tab_id = tabs.active
-        if not active_tab_id:
+        if not active_tab_id or not active_tab_id.startswith("term_"):
             self.notify("No active terminal tab to copy.", severity="warning")
             return
 

@@ -5,12 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, List, Optional
 
+from ether.gateway.preflight import PreflightIssue, PreflightReport, PreflightVerifier
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Label, Static
-
-from cyguide.engine.preflight import PreflightIssue, PreflightReport, PreflightVerifier
 
 
 @dataclass

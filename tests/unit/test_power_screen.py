@@ -6,12 +6,13 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
+from ether.gateway.gate import ActionValidationError
+from ether.graph.store import GraphStore
+from ether.schemas.power import ActionRequest, ActionSource, JobStatus, JobStatusEnum
 from textual.app import App, ComposeResult
 from textual.widgets import RichLog, Static, TabbedContent, TabPane
 
 from cyguide.engine.power_facade import PowerWorkspaceFacade
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.power import ActionRequest, ActionSource, JobStatus, JobStatusEnum
 from cyguide.ui.screens.power import PowerModeScreen
 from cyguide.ui.widgets.power import CommandPalette, EntityBrowser, JobQueue
 
@@ -382,7 +383,7 @@ async def test_command_palette_lhost_badge_offloading():
 
     app = PaletteApp()
     with patch(
-        "cyguide.engine.network.get_lhost_info", return_value=("10.10.14.8", "tun0")
+        "ether.gateway.network.get_lhost_info", return_value=("10.10.14.8", "tun0")
     ) as mock_lhost:
         async with app.run_test() as pilot:
             palette = app.query_one(CommandPalette)
@@ -512,3 +513,81 @@ async def test_job_queue_renders_without_headers():
         static1 = job_list.children[1].query_one(Static)
         assert "gobuster" in str(static1.content)
         assert "●" in str(static1.content)
+
+
+@pytest.mark.asyncio
+async def test_handle_submission_validation_error_on_guide_tab():
+    store = GraphStore(":memory:")
+    await store.initialize()
+    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
+    facade.validate_action = AsyncMock(
+        side_effect=ActionValidationError(
+            "Action 'namp' is not a registered tool and no explicit shell prefix ('!') was provided."
+        )
+    )
+    ws_id = await facade.workspaces.create_workspace("TestWS")
+    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
+
+    class PowerApp(App):
+        def __init__(self):
+            super().__init__()
+            self.store = store
+            self.power_facade = facade
+            self.workspaces = facade.workspaces
+            self.selected_session_id = sess_id
+
+        def compose(self) -> ComposeResult:
+            yield PowerModeScreen()
+
+    app = PowerApp()
+    async with app.run_test() as pilot:
+        screen = app.query_one(PowerModeScreen)
+        tabs = screen.query_one("#job_tabs", TabbedContent)
+        assert tabs.active == "tab_guide"
+
+        # Submit an invalid command (e.g. unregistered tool 'namp' without '!')
+        event = CommandPalette.Submitted(
+            command="namp -sV 127.0.0.1",
+            tool_name="namp",
+            expanded_params=["-sV", "127.0.0.1"],
+            input=MagicMock(),
+        )
+        with patch.object(screen, "notify") as mock_notify:
+            await screen._handle_submission(event)
+            await pilot.pause()
+
+            # Should create a new terminal tab for the error without throwing NoMatches
+            assert tabs.active == "term_1"
+            log = screen.query_one("#log_term_1", RichLog)
+            assert log is not None
+            mock_notify.assert_called_once()
+            assert "Validation Error" in str(mock_notify.call_args)
+
+    await store.close()
+
+
+@pytest.mark.asyncio
+async def test_clear_and_copy_on_guide_tab_no_crash():
+    screen = PowerModeScreen()
+    mock_app = MagicMock()
+    mock_tabs = MagicMock()
+    mock_tabs.active = "tab_guide"
+
+    def mock_query_one(selector, *args, **kwargs):
+        if selector == "#job_tabs":
+            return mock_tabs
+        raise ValueError(f"Unknown selector: {selector}")
+
+    screen.query_one = mock_query_one
+    screen.notify = MagicMock()
+
+    with patch.object(PowerModeScreen, "app", new_callable=PropertyMock) as mock_prop:
+        mock_prop.return_value = mock_app
+        # action_copy_active_tab should warn and not crash
+        screen.action_copy_active_tab()
+        screen.notify.assert_called_with("No active terminal tab to copy.", severity="warning")
+
+        # action_close_terminal_tab should return early without crash
+        await screen.action_close_terminal_tab()
+        # action_kill_job should return early without crash
+        await screen.action_kill_job()

@@ -1,11 +1,11 @@
 import json
 
 import pytest
+from ether.graph.store import GraphStore
+from ether.schemas.dns import DomainInfo
+from ether.schemas.network import NetworkHost, NetworkService
+from ether.schemas.web import WebEndpoint
 
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.dns import DomainInfo
-from cyguide.schemas.network import NetworkHost, NetworkService
-from cyguide.schemas.web import WebEndpoint
 from tools.gobuster.adapter import GobusterAdapter
 from tools.nikto.adapter import NiktoAdapter
 from tools.nmap.adapter import NmapAdapter

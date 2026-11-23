@@ -3,15 +3,16 @@
 import os
 from pathlib import Path
 
-from cyguide import paths
-from cyguide.engine.gateway import ActionGateway
-from cyguide.engine.wordlists import (
+from ether.gateway.gate import ActionGateway
+from ether.registry.wordlists import (
     DEFAULT_WORDLIST_NAME,
     get_available_wordlists,
     resolve_wordlist,
     seed_bundled_wordlists,
     substitute_wordlist_macros,
 )
+
+from cyguide import paths
 
 
 def test_paths_wordlist_helpers(tmp_path):
