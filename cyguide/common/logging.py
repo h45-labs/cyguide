@@ -373,9 +373,15 @@ def install_textual_crash_traps(app_class: Any) -> None:
     if orig_handle_exception and not getattr(app_class, "_cyguide_trap_installed", False):
 
         def logging_handle_exception(self: Any, error: Exception) -> None:
-            # Capture UI contextual state
-            screen_name = getattr(getattr(self, "screen", None), "__class__", type).__name__
-            focused_name = getattr(getattr(self, "focused", None), "__class__", type).__name__
+            # Capture UI contextual state defensively
+            try:
+                screen_name = getattr(self.screen, "__class__", type).__name__
+            except Exception:
+                screen_name = "None"
+            try:
+                focused_name = getattr(self.focused, "__class__", type).__name__
+            except Exception:
+                focused_name = "None"
             tb_str = "".join(traceback.format_exception(type(error), error, error.__traceback__))
             breadcrumbs = FlightRecorder.get_instance().format_breadcrumbs(35)
 

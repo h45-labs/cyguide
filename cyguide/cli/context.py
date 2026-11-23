@@ -8,7 +8,7 @@ from typing import AsyncIterator, Optional
 from ether.graph.store import GraphStore
 from ether.registry.registry import ToolRegistry
 
-from cyguide.engine.workspace_repository import WorkspaceRepository
+from cyguide.coordination.workspace_repository import WorkspaceRepository
 from cyguide.paths import get_default_data_dir, get_default_db_path
 
 # Standardized POSIX exit codes for CyGuide CLI

@@ -25,8 +25,8 @@ from textual.widgets import (
     TextArea,
 )
 
-from cyguide.engine.learning import PreflightRequiredEvent
 from cyguide.paths import get_default_checkpoints_dir, get_default_exports_dir
+from cyguide.pedagogy.learning import PreflightRequiredEvent
 from cyguide.ui.dialogs import ConfirmationDialog
 from cyguide.ui.screens.checkpoint_modals import LoadCheckpointModal, SaveCheckpointModal
 from cyguide.ui.screens.preflight_modal import PreflightModal, PreflightModalResult
@@ -230,7 +230,7 @@ class LearningModeScreen(Screen):
             if self._session is None:
                 from uuid import UUID
 
-                from cyguide.engine.learning import LearningSession
+                from cyguide.pedagogy.learning import LearningSession
 
                 store = getattr(app, "store", None)
                 reg = getattr(app, "registry", None)
@@ -1303,7 +1303,7 @@ class LearningModeScreen(Screen):
             dest_path = os.path.join(exports_dir, filename)
 
             # Secure atomic export via deep SessionReportService
-            from cyguide.engine.reporter import SessionReportService
+            from cyguide.coordination.reporter import SessionReportService
 
             SessionReportService.export_text_file(content + "\n", dest_path)
 
@@ -1822,7 +1822,7 @@ class LearningModeScreen(Screen):
 
     def _strip_scanner_noise(self, raw_text: str) -> str:
         """Filter out repetitive scanner banner headers, ASCII art, and progress bars before LLM prompting."""
-        from cyguide.engine.explainer import ExplanationTutor
+        from cyguide.pedagogy.explainer import ExplanationTutor
 
         return ExplanationTutor.strip_scanner_noise(raw_text)
 
@@ -1915,7 +1915,7 @@ class LearningModeScreen(Screen):
 
         from ether.gateway.gate import ActionValidationError
 
-        from cyguide.engine.learning import (
+        from cyguide.pedagogy.learning import (
             BriefingChunkEvent,
             BriefingCompletedEvent,
             BriefingStartedEvent,

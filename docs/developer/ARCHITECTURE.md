@@ -58,22 +58,25 @@ graph TB
         LearnScreen["Learning Mode Screen (Guided Mentorship)"]
     end
 
-    subgraph CoordinationLayer["Coordination & Intelligence Layer"]
-        Facade["PowerWorkspaceFacade<br><i>(State Coordination & Event Bus)</i>"]
+    subgraph PedagogyLayer["Pedagogy Layer (cyguide/pedagogy/)"]
+        Learning["LearningSession<br><i>(Step Evaluation & Recipe Binding)</i>"]
+        Tutor["ExplanationTutor<br><i>(AI Guidance & Contextual Explanations)</i>"]
         Context["WorkspaceContextBuilder<br><i>(Context Snapshot & Variable Resolution)</i>"]
-        Workspaces["WorkspaceRepository<br><i>(Lifecycle, Forensics & Persistence)</i>"]
-        Gateway["ActionGateway<br><i>(Policy, CIDR Scope, Source Validation)</i>"]
-        GraphAnalytics["GraphAnalyticsEngine<br><i>(BFS Attack Paths & Blast Radius)</i>"]
-        Preflight["PreflightVerifier<br><i>(Prerequisite Binaries, Wordlists & Remediation)</i>"]
-        Tutor["ExplanationTutor<br><i>(Multi-Key Cooldowns, Streaming Events, Local Ollama)</i>"]
-        Diag["DiagnosticEngine<br><i>(System, DB, Toolchain & AI Probing)</i>"]
-        Report["SessionReportService<br><i>(Forensic Reports, Tables, Mermaid, Export)</i>"]
+        LabServer["LabMockServer<br><i>(Embedded Vulnerable Academic Targets)</i>"]
     end
 
-    subgraph CoreEngine["Execution & Storage Engine"]
+    subgraph CoordinationLayer["Coordination Layer (cyguide/coordination/)"]
+        Facade["PowerWorkspaceFacade<br><i>(State Coordination & Event Bus)</i>"]
+        Workspaces["WorkspaceRepository<br><i>(Lifecycle, Forensics & Persistence)</i>"]
+        Diag["DiagnosticEngine<br><i>(System, DB, Toolchain & AI Probing)</i>"]
+        Report["SessionReportService<br><i>(Forensic Reports, Tables, Export)</i>"]
+    end
+
+    subgraph CoreEngine["Upstream Headless Engine (ether-core)"]
         ExecSession["ExecutionSession<br><i>(Subprocess / PTY Lifecycle, Disk Spooling, Pub/Sub)</i>"]
         Store["GraphStore (SQLite)<br><i>(PIK Determinism, Graph Topology)</i>"]
         Timeline["ActionTimelineRepository<br><i>(Action Event Log, Audit Trail)</i>"]
+        Gateway["ActionGateway<br><i>(Policy, CIDR Scope, Source Validation)</i>"]
         Registry["ToolRegistry<br><i>(Dynamic Discovery & Manifest Validation)</i>"]
     end
 

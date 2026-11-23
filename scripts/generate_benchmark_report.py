@@ -66,7 +66,7 @@ def bench_imports(python_bin: str) -> Dict[str, Any]:
         ("dnspython", "import dns.resolver"),
         ("cyguide.paths", "from cyguide.paths import get_default_data_dir"),
         ("cyguide.schemas", "from ether.schemas.network import NetworkHost"),
-        ("cyguide.engine.store", "from ether.graph.store import GraphStore"),
+        ("ether.graph.store", "from ether.graph.store import GraphStore"),
         ("cyguide.ui.widgets.power", "from cyguide.ui.widgets.power import EntityBrowser"),
         ("cyguide.app (FULL APP)", "from cyguide.app import CyGuideApp"),
     ]

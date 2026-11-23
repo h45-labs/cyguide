@@ -6,12 +6,8 @@
 
 # Tier 1: Core Pedagogical & Facade Contracts
 /cyguide/paths.py                   @h45sh
-/cyguide/engine/power_facade.py     @h45sh
-/cyguide/engine/learning.py         @h45sh
-/cyguide/engine/explainer.py        @h45sh
-/cyguide/engine/reporter.py         @h45sh
-/cyguide/engine/session.py          @h45sh
-/cyguide/engine/workspace_repository.py @h45sh
+/cyguide/coordination/              @h45sh
+/cyguide/pedagogy/                  @h45sh
 
 # CI/CD Workflows, OIDC Releases, Security & Containerization
 /.github/workflows/                 @h45sh

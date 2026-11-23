@@ -37,7 +37,7 @@ CyGuide strictly adheres to John Ousterhout’s philosophy of software design (*
      ```
      Presentation Layer (TUI / CLI: cyguide/ui/, cyguide/cli/, cyguide/__main__.py)
        ↓
-     Coordination & Pedagogical Layer (cyguide/engine/power_facade.py, learning.py, explainer.py, reporter.py)
+     Coordination & Pedagogical Layer (cyguide/coordination/, cyguide/pedagogy/)
        ↓
      Upstream Headless Engine (ether-core: ether.core, ether.graph, ether.gateway, ether.registry, ether.schemas)
        ↓
@@ -57,10 +57,10 @@ CyGuide strictly adheres to John Ousterhout’s philosophy of software design (*
    - **DevKit & Adapter Authoring Skill**: When authoring, scaffolding, or validating tool plugins, consult the official standalone toolkit and skill at [`h45sh/cyguide-devkit`](https://github.com/h45sh/cyguide-devkit). It provides automated scaffolding (`cyguide-devkit new`), AST validation (`cyguide-devkit validate`), and curriculum recipe schemas.
 5. **Polymorphic Seam Encapsulation**:
    - Adhere to established seams:
-     - `InvestigationSession` (`cyguide/engine/session.py`): Unifies runtime lifecycle requirements across Power Mode (`PowerWorkspaceFacade`) and Learning Mode (`LearningSession`).
-     - `ToolAdapter` (`cyguide/engine/adapter.py`): Contract for all CLI tools (`validate_install`, `build_command`, `parse_output`).
-     - `CommandRunner` (`cyguide/engine/execution_session.py`): Pluggable execution seam allowing fast in-memory test fakes without subprocesses.
-     - `ExplainerBackend` (`cyguide/engine/explainer.py`): Seam for streaming AI responses across local Ollama and cloud providers.
+     - `InvestigationSession` (`cyguide/coordination/session.py`): Unifies runtime lifecycle requirements across Power Mode (`PowerWorkspaceFacade`) and Learning Mode (`LearningSession`).
+     - `ToolAdapter` (`ether.registry.adapter.ToolAdapter`): Contract for all CLI tools (`validate_install`, `build_command`, `parse_output`).
+     - `CommandRunner` (`ether.core.session.CommandRunner`): Pluggable execution seam allowing fast in-memory test fakes without subprocesses.
+     - `ExplainerBackend` (`cyguide/pedagogy/explainer.py`): Seam for streaming AI responses across local Ollama and cloud providers.
 
 ---
 
@@ -209,7 +209,7 @@ Adhere to the file modification governance policy:
 | Tier | Category | Files | Policy |
 | :--- | :--- | :--- | :--- |
 | **Tier 1** | **Upstream Core** | `ether-core` (`ether.*`, `tools/*`) | Standalone headless engine. Must not be duplicated inside CyGuide. |
-| **Tier 2** | **Pedagogy & Facades** | `cyguide/engine/power_facade.py`<br>`cyguide/engine/learning.py`<br>`cyguide/engine/explainer.py`<br>`cyguide/engine/reporter.py` | Pedagogical coordinators, tutor, and UI bridges. |
+| **Tier 2** | **Pedagogy & Facades** | `cyguide/coordination/*`<br>`cyguide/pedagogy/*` | Pedagogical coordinators, tutor, and UI bridges. |
 | **Tier 3** | **Free to Change** | `cyguide/ui/` (Screens, Widgets, Styles)<br>`docs/`<br>`scripts/`<br>`tests/` | Layouts, UI widgets, styles, tests, documentation, and tooling. |
 
 ---

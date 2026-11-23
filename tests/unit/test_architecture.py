@@ -55,12 +55,14 @@ def test_ui_layer_never_imports_raw_sql_drivers():
     assert not violations, f"Presentation layer directly imported raw SQL driver: {violations}"
 
 
-def test_engine_layer_never_imports_ui():
-    """Rule: cyguide/engine must never import from cyguide/ui (downward-only dependency DAG)."""
+def test_pedagogy_and_coordination_never_import_ui():
+    """Rule: cyguide/pedagogy and cyguide/coordination must never import from cyguide/ui (downward-only DAG)."""
     violations: List[Tuple[str, int, str]] = []
-    engine_dir = CYGUIDE_DIR / "engine"
+    checked_files = _get_python_files(CYGUIDE_DIR / "pedagogy") + _get_python_files(
+        CYGUIDE_DIR / "coordination"
+    )
 
-    for py_file in _get_python_files(engine_dir):
+    for py_file in checked_files:
         tree = _parse_ast(py_file)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -73,7 +75,7 @@ def test_engine_layer_never_imports_ui():
                 ):
                     violations.append((py_file.name, node.lineno, node.module))
 
-    assert not violations, f"Engine layer inverted dependency by importing UI: {violations}"
+    assert not violations, f"Layer inverted dependency by importing UI: {violations}"
 
 
 def test_no_private_state_penetration_of_execution_session():
@@ -474,8 +476,8 @@ def test_tool_adapters_never_import_ui_or_facades():
     tools_dir = REPO_ROOT / "tools"
     banned_prefixes = (
         "cyguide.ui",
-        "cyguide.engine.power_facade",
-        "cyguide.engine.learning",
+        "cyguide.coordination.power_facade",
+        "cyguide.pedagogy.learning",
         "cyguide.main",
     )
     violations: List[Tuple[str, int, str]] = []
@@ -505,8 +507,8 @@ def test_core_engine_never_imports_coordination_facades():
         "adapter.py",
     }
     banned_prefixes = (
-        "cyguide.engine.power_facade",
-        "cyguide.engine.learning",
+        "cyguide.coordination.power_facade",
+        "cyguide.pedagogy.learning",
     )
     violations: List[Tuple[str, int, str]] = []
 

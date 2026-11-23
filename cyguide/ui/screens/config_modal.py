@@ -1321,7 +1321,7 @@ class ConfigModal(ModalScreen[None]):
     def _test_db_writable(self, path: str) -> Tuple[bool, str]:
         if path == ":memory:":
             return True, "In-memory database (:memory:) is valid and ready."
-        from cyguide.engine.diagnostics import DiagnosticEngine
+        from cyguide.coordination.diagnostics import DiagnosticEngine
 
         return DiagnosticEngine.validate_db_path(path)
 

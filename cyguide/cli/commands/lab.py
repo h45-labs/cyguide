@@ -19,10 +19,10 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
-from cyguide.engine.lab_server import LabMockServer
-from cyguide.engine.learning import LearningSession
-from cyguide.engine.power_facade import PowerWorkspaceFacade
+from cyguide.coordination.power_facade import PowerWorkspaceFacade
 from cyguide.paths import get_default_checkpoints_dir
+from cyguide.pedagogy.lab_server import LabMockServer
+from cyguide.pedagogy.learning import LearningSession
 
 
 def _create_learning_session(store, context: CliContext, ws_id, sess_id) -> LearningSession:

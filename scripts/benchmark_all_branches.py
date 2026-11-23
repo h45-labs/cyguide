@@ -32,7 +32,7 @@ from ether.schemas.web import WebEndpoint
 
 from cyguide import __version__
 from cyguide.cli.router import build_parser
-from cyguide.engine.reporter import SessionReportService
+from cyguide.coordination.reporter import SessionReportService
 from cyguide.ui.widgets.power import EntityBrowser
 from cyguide.ui.widgets.terminal_stream import TerminalStreamPane
 from tests.conftest import FastMockExplainer
