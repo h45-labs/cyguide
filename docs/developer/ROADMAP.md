@@ -171,6 +171,16 @@ All baseline architectural foundations across presentation, pedagogical engine, 
   - Replace internal bundled engine imports (`cyguide.engine.store`, `cyguide.engine.execution_session`, `cyguide.engine.gateway`, `cyguide.engine.registry`) with upstream `ether` package imports (`ether.core`, `ether.graph`, `ether.gateway`, `ether.registry`).
   - Update `pyproject.toml` to declare `ether>=0.1.0` dependency.
   - Bind `PowerWorkspaceFacade` and `LearningSession` to Ether's high-level session abstractions.
+- [ ] **Unified CLI Architecture Refinement & Dedicated Launch Commands (`cyg`)**:
+  - *Priority*: **P1** | *Complexity*: Medium | *Track*: CLI / UX
+  - Refine `cyg` CLI entrypoint and subcommand dispatch (`cyguide/cli/router.py`).
+  - Implement direct mode launch shortcuts:
+    - `cyg` or `cyg learn`: Launch directly into the Guided Learning Mode course and curriculum browser.
+    - `cyg power` / `cyg term`: Launch directly into the Power Mode operator workspace.
+    - `cyg doctor`: System, environment, toolchain, and database health verification.
+    - `cyg session [list|export|import|delete]`: Forensic session management.
+    - `cyg lab [start|stop|status]`: Embedded vulnerable lab practice sandbox.
+  - Standardize flag precedence, exit codes (`EXIT_SUCCESS`, `EXIT_USAGE_ERROR`, `EXIT_RUNTIME_ERROR`), and `--json` serialization across all noun-verb command handlers.
 - [ ] **Interactive PTY Terminal Widget Integration (Consuming Ether PTY)**:
   - *Priority*: **P1** | *Complexity*: High | *Track*: UI / Terminal
   - Implement Textual custom widget (`PTYTerminalPane`) that renders live terminal streams from Ether's supervised PTY.
