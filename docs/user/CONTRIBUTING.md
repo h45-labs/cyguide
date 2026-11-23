@@ -256,8 +256,8 @@ ruff format .
 To catch style and schema discrepancies locally before committing, install our pre-commit hooks:
 
 ```bash
-# Install pre-commit into your development virtualenv
-pip install -r requirements-dev.txt
+# Install development dependencies into your virtualenv
+pip install -e ".[dev]"
 
 # Install the git hook scripts
 pre-commit install
