@@ -25,14 +25,14 @@ permissions:
 jobs:
   build-and-release:
     name: Build, Release & Publish to PyPI
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     permissions:
       contents: write       # For creating GitHub Release
       id-token: write       # Mandatory for PyPI Trusted Publishing (OIDC)
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: useblacksmith/checkout@v1
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v7
