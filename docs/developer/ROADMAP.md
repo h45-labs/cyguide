@@ -88,20 +88,20 @@ All low-level execution primitives (PTY emulation, IPC daemon, packet crafting, 
 
 All baseline architectural foundations across presentation, pedagogical engine, diagnostics, and UI have been delivered and verified:
 
-* **Smart-Adapter Architecture**: Implemented decoupled "Smart Adapter / Stupid Framework" isolating security CLI tools from engine logic ([`cyguide/engine/adapter.py`](../../cyguide/engine/adapter.py)).
-* **Reactive SQLite Graph Store**: Relational `GraphStore` with deterministic SHA-256 Primary Identity Key (PIK) upserting, edge auto-wiring, and WAL mode ([`cyguide/engine/store.py`](../../cyguide/engine/store.py)).
-* **Asynchronous Process Execution Engine**: Subprocess execution engine with real-time stream draining, output ring-buffering, and zero memory leaks ([`cyguide/engine/execution_session.py`](../../cyguide/engine/execution_session.py)).
+* **Smart-Adapter Architecture**: Implemented decoupled "Smart Adapter / Stupid Framework" isolating security CLI tools from engine logic ([`cyguide/engine/adapter.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/adapter.py)).
+* **Reactive SQLite Graph Store**: Relational `GraphStore` with deterministic SHA-256 Primary Identity Key (PIK) upserting, edge auto-wiring, and WAL mode ([`cyguide/engine/store.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/store.py)).
+* **Asynchronous Process Execution Engine**: Subprocess execution engine with real-time stream draining, output ring-buffering, and zero memory leaks ([`cyguide/engine/execution_session.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/execution_session.py)).
 * **Dual-Mode Textual TUI**: Advanced Operator Workbench (Power Mode) and Guided Curriculum (Learning Mode) with 60 FPS fluid edge resizing and split panes ([`cyguide/ui/`](../../cyguide/ui)).
-* **Security Tool Ecosystem**: 11 production adapters with typed finding parsers, structured manifests, and curriculum recipes: `nmap`, `gobuster`, `nikto`, `whois`, `subfinder`, `nuclei`, `ffuf`, `searchsploit`, `sqlmap`, `netexec`, and `dnspython` ([`tools/`](../../tools)).
+* **Security Tool Ecosystem**: 11 production adapters with typed finding parsers, structured manifests, and curriculum recipes: `nmap`, `gobuster`, `nikto`, `whois`, `subfinder`, `nuclei`, `ffuf`, `searchsploit`, `sqlmap`, `netexec`, and `dnspython` ([`tools/`](https://github.com/h45-labs/cyguide/tree/v1.11.0/tools)).
 * **Unified Headless CLI 2.0**: Decoupled POSIX command architecture with domain modules (`cyg workspace`, `cyg session`, `cyg tool`, `cyg lab`, `cyg logs`, `cyg doctor`) and universal `--json` serialization ([`cyguide/cli/`](../../cyguide/cli)).
 * **Centralized Diagnostic Logger & System Crash Trapping**: Atomic `0o600` rotating log handler with secret scrubbing, in-memory UI breadcrumb flight recorder, triple exception trap, and `cyg logs` inspection ([`cyguide/common/logging.py`](../../cyguide/common/logging.py), [`cyguide/cli/commands/logs.py`](../../cyguide/cli/commands/logs.py)).
-* **Universal Lab Checkpoints & Practice Sandbox**: Standalone `.cyglab` checkpoint archive export/import with `0o600` permissions and offline practice target server on `127.0.0.1:8888` via `cyg lab start` ([`cyguide/engine/lab_server.py`](../../cyguide/engine/lab_server.py), [`cyguide/cli/commands/lab.py`](../../cyguide/cli/commands/lab.py)).
-* **Algorithmic Deep Module**: Bitwise Patricia Radix Trie (`IPRadixTrie`), Disjoint-Set Union (`DisjointSet`), MinHash similarity, 0/1 Knapsack token optimizer (`knapsack_01`), and counting Bloom filter (`BloomFilter`) consolidated in [`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py).
-* **Graph Intelligence Engine**: In-memory `GraphAnalyticsEngine` providing Brandes betweenness centrality, Tarjan strongly connected components (SCC), shortest attack paths, and blast radius calculation ([`cyguide/engine/graph_analytics.py`](../../cyguide/engine/graph_analytics.py)).
-* **Preflight Verification**: Pure validation engine with one-click remediation cards for missing packages, unseeded wordlists, or syntax issues ([`cyguide/engine/preflight.py`](../../cyguide/engine/preflight.py)).
-* **Defense-in-Depth Security**: Subprocess environment scrubbing stripping cloud and API credentials, strict link-local and cloud metadata IP/DNS blocking, and declarative CIDR scope enforcement ([`cyguide/engine/gateway.py`](../../cyguide/engine/gateway.py)).
-* **Session Portability & Universal Checkpoints**: Atomic zero-copy session export/import via SQLite `ATTACH DATABASE`, standalone `.cyglab` archives, and automated Markdown report generation ([`cyguide/engine/reporter.py`](../../cyguide/engine/reporter.py)).
-* **Multi-Provider AI Fallback Engine**: Local offline Ollama integration alongside cloud AI providers (OpenAI, Anthropic, Gemini, DeepSeek, Groq) with prompt boundary sanitization and token budget caps ([`cyguide/engine/explainer.py`](../../cyguide/engine/explainer.py)).
+* **Universal Lab Checkpoints & Practice Sandbox**: Standalone `.cyglab` checkpoint archive export/import with `0o600` permissions and offline practice target server on `127.0.0.1:8888` via `cyg lab start` ([`cyguide/pedagogy/lab_server.py`](../../cyguide/pedagogy/lab_server.py), [`cyguide/cli/commands/lab.py`](../../cyguide/cli/commands/lab.py)).
+* **Algorithmic Deep Module**: Bitwise Patricia Radix Trie (`IPRadixTrie`), Disjoint-Set Union (`DisjointSet`), MinHash similarity, 0/1 Knapsack token optimizer (`knapsack_01`), and counting Bloom filter (`BloomFilter`) consolidated in [`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py).
+* **Graph Intelligence Engine**: In-memory `GraphAnalyticsEngine` providing Brandes betweenness centrality, Tarjan strongly connected components (SCC), shortest attack paths, and blast radius calculation ([`cyguide/engine/graph_analytics.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/graph_analytics.py)).
+* **Preflight Verification**: Pure validation engine with one-click remediation cards for missing packages, unseeded wordlists, or syntax issues ([`cyguide/engine/preflight.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/preflight.py)).
+* **Defense-in-Depth Security**: Subprocess environment scrubbing stripping cloud and API credentials, strict link-local and cloud metadata IP/DNS blocking, and declarative CIDR scope enforcement ([`cyguide/engine/gateway.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/gateway.py)).
+* **Session Portability & Universal Checkpoints**: Atomic zero-copy session export/import via SQLite `ATTACH DATABASE`, standalone `.cyglab` archives, and automated Markdown report generation ([`cyguide/coordination/reporter.py`](../../cyguide/coordination/reporter.py)).
+* **Multi-Provider AI Fallback Engine**: Local offline Ollama integration alongside cloud AI providers (OpenAI, Anthropic, Gemini, DeepSeek, Groq) with prompt boundary sanitization and token budget caps ([`cyguide/pedagogy/explainer.py`](../../cyguide/pedagogy/explainer.py)).
 * **Autonomous Agent Collective Memory Engine**: Monotonically compounding knowledge distillation system (`.agents/knowledge/`) enforcing line budget invariants and automated reference audits ([`scripts/agg.py`](../../scripts/agg.py)).
 * **Automated Regression Guard & Visual Assets Pipeline**: Continuous CI benchmark regression barrier ([`scripts/generate_benchmark_report.py`](../../scripts/generate_benchmark_report.py)) and Charm VHS recording automation ([`assets/cli.tape`](../../assets/cli.tape)).
 
@@ -116,34 +116,34 @@ All baseline architectural foundations across presentation, pedagogical engine, 
   - Added operator CLI surface `cyg logs` (`-n`, `--crashes`, `--clear`, `--json`) and automated diagnostics audit in `cyg doctor` (`DiagnosticEngine._check_logs`).
 - [x] **Universal Lab Checkpoints & Practice Sandbox (`cyg lab`)**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: Learning / Portability
-  - Implemented `.cyglab` checkpoint serialization, modal UI flows (`SaveCheckpointModal`, `LoadCheckpointModal`), and mock target HTTP server on `127.0.0.1:8888` via `cyg lab start` ([`cyguide/engine/lab_server.py`](../../cyguide/engine/lab_server.py), [`cyguide/cli/commands/lab.py`](../../cyguide/cli/commands/lab.py)).
+  - Implemented `.cyglab` checkpoint serialization, modal UI flows (`SaveCheckpointModal`, `LoadCheckpointModal`), and mock target HTTP server on `127.0.0.1:8888` via `cyg lab start` ([`cyguide/pedagogy/lab_server.py`](../../cyguide/pedagogy/lab_server.py), [`cyguide/cli/commands/lab.py`](../../cyguide/cli/commands/lab.py)).
 - [x] **Attack Path & Blast-Radius Engine (`networkx`)**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Graph Analytics
-  - Built an in-memory directed graph intelligence engine (`GraphAnalyticsEngine`) over SQLite nodes and edges to compute shortest attack paths (`find_shortest_attack_path`) from perimeter entrypoints to critical assets, calculate compromise blast radiuses (`calculate_blast_radius`), and integrate seamlessly with `PowerWorkspaceFacade` and optional `networkx` ([`cyguide/engine/graph_analytics.py`](../../cyguide/engine/graph_analytics.py), [`tests/unit/test_graph_analytics.py`](../../tests/unit/test_graph_analytics.py)).
+  - Built an in-memory directed graph intelligence engine (`GraphAnalyticsEngine`) over SQLite nodes and edges to compute shortest attack paths (`find_shortest_attack_path`) from perimeter entrypoints to critical assets, calculate compromise blast radiuses (`calculate_blast_radius`), and integrate seamlessly with `PowerWorkspaceFacade` and optional `networkx` ([`cyguide/engine/graph_analytics.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/graph_analytics.py), [`tests/unit/test_graph_analytics.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/tests/unit/test_graph_analytics.py)).
 - [x] **Graph Centrality, Choke Points & Strongly Connected Components**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Graph Analytics
-  - Implemented Brandes' $O(V \cdot E)$ betweenness centrality (`calculate_betweenness_centrality`), Tarjan's $O(V + E)$ strongly connected components (`find_strongly_connected_components`), and transitive reachability closure matrix in [`cyguide/engine/graph_analytics.py`](../../cyguide/engine/graph_analytics.py) to detect dual-homed pivot hosts, bridge nodes, and circular vulnerability dependencies.
+  - Implemented Brandes' $O(V \cdot E)$ betweenness centrality (`calculate_betweenness_centrality`), Tarjan's $O(V + E)$ strongly connected components (`find_strongly_connected_components`), and transitive reachability closure matrix in [`cyguide/engine/graph_analytics.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/graph_analytics.py) to detect dual-homed pivot hosts, bridge nodes, and circular vulnerability dependencies.
 - [x] **Bitwise Patricia Radix Trie (`IPRadixTrie`) & Fast SSRF/CIDR Gating**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Security / Performance
-  - Implemented binary Patricia Radix Trie in [`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py) yielding sub-microsecond $O(W)$ longest-prefix matching for IPv4 (32-bit) and IPv6 (128-bit) addresses and CIDRs, elevating SSRF and metadata defense checks to 2.6M - 6.7M ops/sec.
+  - Implemented binary Patricia Radix Trie in [`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py) yielding sub-microsecond $O(W)$ longest-prefix matching for IPv4 (32-bit) and IPv6 (128-bit) addresses and CIDRs, elevating SSRF and metadata defense checks to 2.6M - 6.7M ops/sec.
 - [x] **Table-Driven DFA ANSI Stream Parser (`dfa_strip_ansi`)**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Terminal / Performance
   - Replaced regex ANSI cleaning with table-driven ECMA-48 state machine in [`cyguide/common/__init__.py`](../../cyguide/common/__init__.py), eliminating regex engine invocation and rendering terminal stream ingestion 100% immune to catastrophic backtracking.
 - [x] **0/1 Knapsack Context Window Token Optimizer (`knapsack_01`)**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: AI / Performance
-  - Dynamic programming 0/1 Knapsack solver in [`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py) and [`cyguide/engine/context_builder.py`](../../cyguide/engine/context_builder.py) providing optimal finding utility subset selection within LLM token constraints.
+  - Dynamic programming 0/1 Knapsack solver in [`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py) and [`cyguide/pedagogy/context_builder.py`](../../cyguide/pedagogy/context_builder.py) providing optimal finding utility subset selection within LLM token constraints.
 - [x] **Probabilistic GraphStore Query Filter (`BloomFilter`)**:
   - *Priority*: **P1** | *Complexity*: Low | *Track*: Database / Performance
-  - Implemented optimal counting & standard Bloom filter in [`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py) and integrated into `GraphStore.upsert_findings_batch` ([`cyguide/engine/store.py`](../../cyguide/engine/store.py)), skipping SQLite node lookups for novel finding IDs with 0% false negatives.
+  - Implemented optimal counting & standard Bloom filter in [`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py) and integrated into `GraphStore.upsert_findings_batch` ([`cyguide/engine/store.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/store.py)), skipping SQLite node lookups for novel finding IDs with 0% false negatives.
 - [x] **Fluid Sidebar Geometry, Debounced Persistence & Layout Containment**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: UI/UX / Performance
   - Implemented 400ms trailing write-behind settings debounce in [`cyguide/app.py`](../../cyguide/app.py), deadband column filtering in [`cyguide/ui/widgets/resizer.py`](../../cyguide/ui/widgets/resizer.py), transition decoupling (`-resizing`, `-fast-stepping`), and breakpoint tier memoization in [`cyguide/ui/screens/learning.py`](../../cyguide/ui/screens/learning.py) and [`cyguide/ui/screens/power.py`](../../cyguide/ui/screens/power.py) achieving 60 FPS buttery-smooth pane transitions.
 - [x] **Unify Split Workspace & Session Management (Deepening Candidate 4)**:
   - *Priority*: **P2** | *Complexity*: Medium | *Track*: Architecture / IPC
-  - Consolidate parallel entity operations currently split across `GraphStore` and `PowerWorkspaceFacade` in dashboard views into a single deep Workspace/Session repository seam ([`cyguide/engine/workspace_repository.py`](../../cyguide/engine/workspace_repository.py), [`tests/unit/test_workspace_repository.py`](../../tests/unit/test_workspace_repository.py)).
+  - Consolidate parallel entity operations currently split across `GraphStore` and `PowerWorkspaceFacade` in dashboard views into a single deep Workspace/Session repository seam ([`cyguide/coordination/workspace_repository.py`](../../cyguide/coordination/workspace_repository.py), [`tests/unit/coordination/test_workspace_repository.py`](../../tests/unit/coordination/test_workspace_repository.py)).
 - [x] **Declarative CIDR Scope Enforcement**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: Security
-  - Added explicit CIDR boundary validation in `ActionGateway` (`allowed_cidrs: ["10.0.0.0/8"]`) rejecting out-of-scope targets and entity IPs before subprocess dispatch ([`cyguide/engine/gateway.py`](../../cyguide/engine/gateway.py), [`tests/unit/test_gateway.py`](../../tests/unit/test_gateway.py)).
+  - Added explicit CIDR boundary validation in `ActionGateway` (`allowed_cidrs: ["10.0.0.0/8"]`) rejecting out-of-scope targets and entity IPs before subprocess dispatch ([`cyguide/engine/gateway.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/gateway.py), [`tests/unit/test_gateway.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/tests/unit/test_gateway.py)).
 - [x] **LLM Prompt Boundary Sandboxing**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: AI Safety
   - Enclose untrusted terminal output in ephemeral cryptographically randomized tokens (`<<<UNTRUSTED_SCAN_OUTPUT_{UUID}>>>`) with tag breakout neutralization to eliminate prompt injections.
@@ -158,7 +158,7 @@ All baseline architectural foundations across presentation, pedagogical engine, 
   - Embed self-evolving memory architecture with strict line budgets (Tier 1 <= 250 lines, Tier 2 <= 150 lines), automated AST reference audits, and zero dead links ([`scripts/agg.py`](../../scripts/agg.py), [`.agents/knowledge/`](../../.agents/knowledge)).
 - [x] **Preflight Verification & Remediation Engine**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: Engine / User Experience
-  - Implement comprehensive dependency, parameter, and target preflight verification with one-click automated remedy guidance across all 11 supported tool adapters ([`cyguide/engine/preflight.py`](../../cyguide/engine/preflight.py)).
+  - Implement comprehensive dependency, parameter, and target preflight verification with one-click automated remedy guidance across all 11 supported tool adapters ([`cyguide/engine/preflight.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/preflight.py)).
 
 ---
 
@@ -274,7 +274,7 @@ Evolves CyGuide into an **Augmented Security Research Cockpit** engineered for h
   - Driven by local Ollama or cloud models using structured tool calling schemas.
 - [x] **Declarative CIDR Scope Enforcement**:
   - *Priority*: **P1** | *Complexity*: Medium
-  - Implemented explicit CIDR whitelist boundary validation in `ActionGateway` ([`cyguide/engine/gateway.py`](../../cyguide/engine/gateway.py)).
+  - Implemented explicit CIDR whitelist boundary validation in `ActionGateway` ([`cyguide/engine/gateway.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/gateway.py)).
   - Automatically rejects actions targeting IP addresses outside authorized engagement bounds before subprocess execution.
 
 #### Track 2: The Agentic Cockpit UI (Power Mode Evolution)
