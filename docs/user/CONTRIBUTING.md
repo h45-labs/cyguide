@@ -6,15 +6,7 @@ Thank you for your interest in contributing to CyGuide! This guide covers our ar
 
 ## 1. Architectural Philosophy: Smart Adapter / Stupid Framework
 
-CyGuide decouples terminal orchestration from cybersecurity tooling:
-
-* **The Core Framework (`cyguide/engine`)**: Manages the asynchronous subprocess lifecycle, deterministic SQLite entity graph, event logs, and the Textual user interface. It has zero tool-specific logic.
-* **The Tool Adapters (`tools/<tool_name>/`)**: Self-contained plugins that translate between external CLI commands (`nmap`, `gobuster`, etc.) and CyGuide's unified finding schemas.
-
-> [!NOTE]
-> Adapters must never import from `cyguide.ui`. They should only interact with `cyguide.engine` abstractions and `cyguide.schemas` finding models.
-
----
+CyGuide owns the terminal interface, coordination and pedagogy. [Ether](https://github.com/h45-labs/ether) owns the engine, schemas and tool plugins. For changes to those components use Ether's contributor instructions. Sections 2–5 below describe the legacy bundled layout for historical reference. Follow the [current integration boundary](../developer/ARCHITECTURE.md#ether-integration-boundary) for CyGuide changes.
 
 ## 2. Anatomy of a Tool Plugin
 
@@ -28,7 +20,7 @@ tools/<tool_name>/
 ```
 
 > [!TIP]
-> **Automated Scaffolding & Validation**: You can automatically bootstrap a new adapter and validate existing plugins using the official **[CyGuide DevKit & Agent Skill (`cyguide-devkit`)](https://github.com/h45sh/cyguide-devkit)**:
+> **Automated Scaffolding & Validation**: You can automatically bootstrap a new adapter and validate existing plugins using the official **[CyGuide DevKit & Agent Skill (`cyguide-devkit`)](https://github.com/h45-labs/cyguide-devkit)**:
 > ```bash
 > pip install cyguide-devkit
 > cyguide-devkit new mytool --target-dir . --category "Web Application Analysis"
@@ -189,47 +181,16 @@ To protect system determinism and database stability, CyGuide follows a three-ti
 
 ## 6. Running Verification & Continuous Integration
 
-Before submitting a Pull Request, run the automated verification pipeline:
+From the checkout, install the development environment and run the full suite. The pinned source provides Ether 0.1.5 with retained evidence recovery.
 
 ```bash
-# Execute the full verification suite (Tier 0 pre-flight, unit, integration, fuzz, proofs, schema doc sync, and ruff)
+uv sync --extra dev
+source .venv/bin/activate
+ruff format --check .
 ./scripts/verify.sh
-
-# Run Tier 0 AST and mathematical property invariants (<3 seconds, zero I/O)
-pytest -m tier0 -v
-
-# Run fast hermetic tests
-pytest -m fast -v
-
-# Run universal adapter fuzzing suite (ANSI, 20k tokens, truncated JSON, null bytes)
-pytest -m fuzz -v
-
-# Run headless TUI workflow proof suite
-pytest -m proof -v
-
-# Verify finding schema documentation is in sync without modifying files
-python3 scripts/generate_schema_registry.py --check
 ```
 
-### Empirical Testing Standards (Lauren Tan "Trust Pyramid" Model)
-
-CyGuide rejects brittle, mock-heavy example tests and layered boilerplate in favor of empirical contracts:
-
-1. **Tier 0 AST Architectural Checks** (`tests/unit/test_architecture.py`):
-   Mechanical AST enforcement banning dangerous patterns (`shell=True`, direct `subprocess` imports in adapters, raw string SQL execution).
-2. **Mathematical Properties with Hypothesis** (`tests/unit/test_properties.py`):
-   Algebraic invariants: PIK hash order independence, canonicalization idempotence, SSRF metadata permutations (100% block rate across hex, decimal, link-local, cloud metadata DNS), and GraphStore merge commutativity & idempotence.
-3. **Universal Adapter Fuzzing** (`tests/unit/test_parsers/test_fuzz_all_adapters.py`):
-   When adding a new tool adapter in `tools/<name>/`, it is **automatically registered** and tested against 4 adversarial output streams (ANSI explosions, truncated JSON, 20,000-token strings, null bytes) and installation validation. Never write duplicate `test_validate_install` boilerplate.
-4. **Headless TUI Workflow Proofs** (`tests/integration/test_tui_workflow_proof.py`):
-   Full operator journeys tested headlessly via Textual pilot to ensure screens, sidebars, and reactive event streams remain unbroken.
-5. **Pruning over Layering**:
-   Never pile shallow wrappers or redundant test suites on top of existing code. When universal property or fuzz tests strictly cover a domain, prune obsolete point-value tests.
-
-> [!NOTE]
-> If you create or modify finding schemas in `cyguide/schemas/`, `./scripts/verify.sh` automatically updates and validates [`docs/developer/SCHEMA_REGISTRY.md`](../developer/SCHEMA_REGISTRY.md). Ensure any generated documentation diffs are committed with your PR.
-
----
+Use [the wheel checks](../developer/ROADMAP.md#integration-and-rollback) for dependency or packaging changes. The headless workflows in [test_tui_workflow_proof.py](../../tests/integration/test_tui_workflow_proof.py) exercise startup and navigation. Keep synthetic fixtures independent of installed binaries and optional learning metadata.
 
 ## 7. Code Standards & Developer Ergonomics
 
@@ -256,8 +217,9 @@ ruff format .
 To catch style and schema discrepancies locally before committing, install our pre-commit hooks:
 
 ```bash
-# Install pre-commit into your development virtualenv
-pip install -r requirements-dev.txt
+# Install development dependencies into your virtualenv
+uv sync --extra dev
+source .venv/bin/activate
 
 # Install the git hook scripts
 pre-commit install
@@ -270,7 +232,7 @@ Pre-commit runs Ruff linting, Ruff formatting, YAML/TOML syntax checks, and veri
 
 ### C. Type Annotations & Static Safety
 
-* **Engine & Schemas (`cyguide/engine/`, `cyguide/schemas/`)**: Strict type annotations are expected for all function signatures and data models.
+* **Ether integration (`cyguide/coordination/ether/`)**: Strict type annotations are expected for all function signatures and data models.
 * **Subprocess Arguments**: Never invoke subshells (`shell=True`). Always construct commands as structured argument lists (`List[str]`).
 
 ---
@@ -302,6 +264,6 @@ We follow the [Conventional Commits](https://www.conventionalcommits.org/) speci
 2. **One Feature per PR**: Keep changes focused and atomic to simplify review and rollbacks.
 3. **No Decorative Emojis**: Documentation and code comments must remain clean and readable in standard terminal displays without decorative emojis.
 4. **No Ephemeral Metrics in Documentation**: Avoid hardcoding transient metrics (such as exact test counts or temporary task numbers) in permanent documentation. Describe architectural invariants, capabilities, and system contracts instead to avoid documentation rot.
-5. **Code Ownership Approval**: Any modifications touching Tier 1 files (`cyguide/engine/store.py`, `cyguide/schemas/base.py`) automatically assign `@h45sh` as a required reviewer via [`.github/CODEOWNERS`](../../.github/CODEOWNERS).
+5. **Code Ownership Approval**: Any modifications touching Tier 1 pedagogical/facade files automatically assign `@h45sh` as a required reviewer via [`.github/CODEOWNERS`](../../.github/CODEOWNERS).
 
 

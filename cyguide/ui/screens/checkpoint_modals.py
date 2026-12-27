@@ -9,7 +9,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, ListItem, ListView
 
-from cyguide.engine.learning import LearningSession
+from cyguide.pedagogy.learning import LearningSession
 
 
 class SaveCheckpointModal(ModalScreen[Optional[str]]):

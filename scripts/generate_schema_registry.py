@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Auto-generates docs/developer/SCHEMA_REGISTRY.md from cyguide/schemas.
+Auto-generates docs/developer/SCHEMA_REGISTRY.md from the installed ether.schemas package.
 Acts as a linter: fails if any schema is missing documentation or pik_fields.
 """
 
@@ -13,18 +13,20 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent
 sys.path.append(str(project_root))
 
-from cyguide.schemas.base import BaseFinding
+from ether.schemas.base import BaseFinding
 
 
 def get_all_finding_schemas():
+    import ether.schemas
+
     schemas = []
-    schemas_dir = project_root / "cyguide" / "schemas"
+    schemas_dir = Path(ether.schemas.__file__).parent
 
     for file in schemas_dir.glob("*.py"):
         if file.name == "__init__.py":
             continue
 
-        module_name = f"cyguide.schemas.{file.stem}"
+        module_name = f"ether.schemas.{file.stem}"
         module = importlib.import_module(module_name)
 
         for _name, obj in inspect.getmembers(module):
@@ -37,7 +39,8 @@ def get_all_finding_schemas():
             return s.model_fields["schema_type"].default
         return getattr(s, "schema_type", "")
 
-    return sorted(schemas, key=get_schema_type)
+    # Ether re-exports some schema classes from more than one module.
+    return sorted(set(schemas), key=get_schema_type)
 
 
 def generate_registry(check_only: bool = False):
@@ -75,15 +78,15 @@ def generate_registry(check_only: bool = False):
 
         # Heuristic for parent
         parent = "—"
-        if schema_type == "network.service":
+        if schema_type in ("network.service", "database.service"):
             parent = "`network.host`"
-        elif schema_type in ("web.endpoint", "tls.certificate"):
+        elif schema_type in ("web.endpoint", "tls.certificate", "tls.cipher_suite"):
             parent = "`network.service`"
-        elif schema_type in ("web.resource", "web.vulnerability"):
+        elif schema_type in ("web.resource", "web.vulnerability", "web.parameter"):
             parent = "`web.endpoint`"
         elif schema_type == "web.technology":
             parent = "`web.endpoint` / `network.service`"
-        elif schema_type == "vulnerability.found":
+        elif schema_type in ("vulnerability.found", "audit.drift"):
             parent = "`network.service` / `network.host`"
         elif schema_type == "exploit.reference":
             parent = "`vulnerability.found` / `network.service`"

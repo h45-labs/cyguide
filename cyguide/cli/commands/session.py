@@ -16,8 +16,8 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
-from cyguide.engine.reporter import SessionReportService
-from cyguide.engine.workspace_repository import WorkspaceRepository
+from cyguide.coordination.reporter import SessionReportService
+from cyguide.coordination.workspace_repository import WorkspaceRepository
 
 
 async def _resolve_session(identifier: str, repo: WorkspaceRepository) -> Optional[dict]:
@@ -158,14 +158,7 @@ async def _session_export(args: Any, context: CliContext) -> int:
             print_info(
                 f"Exporting session '{session_name}' ({session_id[:8]}) to database {output_db}..."
             )
-            out_dir = os.path.dirname(os.path.abspath(output_db))
-            if out_dir:
-                os.makedirs(out_dir, mode=0o700, exist_ok=True)
             try:
-                # Pre-create file with atomic 0o600 permissions to eliminate TOCTOU window
-                if not os.path.exists(output_db):
-                    fd = os.open(output_db, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
-                    os.close(fd)
                 await store.export_session(session_id, output_db)
                 print_success(f"Session database exported successfully to {output_db}")
             except Exception as e:

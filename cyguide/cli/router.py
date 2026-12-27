@@ -44,7 +44,7 @@ def run_workbench(context: CliContext) -> int:
 async def handle_doctor(args: Any, context: CliContext) -> int:
     """Run comprehensive system, database, permissions, and tool health diagnostics."""
     from cyguide.cli.formatters import print_json
-    from cyguide.engine.diagnostics import DiagnosticEngine, run_diagnostics
+    from cyguide.coordination.diagnostics import DiagnosticEngine, run_diagnostics
 
     report = await run_diagnostics(db_path=context.db_path, tools_dir=context.tools_dir)
 

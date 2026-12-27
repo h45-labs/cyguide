@@ -17,22 +17,23 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
-from cyguide.engine.executor import Executor
-from cyguide.engine.lab_server import LabMockServer
-from cyguide.engine.learning import LearningSession
-from cyguide.engine.power_facade import PowerWorkspaceFacade
+from cyguide.coordination.ether.execution import local_caller
+from cyguide.coordination.ether.persistence import learning_sandbox
+from cyguide.coordination.power_facade import PowerWorkspaceFacade
 from cyguide.paths import get_default_checkpoints_dir
+from cyguide.pedagogy.lab_server import LabMockServer
+from cyguide.pedagogy.learning import LearningSession
 
 
 def _create_learning_session(store, context: CliContext, ws_id, sess_id) -> LearningSession:
     """Create wired LearningSession instance for headless CLI operations."""
     registry = context.get_tool_registry()
-    executor = Executor(store)
-    facade = PowerWorkspaceFacade(store, executor, registry)
+    facade = PowerWorkspaceFacade.for_store(store, registry)
     return LearningSession(
         store=store,
         registry=registry,
         execution=facade.execution,
+        caller=local_caller(),
         session_id=sess_id,
         workspace_id=ws_id,
     )
@@ -118,7 +119,7 @@ async def _lab_save(args: Any, context: CliContext) -> int:
     out_path = os.path.join(checkpoints_dir, name)
 
     async with context.open_store() as store:
-        ws_id, sess_id = await store.get_or_create_learning_sandbox()
+        ws_id, sess_id = await learning_sandbox(store)
         session = _create_learning_session(store, context, ws_id, sess_id)
         if getattr(args, "notes", None):
             session.notes = args.notes
@@ -149,7 +150,7 @@ async def _lab_load(args: Any, context: CliContext) -> int:
             return EXIT_RUNTIME_ERROR
 
     async with context.open_store() as store:
-        ws_id, sess_id = await store.get_or_create_learning_sandbox()
+        ws_id, sess_id = await learning_sandbox(store)
         session = _create_learning_session(store, context, ws_id, sess_id)
         try:
             meta = await session.load_checkpoint(cp_path)
@@ -171,7 +172,7 @@ async def _lab_load(args: Any, context: CliContext) -> int:
 async def _lab_reset(args: Any, context: CliContext) -> int:
     """Reset the learning sandbox graph and session state."""
     async with context.open_store() as store:
-        ws_id, sess_id = await store.get_or_create_learning_sandbox()
+        ws_id, sess_id = await learning_sandbox(store)
         session = _create_learning_session(store, context, ws_id, sess_id)
         try:
             await session.reset_session()

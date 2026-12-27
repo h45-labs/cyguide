@@ -28,42 +28,12 @@ jobs:
     name: Publish Release (PyPI)
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
-    runs-on: blacksmith-4vcpu-ubuntu-2604;scheduling=flex
+    uses: ./.github/workflows/release.yml
+    with:
+      tag_name: ${{ needs.release-please.outputs.tag_name }}
     permissions:
       contents: write
       id-token: write
-    steps:
-      - name: Checkout repository
-        uses: useblacksmith/checkout@v1
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-
-      - name: Install build tools
-        run: |
-          python -m pip install --upgrade pip build
-
-      - name: Build sdist and wheel
-        run: |
-          python -m build
-
-      - name: Attach artifacts to GitHub Release
-        uses: softprops/action-gh-release@v3
-        continue-on-error: true
-        with:
-          tag_name: ${{ needs.release-please.outputs.tag_name }}
-          files: dist/*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish package to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist/
-          skip-existing: true
-          verbose: true
 
   docker:
     name: Publish Docker Image

@@ -4,9 +4,11 @@ import asyncio
 import json
 import os
 import re
+import shlex
 from datetime import UTC, datetime
 from typing import Any, Dict, List
 
+from ether.schemas.power import JobStatus, JobStatusEnum
 from textual import events, work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
@@ -14,8 +16,7 @@ from textual.geometry import Offset
 from textual.widgets import Input, Label, ListItem, ListView, Static, Tree
 
 from cyguide.paths import get_git_branch
-from cyguide.schemas.power import JobStatus, JobStatusEnum
-from cyguide.schemas.presentation import build_ip_to_name_map, format_node_label
+from cyguide.ui.presentation import build_ip_to_name_map, format_node_label
 
 
 def _format_elapsed(seconds: float) -> str:
@@ -463,7 +464,7 @@ class CommandPalette(Vertical):
     @work(exclusive=True, group="lhost_badge")
     async def _async_update_lhost_badge(self) -> None:
         try:
-            from cyguide.engine.network import get_lhost_info
+            from cyguide.coordination.power_facade import get_lhost_info
 
             ip, iface = await asyncio.to_thread(get_lhost_info)
             badge = self.query_one("#lhost_badge", Label)
@@ -730,6 +731,12 @@ class CommandPalette(Vertical):
         tool_name = parts[0]
         params_str = clean_cmd[len(tool_name) :].strip()
 
+        try:
+            params = [params_str] if is_manual_shell else shlex.split(params_str)
+        except ValueError as exc:
+            self.notify(f"Invalid arguments: {exc}", severity="error")
+            return
+
         # Clear input and restore the active prefix (sticky mode)
         event.input.value = "! " if is_manual_shell and not self.shell_locked else "> "
         if self.shell_locked:
@@ -740,7 +747,7 @@ class CommandPalette(Vertical):
             self.Submitted(
                 clean_cmd,
                 tool_name,
-                [params_str],
+                params,
                 event.input,
                 is_manual_shell,
                 new_tab=self._force_new_tab,

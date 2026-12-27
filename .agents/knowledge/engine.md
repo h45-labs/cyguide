@@ -1,5 +1,7 @@
 # Domain Knowledge: Engine & Execution Lifecycle (Tier 2)
 
+During the [Ether migration](https://github.com/h45-labs/cyguide/issues/47), references below to `cyguide/engine/` describe the legacy layout. Check the installed `ether-core` contract and the local `cyguide/coordination/` and `cyguide/pedagogy/` callers before editing. Do not recreate removed engine modules.
+
 ## 1. Core Architecture & Lifecycles
 - **Deep Modules**: The engine hides orchestration complexity behind deep facades: `ExecutionSession` (`cyguide/engine/execution_session.py:L25`), `ActionGateway` (`cyguide/engine/gateway.py:L1`), and `PowerWorkspaceFacade` (`cyguide/engine/power_facade.py:L16`).
 - **Cold App Launch Contract**: Cold startup benchmark must remain $< 600\text{ms}$ (hard ceiling $950\text{ms}$). Verified via `python -c "import cyguide.app"` (`cyguide/app.py:L1`).

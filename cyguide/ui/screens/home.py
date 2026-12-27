@@ -13,11 +13,11 @@ from textual.css.query import NoMatches
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Label, ListItem, ListView, Static
 
-from cyguide.schemas.presentation import (
+from cyguide.ui.dialogs import ConfirmationDialog, RenameDialog
+from cyguide.ui.presentation import (
     format_activity_entry,
     get_schema_display_meta,
 )
-from cyguide.ui.dialogs import ConfirmationDialog, RenameDialog
 
 SCHEMA_CANONICAL_ORDER: list[str] = [
     # Infrastructure: Device -> Netblock -> Services

@@ -3,13 +3,14 @@
 import re
 from typing import List, Optional
 
-from cyguide.common.algorithms import (
+from ether.common.algorithms import (
     BloomFilter,
     DisjointSet,
     IPRadixTrie,
     MinHash,
     knapsack_01,
 )
+
 from cyguide.common.logging import (
     FlightRecorder,
     get_recent_crash_summary,

@@ -15,7 +15,7 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
-from cyguide.engine.workspace_repository import WorkspaceRepository
+from cyguide.coordination.workspace_repository import WorkspaceRepository
 
 
 async def _resolve_workspace(identifier: str, repo: WorkspaceRepository) -> Optional[dict]:

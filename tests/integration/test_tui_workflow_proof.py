@@ -11,10 +11,10 @@ import uuid
 import pytest
 
 pytestmark = pytest.mark.proof
+from ether.schemas.network import NetworkHost, NetworkService
 from textual.widgets import Input, ListView, Tree
 
 from cyguide.app import CyGuideApp
-from cyguide.schemas.network import NetworkHost, NetworkService
 from cyguide.ui.screens.power import PowerModeScreen
 from cyguide.ui.screens.tool_browser import ToolBrowserScreen
 from cyguide.ui.widgets.terminal_stream import TerminalStreamPane
