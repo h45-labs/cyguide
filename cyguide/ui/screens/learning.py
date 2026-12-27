@@ -26,7 +26,7 @@ from textual.widgets import (
 )
 
 from cyguide.paths import get_default_checkpoints_dir, get_default_exports_dir
-from cyguide.pedagogy.learning import PreflightRequiredEvent
+from cyguide.pedagogy.learning import PreflightRequiredEvent, get_learning_recipes
 from cyguide.ui.dialogs import ConfirmationDialog
 from cyguide.ui.screens.checkpoint_modals import LoadCheckpointModal, SaveCheckpointModal
 from cyguide.ui.screens.preflight_modal import PreflightModal, PreflightModalResult
@@ -830,9 +830,7 @@ class LearningModeScreen(Screen):
             return
 
         idx = recipe_idx if recipe_idx is not None else self.active_recipe_idx
-        recipes = (
-            manifest.learning.recipes if (manifest.learning and manifest.learning.recipes) else []
-        )
+        recipes = get_learning_recipes(manifest)
         active_recipe = (
             recipes[idx]
             if (idx is not None and idx < len(recipes))
@@ -1070,9 +1068,7 @@ class LearningModeScreen(Screen):
         await container.mount(self.flag_editor)
 
         # 5. Restore or Set Smart Default Target for the Tool
-        from ether.gateway.preflight import DEFAULT_TOOL_TARGETS
-
-        target_default = DEFAULT_TOOL_TARGETS.get(tool_name, "127.0.0.1")
+        target_default = "127.0.0.1"
         cached_cfg = self.session.tool_configs.get(tool_name)
         if cached_cfg:
             target_val = cached_cfg.get("target") or target_default
@@ -1112,13 +1108,9 @@ class LearningModeScreen(Screen):
                     self.app.registry.get_tool(self.active_tool) if self.active_tool else None
                 )
                 manifest = tool_data.get("manifest") if tool_data else None
-                if (
-                    manifest
-                    and manifest.learning
-                    and manifest.learning.recipes
-                    and idx < len(manifest.learning.recipes)
-                ):
-                    recipe = manifest.learning.recipes[idx]
+                recipes = get_learning_recipes(manifest)
+                if idx < len(recipes):
+                    recipe = recipes[idx]
                     flags_str = (
                         " ".join(recipe.flags)
                         if getattr(recipe, "flags", None)
@@ -1153,13 +1145,9 @@ class LearningModeScreen(Screen):
                     self.app.registry.get_tool(self.active_tool) if self.active_tool else None
                 )
                 manifest = tool_data.get("manifest") if tool_data else None
-                if (
-                    manifest
-                    and manifest.learning
-                    and manifest.learning.recipes
-                    and idx < len(manifest.learning.recipes)
-                ):
-                    recipe = manifest.learning.recipes[idx]
+                recipes = get_learning_recipes(manifest)
+                if idx < len(recipes):
+                    recipe = recipes[idx]
                     self.flag_editor.set_flags(recipe.flags)
                     try:
                         recipe_list = self.query_one("#recipe_list", ListView)

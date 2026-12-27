@@ -17,6 +17,7 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
+from cyguide.pedagogy.learning import get_learning_recipes
 
 
 def handle_tool(args: Any, context: CliContext) -> int:
@@ -46,7 +47,7 @@ def _tool_list(registry, context: CliContext) -> int:
         manifest = tool_data["manifest"]
         adapter = tool_data["adapter"]
         installed = adapter.validate_install()
-        recipes = manifest.learning.recipes if manifest.learning else []
+        recipes = get_learning_recipes(manifest)
         recipes_count = len(recipes)
         version = getattr(manifest.meta, "version", "1.0.0")
         tool_items.append(
@@ -164,7 +165,7 @@ def _tool_info(args: Any, registry, context: CliContext) -> int:
     manifest = tool_data["manifest"]
     adapter = tool_data["adapter"]
     installed = adapter.validate_install()
-    recipes = manifest.learning.recipes if manifest.learning else []
+    recipes = get_learning_recipes(manifest)
 
     accepts = manifest.input.get("accepts", []) if isinstance(manifest.input, dict) else []
     emits = manifest.output.get("emits", []) if isinstance(manifest.output, dict) else []

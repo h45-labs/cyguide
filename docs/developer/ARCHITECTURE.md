@@ -1,5 +1,7 @@
 # CyGuide System Architecture & Engineering Blueprint
 
+This guide describes the migration target. Verify release status in [#47](https://github.com/h45-labs/cyguide/issues/47) before assuming the split has shipped.
+
 CyGuide owns the terminal interface, workspace coordination and learning features. The `ether-core` dependency provides the execution engine, tool adapters and finding schemas. In the diagrams, `tools/` refers to the upstream adapter tree. Links pinned to v1.11.0 show the source as it existed before the split.
 
 ---
@@ -601,6 +603,18 @@ In addition to the CLI command (`cyg doctor`), the active TUI surfaces a live in
 
 ---
 
+### ADR-20 Examination evidence and institutional authority
+
+Accepted 2026-12-27 · [Decision map](planning-decisions.md)
+
+**Context.** An institution may teach a tool absent from Ether's official bundle. A learner may use a valid method that no parser recognizes. Basing completion on findings would discard useful work and make the curriculum depend on parser coverage.
+
+**Decision.** The institution supplies the activity, allowed integrations, collection policy and submission destination. Ether supervises authorized registered tools and supplies execution evidence under the agreed integration contract. CyGuide conducts the attempt, captures the permitted evidence, collects answers and delivers the submission. The institution determines academic correctness, including any automated grading.
+
+**Consequences.** An attempt can contain many actions and zero findings. Record missing or redacted evidence explicitly. Keep optional tutor output and model inferences separate from the examination record. A delivery receipt establishes submission status only. Reinterpreting a file later cannot change a grade in CyGuide.
+
+**Acceptance example.** Two learners use a privately registered text formatter with no structured extraction. One retries after a failure. For a policy allowing timestamps and submitted files only, each submission contains only that attempt's permitted data. Neither includes a transcript, inferred methodology or score. The same workflow must work offline from AI services.
+
 ## 11. Codebase Governance & Tiered Protection
 
 To maintain codebase stability for university evaluation and production deployment, CyGuide enforces a strict tiered file protection policy:
@@ -744,6 +758,6 @@ CyGuide implements strict defense-in-depth controls across process execution, ne
 
 * **[Database Architecture & Storage Specification (`docs/developer/DATABASE.md`)](DATABASE.md)**: Full DDL schemas, ER diagrams, PIK formulas, auto-wiring mechanics, and query recipes.
 * **[Schema Registry (`docs/developer/SCHEMA_REGISTRY.md`)](SCHEMA_REGISTRY.md)**: The standard finding schema vocabulary and PIK declarations.
-* **[Project Roadmap & Progress Tracker (`docs/developer/ROADMAP.md`)](ROADMAP.md)**: Feature checklist, implementation phases, and development history.
+* **[Project Roadmap (`docs/developer/ROADMAP.md`)](ROADMAP.md)**: Strategic outcomes and historical planning context.
 * **[User Manual (`docs/user/USER_MANUAL.md`)](../user/USER_MANUAL.md)**: Operating instructions, hotkeys, and CLI reference.
 * **[Contributing Guide (`docs/user/CONTRIBUTING.md`)](../user/CONTRIBUTING.md)**: Plugin contract, implementation patterns, tiered protection rules, and test verification.

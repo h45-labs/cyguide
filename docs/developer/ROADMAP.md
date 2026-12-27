@@ -1,12 +1,34 @@
-# CyGuide Master Project Roadmap & Unified Task Tracker
+# CyGuide roadmap
 
-This document is the **single authoritative source of truth** for all completed, active, and future tasks across the CyGuide project. It consolidates architectural milestones, educational curriculum tracks, operator workbench features, autonomous agent cockpit UI, and codebase maintenance items into one unified tracker.
+[Decision map](planning-decisions.md) · [Architecture](ARCHITECTURE.md#adr-20-examination-evidence-and-institutional-authority) · [GitHub issues](https://github.com/h45-labs/cyguide/issues)
 
----
+## Strategic outcomes
+
+- **Provider-led learning.** Independent institutions can deliver courses through the same client. Lessons can stand alone or use approved Ether integrations.
+- **Reliable examinations.** A learner can complete and submit work with a privately registered tool even when it yields no findings.
+- **Institutional control.** The institution selects the evidence policy and receives an attributable submission. It owns evaluation, marking and reporting.
+
+## Delivery
+
+Use a single GitHub roadmap issue to link actionable work, prerequisites and verification. Keep one independently testable outcome per issue. Add clusters only when coordination warrants them. During migration, review outstanding historical items before scheduling them. Start at [roadmap #40](https://github.com/h45-labs/cyguide/issues/40) for the live order and dependencies.
+
+## Migration and release criteria
+
+**Compatibility before integration.** Preserve the migration and reproduce argument handling while [Ether #204](https://github.com/h45-labs/ether/issues/204) establishes the supported contract. Use [#48](https://github.com/h45-labs/cyguide/issues/48) to isolate version-sensitive calls and supply a candidate for [Ether #205](https://github.com/h45-labs/ether/issues/205). Verify that candidate against the built wheel before closing the migration. Unrelated Ether milestones can proceed independently.
+
+1. **Integrate the engine split.** Preserve the existing refactor. Reconcile upstream workflows, verify a clean wheel install and prove argument handling across both modes. Test missing learning metadata explicitly. See [#47](https://github.com/h45-labs/cyguide/issues/47) and [#41](https://github.com/h45-labs/cyguide/issues/41).
+2. **Separate courses from the registry.** Demonstrate two providers and a tool-free lesson. Establish the evidence policy before collecting examination data. See [#42](https://github.com/h45-labs/cyguide/issues/42) and [#43](https://github.com/h45-labs/cyguide/issues/43).
+3. **Prove submission delivery.** Demonstrate a privately registered tool yielding no findings, isolated attempts and a receipt after an interrupted submission. See [#44](https://github.com/h45-labs/cyguide/issues/44) and [#45](https://github.com/h45-labs/cyguide/issues/45).
+
+Preserve existing workbench behavior. Revisit PTY support after upstream verification. Review packaging and advanced cockpit proposals against institutional needs in [#46](https://github.com/h45-labs/cyguide/issues/46). These outcomes do not set a release date.
+
+## Historical planning snapshot
+
+The following material preserves the earlier plan and in-progress migration notes. Its checkboxes, dates and priorities are historical. The [decision map](planning-decisions.md) supersedes conflicting proposals, including built-in grading, quiz accuracy analytics and curriculum tied to tool manifests. Legacy workbench ideas require separate review before scheduling.
 
 ## Architectural Notice: Engine Decoupling into Ether
 
-As of the v1.11.0 milestone, the low-level cybersecurity execution kernel, process supervision, PTY allocation, and raw graph persistence have been decoupled from CyGuide into the standalone headless engine **Ether** ([`https://github.com/h45sh/ether`](https://github.com/h45sh/ether)).
+The following diagram describes a proposed split from the v1.11.0 baseline. It does not establish released support for PTY or other capabilities in **Ether** ([`https://github.com/h45-labs/ether`](https://github.com/h45-labs/ether)).
 
 ```text
 +-------------------------------------------------------------------------------+
@@ -75,7 +97,7 @@ All low-level execution primitives (PTY emulation, IPC daemon, packet crafting, 
               |
 [ v1.12.0: Ether Integration ] ──── Rebase on Ether, PTY Terminal Widget, Advanced Web/Recon Tracks, Quizzes
               |
-[ v2.0.0: Flagship Launch ] ────── Standalone Binaries, Jinja2/WeasyPrint Reports, Dulwich Git Diffs, DuckDB
+[ v2.0.0: Flagship Launch ] ────── Standalone Binaries, Structured SARIF/Markdown & Typst Reports, Dulwich Git Diffs, DuckDB
               |
 [ Phase 4: Tactical Cockpit ] ──── Agentic Cockpit UI, Live Reasoning Feed, HITL Risk Approval Drawer, Steering
               |
@@ -225,9 +247,15 @@ All baseline architectural foundations across presentation, pedagogical engine, 
 - [ ] **Standalone Linux Binary Distribution (`cyguide-linux-x86_64`)**:
   - *Priority*: **P1** | *Complexity*: Medium | *Track*: Distribution
   - Configure GitHub Actions workflow building portable single-file binary releases via PyInstaller/Shiv with zero Python dependency requirements.
-- [ ] **Executive & Student Lab Pentest Reporting (`jinja2` + `weasyprint` / `typst-py`)**:
-  - *Priority*: **P1** | *Complexity*: Medium | *Track*: Reporting
-  - Template-driven HTML and PDF report generator producing formal client-ready pentest deliverables and student lab completion certificates with CVSS scorecards, attack path charts, and finding evidence tables.
+- [ ] **Structured Telemetry & Pentest Deliverable Export (`SARIF` + `Markdown` + Optional `Typst`)**:
+  - *Priority*: **P1** | *Complexity*: Medium | *Track*: Reporting & Telemetry
+  - *Architectural Decision (Eliminating WeasyPrint & Hardcoded PDF Bloat)*:
+    - Avoid bundling heavy C-dependencies (`weasyprint`, Cairo, Pango) into the core package, which frequently causes installation failures in slim Docker and Linux environments.
+    - Avoid rigid, monolithic PDF styling that professional security teams discard due to custom corporate branding, PlexTrac/Dradis workflows, and bespoke risk rubrics.
+  - *Deep Module Design (`cyguide.engine.reporter`)*:
+    - **Universal Structured Exports**: Native SARIF v2.1.0 and JSON exports for seamless ingestion into enterprise vulnerability platforms (PlexTrac, Dradis, DefectDojo, GitHub Security).
+    - **Zero-Dependency Markdown Deliverables**: Clean, client-ready Markdown reports with CVSS v3.1 scorecards, attack path summaries (from `GraphAnalyticsEngine`), reproduction commands, and spooled log evidence tables.
+    - **Decoupled Document Compiler Seam (`typst`)**: For students and lab practitioners requiring polished PDFs or lab completion certificates, provide a clean template hook that optionally delegates to the standalone `typst` CLI (Rust binary), allowing custom corporate templates without polluting core dependencies.
 - [ ] **Pure-Python Git Engagement Versioning (`dulwich`)**:
   - *Priority*: **P2** | *Complexity*: Low | *Track*: Versioning / Diffing
   - Automatic silent Git versioning of target graphs under `~/.cyguide/workspaces/<ws_id>/.git`, enabling time-travel delta comparisons (`cyg diff`) across sessions.

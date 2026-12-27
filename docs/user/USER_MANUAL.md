@@ -1,6 +1,140 @@
 # CyGuide User Manual
 
-Welcome to the CyGuide User Manual. This guide provides comprehensive operational instructions for navigating CyGuide's Terminal User Interface (TUI), orchestrating security tools in Power Mode, mastering guided curriculum in Learning Mode, and managing session archives.
+Welcome to the CyGuide User Manual. This guide provides comprehensive operational instructions for installing CyGuide and its security tool dependencies, navigating the Terminal User Interface (TUI), orchestrating security tools in Power Mode, mastering guided curriculum in Learning Mode, and managing session archives.
+
+---
+
+## 0. Installation & Setup
+
+CyGuide can be run or installed through several methods depending on your workflow:
+
+| Method | Best For | Security Tools | Setup Time |
+| :--- | :--- | :--- | :--- |
+| **Docker (GHCR)** | Quick trials, isolated testing, zero host pollution | Pre-bundled | < 30 seconds |
+| **`pipx`** | Everyday CLI usage on Linux/macOS | Installed via script/OS | ~ 1 minute |
+| **`pip` / PyPI** | Existing Python virtual environments | Installed via script/OS | ~ 1 minute |
+| **Source (Git)** | Contributing, local tool plugin development | Installed via script/OS | ~ 2 minutes |
+
+### Option 1: Instant Evaluation via Docker (Zero Setup)
+Run CyGuide immediately with Python 3.11+ and pre-bundled security tools inside an isolated container:
+
+```bash
+docker run -it --rm --net=host -v ~/.cyguide:/root/.cyguide ghcr.io/h45sh/cyguide
+```
+> `--net=host` allows network scanners to probe target hosts seamlessly, and `-v ~/.cyguide:/root/.cyguide` ensures your session graphs, notes, and reports persist on your host machine.
+
+### Option 2: Install via `pipx` (Recommended for Python CLI Users)
+```bash
+pipx install cyguide
+```
+
+### Option 3: Install from PyPI or Source
+```bash
+# Install from PyPI
+pip install cyguide
+
+# OR clone and install editable for development
+git clone https://github.com/h45-labs/cyguide.git
+cd cyguide
+pip install -e .
+```
+
+### Installing Security Tools & Dependencies
+
+#### A. Automated Universal Installer (Recommended)
+```bash
+# Install system-wide (requires sudo)
+./scripts/install_deps.sh
+
+# Install standalone binaries into ~/.local/bin (no root/sudo needed)
+./scripts/install_deps.sh --user
+
+# Verify currently installed tools without making changes
+./scripts/install_deps.sh --check
+```
+
+#### B. Native Package Manager Commands
+
+<details>
+<summary><b>Debian / Ubuntu / Linux Mint / Pop!_OS</b></summary>
+
+```bash
+sudo apt update
+sudo apt install -y nmap gobuster nikto whois ffuf libxml-writer-perl curl unzip tar git
+./scripts/install_deps.sh
+```
+</details>
+
+<details>
+<summary><b>Kali Linux / Parrot OS</b></summary>
+
+```bash
+sudo apt update
+sudo apt install -y nmap gobuster nikto whois subfinder ffuf nuclei exploitdb libxml-writer-perl
+```
+</details>
+
+<details>
+<summary><b>Arch Linux / Manjaro / EndeavourOS / BlackArch</b></summary>
+
+```bash
+sudo pacman -Syu --needed nmap gobuster nikto whois subfinder ffuf nuclei exploitdb perl-xml-writer
+```
+</details>
+
+<details>
+<summary><b>Fedora / RHEL / CentOS Stream / Rocky / AlmaLinux</b></summary>
+
+```bash
+sudo dnf install -y nmap whois perl-XML-Writer curl unzip tar git
+sudo dnf install -y gobuster nikto ffuf 2>/dev/null || ./scripts/install_deps.sh
+```
+</details>
+
+<details>
+<summary><b>openSUSE (Tumbleweed / Leap)</b></summary>
+
+```bash
+sudo zypper install -y nmap whois perl-XML-Writer curl unzip tar git
+./scripts/install_deps.sh
+```
+</details>
+
+<details>
+<summary><b>Alpine Linux</b></summary>
+
+```bash
+sudo apk add nmap gobuster nikto whois ffuf perl-xml-writer curl unzip tar git
+./scripts/install_deps.sh
+```
+</details>
+
+<details>
+<summary><b>macOS (Homebrew)</b></summary>
+
+```bash
+brew install nmap gobuster nikto whois subfinder ffuf nuclei exploitdb
+```
+</details>
+
+### Launching & AI Environment Variables
+```bash
+# Launch with default centralized database (~/.cyguide/cyguide.db)
+cyg
+
+# Launch with a custom data directory or SQLite database
+cyg --data-dir ~/.my_cyguide
+cyg --db engagement.db
+
+# Local LLM (Ollama)
+cyg --ollama --ollama-model llama3
+
+# Cloud LLM environment variables (or configure in-app via Ctrl+P -> Configuration)
+export CYGUIDE_API_KEY="your_api_key_here"
+export CYGUIDE_API_TYPE="openai"                    # Options: openai, anthropic
+export CYGUIDE_API_BASE="https://api.openai.com/v1" # E.g., OpenRouter, Groq, DeepSeek
+export CYGUIDE_API_MODEL="gpt-4o"
+```
 
 ---
 

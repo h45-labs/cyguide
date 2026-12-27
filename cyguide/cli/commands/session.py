@@ -158,14 +158,7 @@ async def _session_export(args: Any, context: CliContext) -> int:
             print_info(
                 f"Exporting session '{session_name}' ({session_id[:8]}) to database {output_db}..."
             )
-            out_dir = os.path.dirname(os.path.abspath(output_db))
-            if out_dir:
-                os.makedirs(out_dir, mode=0o700, exist_ok=True)
             try:
-                # Pre-create file with atomic 0o600 permissions to eliminate TOCTOU window
-                if not os.path.exists(output_db):
-                    fd = os.open(output_db, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
-                    os.close(fd)
                 await store.export_session(session_id, output_db)
                 print_success(f"Session database exported successfully to {output_db}")
             except Exception as e:

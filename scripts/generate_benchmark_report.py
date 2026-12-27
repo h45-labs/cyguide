@@ -1476,7 +1476,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
 
   <!-- Footer -->
   <footer>
-    <div>CyGuide Limits & Performance Engine • Created by <a href="https://h45sh.com" target="_blank">Harshwardhan Patil (@h45sh)</a> • <a href="https://github.com/h45sh/cyguide" target="_blank">GitHub Repository</a></div>
+    <div>CyGuide Limits & Performance Engine • Created by <a href="https://h45sh.com" target="_blank">Harshwardhan Patil (@h45sh)</a> • <a href="https://github.com/h45-labs/cyguide" target="_blank">GitHub Repository</a></div>
     <div>Zero Telemetry • Self-Contained Artifact</div>
   </footer>
 

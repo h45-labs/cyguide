@@ -3,8 +3,9 @@
 Inherits the Workspace Baseline ([`~/workspace/AGENTS.md`](file:///home/harsh/workspace/AGENTS.md)). This file specifies only **CyGuide-specific** seams, constraints, and verification gates.
 
 ## 1. Context & Discovery
-- **Targeted Reads:** Locate symbols via `rg`/`grep`, then read bounded line ranges (`StartLine`/`EndLine`).
-- **Workspace Memory:** Run `python3 ~/.agents/skills/engineering-aggregate/scripts/agg.py inherit --compact` before modifying coordination, pedagogy, or UI seams, and `quick-tithe` after verified changes.
+- **What next?** Read [roadmap #40](https://github.com/h45-labs/cyguide/issues/40) and its live child issues. Prioritize urgent regressions, then follow the index order. Check dependencies, comments, assignees, linked changes and local migration edits. Recommend one open, unblocked task with its link, rationale, first action and completion evidence. If blocked, name the prerequisite. If GitHub is inaccessible, say what remains unverified. Never assign work from historical checkboxes alone.
+- **Migration handoff.** Check [#47](https://github.com/h45-labs/cyguide/issues/47) and cross-repository blockers in [#40](https://github.com/h45-labs/cyguide/issues/40). Report the next upstream prerequisite alongside independent local work. A candidate can be tested before the migration merges.
+- **Issue work:** Use the [decision map](docs/developer/planning-decisions.md) for scope. Link integrated evidence on completion and keep the roadmap issue current. Institutional grading remains outside CyGuide.
 - **Disclosed Knowledge Pointers:**
   - *For UI virtualization, Textual workers, and CSS dialect rules:* read `.agents/knowledge/ui.md`.
   - *For SSRF, prompt-injection tags, and subprocess scrubbing:* read `.agents/knowledge/security.md`.
