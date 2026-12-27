@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import sys
+from pathlib import Path
 from typing import Any, List, Optional
 
 from dotenv import load_dotenv
@@ -128,6 +129,16 @@ def build_parser() -> RichArgumentParser:
         dest="subcommand",
         parser_class=RichArgumentParser,
     )
+
+    courses = subparsers.add_parser(
+        "courses",
+        help="Read lessons from local provider files",
+        description="Open one or more provider catalogs in the offline lesson reader.",
+    )
+    courses.add_argument(
+        "files", type=Path, nargs="+", metavar="FILE", help="Provider JSON file (one per provider)"
+    )
+    courses.examples = [("cyg courses atlas.json birch.json", "Switch between two providers")]
 
     # 1. session domain
     session_parser = subparsers.add_parser(
@@ -341,6 +352,7 @@ def build_parser() -> RichArgumentParser:
     # Configure helpful real-world examples across all parsers
     parser.examples = [
         ("cyg", "Launch the interactive dual-mode TUI workbench"),
+        ("cyg courses atlas.json", "Read a provider course offline"),
         ("cyg doctor", "Audit environment, database, wordlists, and scanner tools"),
         ("cyg logs", "Inspect recent application and crash logs"),
         ("cyg logs --crashes", "Filter and display recent crash/panic tracebacks"),
@@ -408,6 +420,20 @@ def main(argv: Optional[List[str]] = None) -> int:
     load_dotenv()
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.subcommand == "courses":
+        from cyguide.pedagogy.courses import CourseBook
+
+        try:
+            book = CourseBook.from_files(args.files)
+        except ValueError as exc:
+            print_error(str(exc))
+            return EXIT_USAGE_ERROR
+
+        from cyguide.ui.screens.courses import CourseReader
+
+        CourseReader(book).run()
+        return EXIT_SUCCESS
 
     context = CliContext.from_args(args)
 

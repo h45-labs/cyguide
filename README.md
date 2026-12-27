@@ -128,6 +128,8 @@ cyg doctor
 cyg lab start
 ```
 
+To read the [sample provider courses](docs/user/USER_MANUAL.md#provider-courses) from this checkout, run `uv run cyg courses examples/courses/atlas.json examples/courses/birch.json`. No scanner or AI account is needed.
+
 For full installation options (Docker, PyPI, source, `./scripts/install_deps.sh`, native OS package managers), AI configuration (Ollama & cloud), `cyg session` / `cyg lab` commands, and keyboard shortcuts, see the **[CyGuide User Manual](docs/user/USER_MANUAL.md)**.
 
 ---

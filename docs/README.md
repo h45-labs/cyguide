@@ -32,6 +32,7 @@ Our documentation is structured according to the **[Diátaxis Framework](https:/
 Step-by-step lessons designed to take you through your first successful investigation:
 
 * **[Quickstart & First Reconnaissance](user/USER_MANUAL.md#1-getting-started--the-dashboard)**: Launch CyGuide, initialize a workspace, and discover your first target host and open services.
+* [Read provider courses offline](user/USER_MANUAL.md#provider-courses) with `cyg courses FILE...` and switch between courses without losing your place.
 * **[Guided Learning Mode](user/USER_MANUAL.md#3-learning-mode-guided-curriculum)**: Work through curated security tool recipes, inspect flag breakdowns, receive real-time AI tutor explanations, save multi-tool lab checkpoints (`.cyglab`), and export lab notes to Markdown.
 
 ---
@@ -68,8 +69,8 @@ In-depth discussions of system architecture, design decisions, and threat models
 
 * **[System Architecture Blueprint](developer/ARCHITECTURE.md)**: Architectural Decision Records (ADRs), decoupled subsystem design, and dataflow pipelines.
 * **[Database Architecture & Relational DDL](developer/DATABASE.md)**: Full SQLite schema, index specifications, ER diagrams, and portability mechanisms.
-* **[Project Roadmap](developer/ROADMAP.md)**: Migration and historical planning context.
-* [Decision map](developer/planning-decisions.md) covers learning and tool execution.
+* **[Project Roadmap](developer/ROADMAP.md)**: Strategic outcomes and historical planning context.
+* [Decision map](developer/planning-decisions.md) covers personal learning.
 
 ---
 

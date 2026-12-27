@@ -59,9 +59,13 @@ assert find_spec("cyguide.engine") is None and find_spec("cyguide.schemas") is N
         "integration/test_invocation_contract.py",
         "integration/test_evidence_recovery.py",
         "integration/test_tui_workflow_proof.py",
+        "integration/test_provider_lessons.py",
         "unit/coordination/test_discovery.py",
     ):
-        shutil.copy(TESTS / fixture, root)
+        destination = root / "tests" / fixture
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(TESTS / fixture, destination)
+    shutil.copytree(TESTS.parent / "examples" / "courses", root / "examples" / "courses")
     (root / "pytest.ini").write_text(
         "[pytest]\nasyncio_default_fixture_loop_scope = function\nmarkers =\n    fast\n    proof\n"
     )
