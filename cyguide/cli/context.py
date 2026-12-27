@@ -5,9 +5,8 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import AsyncIterator, Optional
 
-from ether.graph.store import GraphStore
-from ether.registry.registry import ToolRegistry
-
+from cyguide.coordination.ether.discovery import ToolRegistry, load_registry
+from cyguide.coordination.ether.persistence import GraphStore, initialized_store
 from cyguide.coordination.workspace_repository import WorkspaceRepository
 from cyguide.paths import get_default_data_dir, get_default_db_path
 
@@ -71,8 +70,7 @@ class CliContext:
     @asynccontextmanager
     async def open_store(self) -> AsyncIterator[GraphStore]:
         """Context manager guaranteeing initialized GraphStore and clean teardown."""
-        store = GraphStore(self.db_path)
-        await store.initialize()
+        store = await initialized_store(self.db_path)
         try:
             yield store
         finally:
@@ -89,6 +87,4 @@ class CliContext:
 
     def get_tool_registry(self) -> ToolRegistry:
         """Create and load the tool plugin registry."""
-        registry = ToolRegistry(tools_dir=self.tools_dir)
-        registry.load_tools()
-        return registry
+        return load_registry(self.tools_dir)

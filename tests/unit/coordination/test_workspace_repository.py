@@ -163,14 +163,10 @@ async def test_workspace_repository_batch_operations():
 
     try:
         # Create standard and system workspaces
+        system_ws, _ = await store.get_or_create_learning_sandbox()
         ws1 = await repo.create_workspace("Source WS")
         ws2 = await repo.create_workspace("Target WS")
         ws3 = await repo.create_workspace("Delete WS")
-
-        # Mark ws1 as SYSTEM in store
-        async with store.connection() as conn:
-            await conn.execute("UPDATE workspaces SET status = 'SYSTEM' WHERE id = ?", (ws1,))
-            await conn.commit()
 
         s1 = await repo.create_session(ws1, "Session 1")
         s2 = await repo.create_session(ws1, "Session 2")
@@ -189,13 +185,13 @@ async def test_workspace_repository_batch_operations():
         assert "already exists" in res_collision["errors"][0]
 
         # 2. Test batch_delete with SYSTEM guard
-        del_res = await repo.batch_delete(workspace_ids=[ws1, ws3], session_ids=[s3])
-        assert ws1 not in del_res["deleted_workspaces"]
-        assert "Source WS" in del_res["skipped_system_workspaces"]
+        del_res = await repo.batch_delete(workspace_ids=[system_ws, ws3], session_ids=[s3])
+        assert system_ws not in del_res["deleted_workspaces"]
+        assert "Learning Sandbox" in del_res["skipped_system_workspaces"]
         assert ws3 in del_res["deleted_workspaces"]
 
-        # Verify ws1 still exists, ws3 is gone
-        assert await repo.get_workspace(ws1) is not None
+        # Verify the protected workspace still exists, ws3 is gone
+        assert await repo.get_workspace(system_ws) is not None
         assert await repo.get_workspace(ws3) is None
     finally:
         await store.close()

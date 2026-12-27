@@ -6,7 +6,7 @@ import stat
 
 import aiosqlite
 import pytest
-from ether.graph.store import GraphStore
+from ether import GraphStore
 
 from cyguide.pedagogy.learning import LearningSession
 from cyguide.ui.screens.checkpoint_modals import LoadCheckpointModal, SaveCheckpointModal
@@ -543,3 +543,81 @@ async def test_learning_session_legacy_checkpoint_compatibility(tmp_path):
     )
     reloaded = await session.load_checkpoint(legacy_chk)
     assert reloaded["primary_target"] == "http://example.com/api"
+
+
+@pytest.mark.asyncio
+async def test_reset_and_restore_select_durable_attempt(tmp_path):
+    from ether.schemas.network import NetworkHost
+
+    from cyguide.coordination.ether.persistence import learning_sandbox
+
+    path = str(tmp_path / "attempts.db")
+    archive = str(tmp_path / "before-reset.cyglab")
+    store = GraphStore(path)
+    await store.initialize()
+    try:
+        workspace, original = await learning_sandbox(store)
+        session = LearningSession(
+            store, registry=None, execution=None, session_id=original, workspace_id=workspace
+        )
+        await store.upsert_finding(original, NetworkHost.create(ip="192.0.2.1"))
+        await session.save_notes("first attempt")
+        await session.save_checkpoint(archive)
+        await session.reset_session()
+        attempt = str(session.session_id)
+        assert attempt != original
+        assert await session.get_notes() == ""
+        assert await store.get_all_nodes(attempt) == []
+        assert len(await store.get_all_nodes(original)) == 1
+        assert await store.get_notes("learning", original) == "first attempt"
+    finally:
+        await store.close()
+
+    store = GraphStore(path)
+    await store.initialize()
+    try:
+        assert await learning_sandbox(store) == (workspace, attempt)
+        session = LearningSession(
+            store, registry=None, execution=None, session_id=attempt, workspace_id=workspace
+        )
+        data = await session.load_checkpoint(archive)
+        assert data["session_id"] == str(session.session_id) == original
+        assert await learning_sandbox(store) == (workspace, original)
+        assert await session.get_notes() == "first attempt"
+    finally:
+        await store.close()
+
+
+@pytest.mark.asyncio
+async def test_failed_export_keeps_previous_checkpoint(tmp_path, monkeypatch):
+    path = tmp_path / "saved.cyglab"
+    store = GraphStore(":memory:")
+    await store.initialize()
+    try:
+        workspace = await store.create_workspace("Lab")
+        session_id = await store.create_session(workspace, "Attempt")
+        session = LearningSession(store, registry=None, execution=None, session_id=session_id)
+        await session.save_checkpoint(str(path))
+        original = path.read_bytes()
+
+        async def fail_export(*args, **kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(store, "export_session", fail_export)
+        with pytest.raises(OSError, match="disk full"):
+            await session.save_checkpoint(str(path))
+        assert path.read_bytes() == original
+    finally:
+        await store.close()
+
+
+@pytest.mark.asyncio
+async def test_active_attempt_cannot_select_another_workspace(in_memory_store):
+    from cyguide.coordination.ether.persistence import learning_sandbox
+
+    store = in_memory_store
+    workspace, original = await learning_sandbox(store)
+    other = await store.create_workspace("Other")
+    foreign = await store.create_session(other, "Other session")
+    await store.save_notes("cyguide.learning.active", workspace, foreign)
+    assert await learning_sandbox(store) == (workspace, original)

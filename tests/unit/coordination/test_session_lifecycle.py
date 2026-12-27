@@ -7,6 +7,7 @@ from ether.schemas.network import NetworkHost
 from ether.schemas.power import ActionRequest, ActionSource
 
 from cyguide.app import CyGuideApp
+from cyguide.coordination.ether.execution import local_caller
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
 
 
@@ -33,6 +34,7 @@ async def test_facade_close_reopen_and_guard():
 
     # Forensic execution guard: attempt to submit action to closed session
     action = ActionRequest(
+        caller=local_caller(),
         session_id=UUID(sess_id),
         tool_name="nmap",
         params={"raw_flags": "127.0.0.1"},

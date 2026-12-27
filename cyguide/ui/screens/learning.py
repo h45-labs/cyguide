@@ -25,6 +25,7 @@ from textual.widgets import (
     TextArea,
 )
 
+from cyguide.coordination.ether.discovery import lookup_tool, tool_names
 from cyguide.paths import get_default_checkpoints_dir, get_default_exports_dir
 from cyguide.pedagogy.learning import PreflightRequiredEvent, get_learning_recipes
 from cyguide.ui.dialogs import ConfirmationDialog
@@ -224,8 +225,10 @@ class LearningModeScreen(Screen):
 
     @property
     def session(self) -> Any:
+        app = self._get_app()
+        if getattr(app, "learning_session", None) is not None:
+            return app.learning_session
         if self._session is None:
-            app = self._get_app()
             self._session = getattr(app, "learning_session", None)
             if self._session is None:
                 from uuid import UUID
@@ -824,7 +827,7 @@ class LearningModeScreen(Screen):
             theory_widget.update(render_markdown("*Select a tool to view its protocol theory.*"))
             return
 
-        tool_data = self.app.registry.get_tool(tool)
+        tool_data = lookup_tool(self.app.registry, tool)
         manifest = tool_data.get("manifest") if tool_data else None
         if not manifest:
             theory_widget.update(render_markdown("*No manifest theory available for this tool.*"))
@@ -872,9 +875,9 @@ class LearningModeScreen(Screen):
             md_parts.append(manifest.meta.theory.strip())
 
         # Target Selection Scope & Operational Precautions Guidance
-        from ether.gateway.preflight import get_tool_target_guidance
+        from cyguide.coordination.ether.discovery import get_tool_target_guidance
 
-        guidance = get_tool_target_guidance(tool)
+        guidance = get_tool_target_guidance(tool, self.app.registry)
         if guidance:
             md_parts.append("\n---\n")
             md_parts.append(guidance)
@@ -992,7 +995,7 @@ class LearningModeScreen(Screen):
             selected_tool = None
 
         if not selected_tool and hasattr(self.app, "registry"):
-            all_tools = self.app.registry.get_all_tool_names()
+            all_tools = tool_names(self.app.registry)
             selected_tool = "nmap" if "nmap" in all_tools else (all_tools[0] if all_tools else None)
 
         if selected_tool and (force or selected_tool != self.active_tool):
@@ -1106,7 +1109,7 @@ class LearningModeScreen(Screen):
             if idx_str.isdigit():
                 idx = int(idx_str)
                 tool_data = (
-                    self.app.registry.get_tool(self.active_tool) if self.active_tool else None
+                    lookup_tool(self.app.registry, self.active_tool) if self.active_tool else None
                 )
                 manifest = tool_data.get("manifest") if tool_data else None
                 recipes = get_learning_recipes(manifest)
@@ -1143,7 +1146,7 @@ class LearningModeScreen(Screen):
                 idx = int(idx_str)
                 self.active_recipe_idx = idx
                 tool_data = (
-                    self.app.registry.get_tool(self.active_tool) if self.active_tool else None
+                    lookup_tool(self.app.registry, self.active_tool) if self.active_tool else None
                 )
                 manifest = tool_data.get("manifest") if tool_data else None
                 recipes = get_learning_recipes(manifest)
@@ -1403,7 +1406,7 @@ class LearningModeScreen(Screen):
         findings_count = 0
         if hasattr(self.session, "store") and self.session.store:
             try:
-                findings_count = await self.session.store.count_nodes()
+                findings_count = len((await self.session.get_graph_snapshot())["nodes"])
             except Exception:
                 pass
 
@@ -1467,6 +1470,7 @@ class LearningModeScreen(Screen):
                 return
             try:
                 data = await self.session.load_checkpoint(filepath)
+                self.app.learning_session_id = str(self.session.session_id)
                 tool_name = data.get("active_tool") or data.get("tool_name")
                 if tool_name:
                     await self.select_tool(tool_name)
@@ -1554,6 +1558,7 @@ class LearningModeScreen(Screen):
         """Execute complete wipe and re-initialization of learning session."""
         # 1. Reset underlying engine session state and graph findings
         await self.session.reset_session()
+        self.app.learning_session_id = str(self.session.session_id)
 
         # 2. Reset UI state variables
         self.log_buffer = []
@@ -1599,7 +1604,7 @@ class LearningModeScreen(Screen):
         # 6. Reset FlagEditor to tool defaults
         if self.active_tool:
             try:
-                tool_data = self.app.registry.get_tool(self.active_tool)
+                tool_data = lookup_tool(self.app.registry, self.active_tool)
                 manifest = tool_data.get("manifest") if tool_data else None
                 container = self.query_one("#flag_editor_container", Vertical)
                 await container.query("*").remove()
@@ -1901,8 +1906,7 @@ class LearningModeScreen(Screen):
         explainer_pane = self.query_one("#explanation_text", Static)
         explainer_scroll = self.query_one("#explanation_scroll", VerticalScroll)
 
-        from ether.gateway.gate import ActionValidationError
-
+        from cyguide.coordination.ether.execution import ActionValidationError
         from cyguide.pedagogy.learning import (
             BriefingChunkEvent,
             BriefingCompletedEvent,
@@ -2034,7 +2038,7 @@ class LearningModeScreen(Screen):
                     "AI Explanation is turned off. Scan briefing skipped.", severity="information"
                 )
 
-        except ActionValidationError as e:
+        except (ActionValidationError, PermissionError) as e:
             self.notify(f"Security Policy: {str(e)}", severity="error")
             err_msg = f"\n[!] Policy Violation: {str(e)}\n"
             self.session.log_buffer.append(err_msg)

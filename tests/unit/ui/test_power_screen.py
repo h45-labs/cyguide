@@ -383,7 +383,7 @@ async def test_command_palette_lhost_badge_offloading():
 
     app = PaletteApp()
     with patch(
-        "ether.gateway.network.get_lhost_info", return_value=("10.10.14.8", "tun0")
+        "cyguide.coordination.power_facade.get_lhost_info", return_value=("10.10.14.8", "tun0")
     ) as mock_lhost:
         async with app.run_test() as pilot:
             palette = app.query_one(CommandPalette)

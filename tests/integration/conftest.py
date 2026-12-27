@@ -1,0 +1,69 @@
+"""CyGuide #41 — synthetic registered formatter and a process double only."""
+
+import asyncio
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from ether import Ether, EtherSettings, GatePolicy
+
+
+@pytest.fixture
+def formatter(tmp_path: Path, monkeypatch):
+    """Install only a local fixture. Keep production plugin trust unchanged."""
+    root = tmp_path / "tools"
+    tool = root / "formatter"
+    tool.mkdir(parents=True)
+    (tool / "manifest.toml").write_text(
+        """[meta]
+name = "formatter"
+description = "Plain text formatter"
+binary = "formatter"
+[input]
+accepts = ["network.host"]
+[output]
+produces = []
+[flags]
+allowed = ["--label"]
+[flags.value_types]
+"--label" = "string"
+"""
+    )
+    (tool / "adapter.py").write_text(
+        """from ether import ToolAdapter
+
+class Formatter(ToolAdapter):
+    name = "formatter"
+
+    def validate_install(self):
+        return True
+
+    def build_command(self, target, params):
+        return [self.name, *self.normalize_flags(params)]
+
+    async def parse_output(self, raw_stdout, target, context=None):
+        # A valid output line produces no typed finding.
+        for finding in ():
+            yield finding
+"""
+    )
+    (root / "unregistered").mkdir()
+    (root / "unregistered" / "manifest.toml").write_text(
+        (tool / "manifest.toml").read_text().replace("formatter", "unregistered")
+    )
+    settings = EtherSettings.load(data_dir=str(tmp_path))
+    settings.registry.trust_mode = "dev"
+    if hasattr(settings.storage, "capture_evidence"):
+        settings.storage.capture_evidence = True
+    process = Mock(returncode=0)
+    process.wait = AsyncMock(return_value=0)
+    process.stdout.read = AsyncMock(side_effect=[b"plain text\n", b""])
+    process.stderr.read = AsyncMock(return_value=b"")
+    launch = AsyncMock(return_value=process)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", launch)
+    return Ether.open(
+        settings=settings,
+        db_path=str(tmp_path / "store.db"),
+        tools_dir=str(root),
+        policy=GatePolicy.SAFE,
+    ), launch

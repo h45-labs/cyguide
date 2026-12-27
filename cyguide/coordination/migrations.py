@@ -29,7 +29,8 @@ async def migrate_checkpoint_schema(db: aiosqlite.Connection) -> None:
             explanation_buffer TEXT,
             notes TEXT,
             model_name TEXT,
-            saved_at TEXT
+            saved_at TEXT,
+            nodes_count INTEGER
         )
         """
     )
@@ -48,3 +49,8 @@ async def migrate_checkpoint_schema(db: aiosqlite.Connection) -> None:
             if col_name not in existing_cols:
                 await db.execute(stmt)
         await db.execute("PRAGMA user_version = 2")
+
+    # Ether exports have their own database version. Inspect our table independently.
+    cursor = await db.execute("PRAGMA table_info(learning_state)")
+    if "nodes_count" not in {row[1] for row in await cursor.fetchall()}:
+        await db.execute("ALTER TABLE learning_state ADD COLUMN nodes_count INTEGER")

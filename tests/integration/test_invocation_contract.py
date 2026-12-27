@@ -1,93 +1,42 @@
 """CyGuide #41 — synthetic registered formatter and a process double only."""
 
 import asyncio
-from pathlib import Path
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
-from ether import Ether, EtherSettings, GatePolicy
+from ether import Ether
 
-from cyguide.coordination.session import local_caller
-from cyguide.pedagogy.learning import LearningSession
+from cyguide.coordination.ether.execution import local_caller
+from cyguide.pedagogy.learning import LearningSession, ScanCompletedEvent, ScanOutputChunkEvent
 
 pytestmark = [pytest.mark.fast, pytest.mark.asyncio]
 TARGET = "192.0.2.10"
 FLAGS = ["--label", "two  words", "--label", "café"]
 
 
-@pytest.fixture
-def formatter(tmp_path: Path, monkeypatch):
-    """Install only a local fixture. Keep production plugin trust unchanged."""
-    root = tmp_path / "tools"
-    tool = root / "formatter"
-    tool.mkdir(parents=True)
-    (tool / "manifest.toml").write_text(
-        """[meta]
-name = "formatter"
-description = "Plain text formatter"
-binary = "formatter"
-[input]
-accepts = ["network.host"]
-[output]
-produces = []
-[flags]
-allowed = ["--label"]
-[flags.value_types]
-"--label" = "string"
-"""
-    )
-    (tool / "adapter.py").write_text(
-        """from ether import ToolAdapter
-
-class Formatter(ToolAdapter):
-    name = "formatter"
-
-    def validate_install(self):
-        return True
-
-    def build_command(self, target, params):
-        return [self.name, *self.normalize_flags(params)]
-
-    async def parse_output(self, raw_stdout, target, context=None):
-        # A valid output line produces no typed finding.
-        for finding in ():
-            yield finding
-"""
-    )
-    (root / "unregistered").mkdir()
-    (root / "unregistered" / "manifest.toml").write_text(
-        (tool / "manifest.toml").read_text().replace("formatter", "unregistered")
-    )
-    settings = EtherSettings.load(data_dir=str(tmp_path))
-    settings.registry.trust_mode = "dev"
-    process = Mock(returncode=0)
-    process.wait = AsyncMock(return_value=0)
-    process.stdout.read = AsyncMock(side_effect=[b"plain text\n", b""])
-    process.stderr.read = AsyncMock(return_value=b"")
-    launch = AsyncMock(return_value=process)
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", launch)
-    return Ether.open(
-        settings=settings,
-        db_path=str(tmp_path / "store.db"),
-        tools_dir=str(root),
-        policy=GatePolicy.SAFE,
-    ), launch
-
-
 @pytest.mark.parametrize("flags", [FLAGS, '--label "two  words" --label café'])
 async def test_learning_preserves_arguments(formatter, flags):
     context, launch = formatter
+    from cyguide.coordination.power_facade import PowerWorkspaceFacade
+
     async with context as sdk:
+        power = PowerWorkspaceFacade.for_store(sdk.store, sdk.registry)
         session = LearningSession(
             sdk.store,
             sdk.registry,
-            sdk.exec_session,
+            power.execution,
             session_id=sdk.session_id,
             caller=local_caller(),
         )
-        session.select_tool("formatter")
-        async for _ in session.run_scan(TARGET, flags_used=flags):
-            pass
+        assert session.select_tool("formatter").recipes == []
+        events = [event async for event in session.run_scan(TARGET, flags_used=flags)]
+        assert "plain text" in "".join(
+            e.chunk for e in events if isinstance(e, ScanOutputChunkEvent)
+        )
+        completed = next(e for e in events if isinstance(e, ScanCompletedEvent))
+        assert completed.action_id
+        if hasattr(Ether, "recover_action_evidence"):
+            assert completed.findings_count == 0
         launch.assert_awaited_once()
         assert launch.await_args.args == ("formatter", *FLAGS)
 
@@ -154,5 +103,106 @@ async def test_power_invocation(formatter, monkeypatch, tool):
                     await task
                 await pilot.pause()
                 await app.workers.wait_for_complete()
+                if hasattr(Ether, "recover_action_evidence"):
+                    report = facade.execution.get_outcome_report(jobs[0].job_id)
+                    assert report.findings_persisted == 0
+                    assert report.capture_outcome == "complete"
                 launch.assert_awaited_once()
                 assert launch.await_args.args == ("formatter", *FLAGS)
+
+
+requires_contract = pytest.mark.skipif(
+    not hasattr(Ether, "recover_action_evidence"), reason="Requires Ether #204 wheel"
+)
+
+
+@requires_contract
+async def test_learning_rejects_unverified_caller_before_launch(formatter):
+    from ether.schemas.power import CallerIdentity, InterfaceType
+
+    context, launch = formatter
+    async with context as sdk:
+        session = LearningSession(
+            sdk.store,
+            sdk.registry,
+            sdk.exec_session,
+            session_id=sdk.session_id,
+            caller=CallerIdentity.unverified("fixture", interface=InterfaceType.SDK),
+        )
+        assert session.select_tool("formatter").recipes == []
+        with pytest.raises(PermissionError, match="SCOPE_BLOCKED"):
+            async for _ in session.run_scan(TARGET, skip_preflight=True):
+                pass
+        launch.assert_not_called()
+
+
+@requires_contract
+async def test_capture_failure_is_not_a_completed_learning_run(formatter):
+    context, launch = formatter
+    launch.return_value.stdout.read.side_effect = [b"partial", OSError("read failed"), b""]
+    async with context as sdk:
+        session = LearningSession(
+            sdk.store, sdk.registry, sdk.exec_session, session_id=sdk.session_id, caller=sdk.caller
+        )
+        session.select_tool("formatter")
+        with pytest.raises(RuntimeError, match="CAPTURE_FAILED"):
+            async for _ in session.run_scan(TARGET):
+                pass
+        assert not session.scan_in_progress
+        launch.assert_awaited_once()
+
+
+@requires_contract
+async def test_learning_cancellation_stops_the_owning_supervisor(formatter):
+    context, launch = formatter
+    process = launch.return_value
+    process.returncode = None
+    stopped = asyncio.Event()
+
+    async def wait():
+        await stopped.wait()
+        return process.returncode
+
+    def terminate():
+        process.returncode = -15
+        stopped.set()
+
+    process.wait.side_effect = wait
+    process.terminate.side_effect = terminate
+    async with context as sdk:
+        session = LearningSession(
+            sdk.store, sdk.registry, sdk.exec_session, session_id=sdk.session_id, caller=sdk.caller
+        )
+        session.select_tool("formatter")
+        stream = session.run_scan(TARGET)
+        async with asyncio.timeout(5):
+            async for event in stream:
+                if isinstance(event, ScanOutputChunkEvent):
+                    assert await session.stop_scan()
+                    break
+            with pytest.raises(asyncio.CancelledError):
+                await anext(stream)
+        assert stopped.is_set()
+        assert not session.scan_in_progress
+        assert not await session.stop_scan()
+        assert sdk.exec_session.get_active_jobs_count() == 0
+        launch.assert_awaited_once()
+
+
+async def test_learning_preflight_stops_before_launch(formatter):
+    from cyguide.pedagogy.learning import PreflightRequiredEvent
+
+    context, launch = formatter
+    async with context as sdk:
+        session = LearningSession(
+            sdk.store,
+            sdk.registry,
+            sdk.exec_session,
+            session_id=sdk.session_id,
+            caller=local_caller(),
+        )
+        session.select_tool("formatter")
+        events = [event async for event in session.run_scan("")]
+        assert len(events) == 1 and isinstance(events[0], PreflightRequiredEvent)
+        assert not events[0].report.is_valid
+        launch.assert_not_called()

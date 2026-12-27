@@ -4,10 +4,7 @@ import json
 from typing import Optional
 from uuid import UUID
 
-from ether.core.session import ExecutionSession
-from ether.gateway.gate import ActionGateway
-from ether.graph.store import GraphStore
-from ether.schemas.base import BaseFinding
+from ether import ActionGateway, BaseFinding, ExecutionSession, GraphStore
 from ether.schemas.power import WorkspaceContext
 
 
@@ -31,7 +28,7 @@ class WorkspaceContextBuilder:
 
         to fit within the target LLM token window while prioritizing high-severity items.
         """
-        from ether.common.algorithms import knapsack_01
+        from cyguide.common import knapsack_01
 
         def _estimate_weight(f: BaseFinding) -> int:
             raw_len = len(json.dumps(f.model_dump()))

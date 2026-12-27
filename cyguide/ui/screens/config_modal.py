@@ -13,6 +13,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Switch, Tab, TabbedContent, TabPane, Tabs
 
 from cyguide.common import is_placeholder_key
+from cyguide.coordination.ether.discovery import load_error_count, tool_names
 from cyguide.paths import get_default_db_path, get_default_exports_dir, get_default_reports_dir
 
 
@@ -1042,7 +1043,7 @@ class ConfigModal(ModalScreen[None]):
 
     def _get_tools_quick_status(self, path: str) -> str:
         reg = getattr(self.app, "registry", None)
-        count = len(reg.tools) if reg and hasattr(reg, "tools") else 0
+        count = len(tool_names(reg)) if reg else 0
         if not path:
             return f"● Bundled tools active ({count} tools loaded)"
         expanded = os.path.abspath(os.path.expanduser(path))
@@ -1328,7 +1329,7 @@ class ConfigModal(ModalScreen[None]):
     def _test_tools_directory(self, path: str) -> Tuple[bool, str]:
         if not path or not path.strip():
             count = (
-                len(getattr(self.app.registry, "tools", {}))
+                len(tool_names(self.app.registry))
                 if hasattr(self.app, "registry") and self.app.registry
                 else 0
             )
@@ -2127,8 +2128,8 @@ class ConfigModal(ModalScreen[None]):
             tool_issues = ""
             if hasattr(app, "reload_registry"):
                 await asyncio.to_thread(app.reload_registry)
-                if hasattr(app.registry, "load_errors") and app.registry.load_errors:
-                    tool_issues = f" ({len(app.registry.load_errors)} tool loading error{'s' if len(app.registry.load_errors) > 1 else ''})"
+                if count := load_error_count(app.registry):
+                    tool_issues = f" ({count} tool loading error{'s' if count > 1 else ''})"
 
             # 10. Update UI state in-place (DO NOT DISMISS!)
             self.is_dirty = False

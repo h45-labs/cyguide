@@ -464,7 +464,7 @@ class CommandPalette(Vertical):
     @work(exclusive=True, group="lhost_badge")
     async def _async_update_lhost_badge(self) -> None:
         try:
-            from ether.gateway.network import get_lhost_info
+            from cyguide.coordination.power_facade import get_lhost_info
 
             ip, iface = await asyncio.to_thread(get_lhost_info)
             badge = self.query_one("#lhost_badge", Label)

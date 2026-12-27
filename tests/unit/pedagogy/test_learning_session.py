@@ -169,12 +169,14 @@ def test_learning_session_slash_commands():
 
 
 @pytest.mark.asyncio
-async def test_learning_session_run_scan_lifecycle():
+async def test_learning_session_run_scan_lifecycle(monkeypatch):
     registry = _create_sample_registry()
     mock_execution = MagicMock()
     job_id = uuid4()
-    mock_execution.dispatch = AsyncMock(return_value=job_id)
-    mock_execution.get_running_task = MagicMock(return_value=None)
+    from cyguide.coordination.ether.execution import RunResult
+
+    launch = AsyncMock(return_value=RunResult(job_id, 0))
+    monkeypatch.setattr("cyguide.pedagogy.learning.run_learning", launch)
 
     mock_explainer = MagicMock()
 
@@ -203,7 +205,10 @@ async def test_learning_session_run_scan_lifecycle():
         events.append(event)
 
     assert any(isinstance(e, ScanStartedEvent) for e in events)
-    assert any(isinstance(e, ScanCompletedEvent) for e in events)
+    completed = next(e for e in events if isinstance(e, ScanCompletedEvent))
+    assert completed.action_id == job_id
+    assert completed.findings_count == 0
+    launch.assert_awaited_once()
     assert any(isinstance(e, BriefingStartedEvent) for e in events)
     assert any(isinstance(e, BriefingChunkEvent) for e in events)
     assert any(isinstance(e, BriefingCompletedEvent) for e in events)

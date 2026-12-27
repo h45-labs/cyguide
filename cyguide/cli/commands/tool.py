@@ -2,8 +2,6 @@
 
 from typing import Any
 
-from ether.registry.adapter import clear_binary_cache
-
 from cyguide.cli.context import (
     EXIT_MISSING_DEP,
     EXIT_SUCCESS,
@@ -17,7 +15,7 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
-from cyguide.pedagogy.learning import get_learning_recipes
+from cyguide.coordination.ether.discovery import check_installations, describe_tool, list_tools
 
 
 def handle_tool(args: Any, context: CliContext) -> int:
@@ -42,24 +40,7 @@ def handle_tool(args: Any, context: CliContext) -> int:
 
 def _tool_list(registry, context: CliContext) -> int:
     """List all registered tools and their installation status."""
-    tool_items = []
-    for name, tool_data in sorted(registry.tools.items()):
-        manifest = tool_data["manifest"]
-        adapter = tool_data["adapter"]
-        installed = adapter.validate_install()
-        recipes = get_learning_recipes(manifest)
-        recipes_count = len(recipes)
-        version = getattr(manifest.meta, "version", "1.0.0")
-        tool_items.append(
-            {
-                "name": name,
-                "version": version,
-                "description": manifest.meta.description,
-                "binary": manifest.meta.binary,
-                "installed": installed,
-                "recipes_count": recipes_count,
-            }
-        )
+    tool_items = list_tools(registry)
 
     if context.is_json:
         print_json(tool_items)
@@ -100,32 +81,12 @@ def _tool_list(registry, context: CliContext) -> int:
 
 def _tool_check(args: Any, registry, context: CliContext) -> int:
     """Check binary availability for one or all tools. Returns 127 if missing."""
-    clear_binary_cache()
     target_tool = getattr(args, "tool_name", None)
-
-    tools_to_check = {}
-    if target_tool:
-        tool_data = registry.get_tool(target_tool)
-        if not tool_data:
-            print_error(f"Tool '{target_tool}' is not registered.")
-            return EXIT_USAGE_ERROR
-        tools_to_check[target_tool] = tool_data
-    else:
-        tools_to_check = registry.tools
-
-    results = {}
-    all_installed = True
-
-    for name, data in sorted(tools_to_check.items()):
-        adapter = data["adapter"]
-        manifest = data["manifest"]
-        installed = adapter.validate_install()
-        results[name] = {
-            "binary": manifest.meta.binary,
-            "installed": installed,
-        }
-        if not installed:
-            all_installed = False
+    results = check_installations(registry, target_tool)
+    if target_tool and not results:
+        print_error(f"Tool '{target_tool}' is not registered.")
+        return EXIT_USAGE_ERROR
+    all_installed = all(result["installed"] for result in results.values())
 
     if context.is_json:
         print_json({"all_installed": all_installed, "tools": results})
@@ -157,41 +118,23 @@ def _tool_check(args: Any, registry, context: CliContext) -> int:
 def _tool_info(args: Any, registry, context: CliContext) -> int:
     """Display comprehensive metadata and recipes for a specific tool."""
     tool_name = args.tool_name
-    tool_data = registry.get_tool(tool_name)
-    if not tool_data:
+    info = describe_tool(registry, tool_name)
+    if not info:
         print_error(f"Tool '{tool_name}' not found.")
         return EXIT_USAGE_ERROR
 
-    manifest = tool_data["manifest"]
-    adapter = tool_data["adapter"]
-    installed = adapter.validate_install()
-    recipes = get_learning_recipes(manifest)
-
-    accepts = manifest.input.get("accepts", []) if isinstance(manifest.input, dict) else []
-    emits = manifest.output.get("emits", []) if isinstance(manifest.output, dict) else []
-
-    info_dict = {
-        "name": manifest.meta.name,
-        "version": getattr(manifest.meta, "version", "1.0.0"),
-        "description": manifest.meta.description,
-        "binary": manifest.meta.binary,
-        "installed": installed,
-        "accepts": accepts,
-        "emits": emits,
-        "recipes": [r.model_dump() for r in recipes],
-    }
-
+    recipes = info["recipes"]
     if context.is_json:
-        print_json(info_dict)
+        print_json({**info, "recipes": [r.model_dump() for r in recipes]})
         return EXIT_SUCCESS
 
-    print_info(f"Tool: {manifest.meta.name} (v{getattr(manifest.meta, 'version', '1.0.0')})")
-    print_info(f"Description: {manifest.meta.description}")
+    print_info(f"Tool: {info['name']} (v{info['version']})")
+    print_info(f"Description: {info['description']}")
     print_info(
-        f"Binary: {manifest.meta.binary} | Status: {'Installed' if installed else 'Missing'}"
+        f"Binary: {info['binary']} | Status: {'Installed' if info['installed'] else 'Missing'}"
     )
-    print_info(f"Accepts: {', '.join(accepts) or 'None'}")
-    print_info(f"Emits: {', '.join(emits) or 'None'}")
+    print_info(f"Accepts: {', '.join(info['accepts']) or 'None'}")
+    print_info(f"Emits: {', '.join(info['emits']) or 'None'}")
 
     recipe_rows = []
     for r in recipes:
@@ -209,7 +152,7 @@ def _tool_info(args: Any, registry, context: CliContext) -> int:
         )
 
     print_table(
-        title=f"Curriculum Recipes for {manifest.meta.name}",
+        title=f"Curriculum Recipes for {info['name']}",
         columns=[
             ("Recipe Name", "cyan"),
             ("Difficulty", "yellow"),

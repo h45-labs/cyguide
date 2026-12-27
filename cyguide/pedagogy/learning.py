@@ -10,7 +10,6 @@ import asyncio
 import json
 import os
 import shlex
-import shutil
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -29,21 +28,26 @@ from typing import (
 from uuid import UUID, uuid4
 
 import aiosqlite
-from ether.core.session import ExecutionSession
-from ether.gateway.preflight import (
+from ether import ExecutionSession, GraphStore, ToolRegistry
+
+from cyguide.coordination.ether.discovery import (
+    Preflight as PreflightVerifier,
+)
+from cyguide.coordination.ether.discovery import (
     PreflightIssue,
     PreflightReport,
-    PreflightVerifier,
+    expand_assets,
+    get_learning_recipes,
     get_tool_target_guidance,
+    lookup_tool,
 )
-from ether.graph.store import GraphStore
-from ether.registry import substitute_wordlist_macros
-from ether.registry.registry import ToolRegistry
-from ether.schemas.power import ActionRequest, ActionSource
-
+from cyguide.coordination.ether.discovery import (
+    is_installed as tool_installed,
+)
+from cyguide.coordination.ether.execution import RunResult, run_learning
 from cyguide.coordination.migrations import migrate_checkpoint_schema
 from cyguide.coordination.reporter import SessionReportService
-from cyguide.coordination.session import InvestigationSession, action_flags
+from cyguide.coordination.session import InvestigationSession
 from cyguide.pedagogy.explainer import ExplanationTutor
 
 if TYPE_CHECKING:
@@ -123,7 +127,7 @@ class RecipeBinding:
                 .replace("{port}", "80")
                 .replace("{cve_id}", "2021-41773")
             )
-            return substitute_wordlist_macros(value)[0]
+            return expand_assets(value)
 
         flags = [expand(token) for token in tokens]
         preview = [tool_name, *flags]
@@ -147,11 +151,6 @@ class RecipeBinding:
             cmd_str=shlex.join(preview),
             recipe_idx=matched_recipe_idx,
         )
-
-
-def get_learning_recipes(manifest: Any) -> list[Any]:
-    """Read optional recipe metadata from legacy tool manifests."""
-    return getattr(getattr(manifest, "learning", None), "recipes", None) or []
 
 
 @dataclass
@@ -214,6 +213,8 @@ class ScanOutputChunkEvent(LearningEvent):
 
 @dataclass
 class ScanCompletedEvent(LearningEvent):
+    action_id: UUID | None = None
+    findings_count: int | None = None
     duration_seconds: float = 0.0
     footer_text: str = ""
 
@@ -291,8 +292,12 @@ class LearningSession:
         self.tool_configs: Dict[str, Dict[str, Any]] = {}
         self.ai_enabled: bool = True
         self.scan_in_progress: bool = False
-        self.current_job_id: Optional[UUID] = None
+        self._run_task: asyncio.Task[RunResult] | None = None
         self.preflight_verifier = PreflightVerifier(registry=self.registry)
+
+    def replace_registry(self, registry: ToolRegistry) -> None:
+        self.registry = registry
+        self.preflight_verifier = PreflightVerifier(registry)
 
     def verify_preflight(
         self,
@@ -326,7 +331,7 @@ class LearningSession:
         target_name = tool_name or self.active_tool
         if not target_name or not self.registry:
             return None, None
-        tool_data = self.registry.get_tool(target_name)
+        tool_data = lookup_tool(self.registry, target_name)
         if not tool_data:
             return None, None
         manifest = tool_data.get("manifest")
@@ -344,14 +349,13 @@ class LearningSession:
         self.active_recipe_idx = None
         if not self.registry:
             return None
-        tool_data = self.registry.get_tool(tool_name)
+        tool_data = lookup_tool(self.registry, tool_name)
         if not tool_data:
             return None
         manifest = tool_data.get("manifest")
 
         binary = manifest.meta.binary if manifest else tool_name
-        bin_path = shutil.which(binary)
-        is_installed = bool(bin_path)
+        is_installed = tool_installed(self.registry, tool_name)
 
         summary = (
             manifest.meta.one_line_summary or "Security inspection and analysis tool."
@@ -417,7 +421,7 @@ class LearningSession:
         recipe_idx: Optional[int] = None,
     ) -> ResolvedInvocation:
         """Delegate parameter resolution and macro expansion to RecipeBinding."""
-        tool_data = self.registry.get_tool(self.active_tool) if self.active_tool else None
+        tool_data = lookup_tool(self.registry, self.active_tool) if self.active_tool else None
         if self.execution and not tool_data:
             raise ValueError(f"Tool '{self.active_tool}' is not registered.")
         manifest = tool_data.get("manifest") if tool_data else None
@@ -438,6 +442,8 @@ class LearningSession:
         skip_preflight: bool = False,
         on_raw_chunk: Optional[Callable[[str], Any]] = None,
     ) -> AsyncIterator[LearningEvent]:
+        if self._run_task is not None:
+            raise RuntimeError("A learning run is already active.")
         flags_str = flags_used if isinstance(flags_used, str) else shlex.join(flags_used)
         if not skip_preflight:
             preflight = self.verify_preflight(
@@ -488,66 +494,55 @@ class LearningSession:
         )
         self.log_buffer.append(log_header)
 
-        yield ScanStartedEvent(
-            run_count=self.run_count,
-            cmd_str=invocation.cmd_str,
-            header_text=log_header,
-            timestamp=timestamp,
-        )
-
         output_queue: asyncio.Queue[Optional[str]] = asyncio.Queue()
 
-        async def _handle_chunk(text: str) -> None:
-            self.log_buffer.append(text)
-            await output_queue.put(text)
-            if on_raw_chunk:
-                try:
-                    res = on_raw_chunk(text)
-                    if asyncio.iscoroutine(res):
-                        await res
-                except Exception:
-                    pass
-
-        action = ActionRequest(
-            session_id=self.session_id,
-            tool_name=self.active_tool or invocation.tool_name,
-            params={"target": invocation.target, "flags": action_flags(invocation.flags)},
-            triggered_by=ActionSource.USER,
-            caller=self.caller,
-        )
-
+        result = None
         try:
+            tool = self.active_tool or invocation.tool_name
             if self.execution:
-                self.current_job_id = await self.execution.dispatch(
-                    action=action,
-                    on_chunk=_handle_chunk,
+                self._run_task = asyncio.create_task(
+                    run_learning(
+                        self.execution,
+                        session_id=self.session_id,
+                        tool=tool,
+                        target=invocation.target,
+                        tokens=invocation.flags,
+                        caller=self.caller,
+                        output=output_queue,
+                    )
                 )
-                job_task = self.execution.get_running_task(self.current_job_id)
-
-                async def _drain_stream():
-                    try:
-                        if job_task:
-                            await asyncio.shield(job_task)
-                    finally:
-                        await output_queue.put(None)
-
-                drain_task = asyncio.create_task(_drain_stream())
-                while True:
-                    chunk = await output_queue.get()
-                    if chunk is None:
-                        break
-                    yield ScanOutputChunkEvent(chunk=chunk)
-                await drain_task
+                self._run_task.add_done_callback(lambda _: output_queue.put_nowait(None))
             else:
-                simulated_text = f"Simulated execution for {action.tool_name}\n"
-                await _handle_chunk(simulated_text)
-                yield ScanOutputChunkEvent(chunk=simulated_text)
+                output_queue.put_nowait(f"Simulated execution for {tool}\n")
+                output_queue.put_nowait(None)
+
+            yield ScanStartedEvent(
+                run_count=self.run_count,
+                cmd_str=invocation.cmd_str,
+                header_text=log_header,
+                timestamp=timestamp,
+            )
+
+            while (chunk := await output_queue.get()) is not None:
+                self.log_buffer.append(chunk)
+                if on_raw_chunk:
+                    try:
+                        res = on_raw_chunk(chunk)
+                        if asyncio.iscoroutine(res):
+                            await res
+                    except Exception:
+                        pass
+                yield ScanOutputChunkEvent(chunk=chunk)
+            if self._run_task:
+                result = await self._run_task
 
             elapsed = time.time() - t_start
             footer = f"\n\x1b[90m✔ Process finished in {elapsed:.1f}s\x1b[0m\n"
             self.log_buffer.append(footer)
 
             yield ScanCompletedEvent(
+                action_id=result.action_id if result else None,
+                findings_count=result.findings_count if result else None,
                 duration_seconds=elapsed,
                 footer_text=footer,
             )
@@ -580,16 +575,22 @@ class LearningSession:
                 yield BriefingCompletedEvent(full_text=briefing_buffer)
 
         finally:
+            if self._run_task:
+                if not self._run_task.done():
+                    self._run_task.cancel()
+                await asyncio.gather(self._run_task, return_exceptions=True)
             self.scan_in_progress = False
-            self.current_job_id = None
+            self._run_task = None
 
     execute = run_scan
 
     async def stop_scan(self) -> bool:
         """Terminate active tool scan."""
         killed = False
-        if self.current_job_id:
-            killed = await self.execution.kill_job(self.current_job_id)
+        task = self._run_task
+        if task and not task.done():
+            killed = task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
         self.scan_in_progress = False
         stop_msg = "\n[!] Scan stopped by user.\n"
         self.log_buffer.append(stop_msg)
@@ -623,7 +624,15 @@ class LearningSession:
             return {"nodes": [], "edges": []}
 
     async def reset_session(self) -> None:
-        """Reset and clear all session state, logs, explanations, notes, and graph findings."""
+        """Start a fresh attempt without modifying the previous timeline."""
+        from cyguide.coordination.ether.persistence import fresh_attempt
+
+        if self._run_task is not None:
+            raise RuntimeError("Stop the current run before resetting.")
+        if self.store:
+            self.workspace_id, self.session_id = await fresh_attempt(self.store, self.workspace_id)
+        else:
+            self.session_id = uuid4()
         self.log_buffer.clear()
         self.explanation_buffer = ""
         self.notes = ""
@@ -633,25 +642,7 @@ class LearningSession:
         self.run_count = 0
         self.active_recipe_idx = None
         self.scan_in_progress = False
-        self.current_job_id = None
-
-        if self.store and self.session_id:
-            try:
-                await self.store.save_notes("learning", str(self.session_id), "")
-                async with self.store.connection() as db:
-                    await db.execute("PRAGMA foreign_keys = ON")
-                    await db.execute(
-                        "DELETE FROM nodes WHERE session_id = ?", (str(self.session_id),)
-                    )
-                    await db.execute(
-                        "DELETE FROM edges WHERE session_id = ?", (str(self.session_id),)
-                    )
-                    await db.execute(
-                        "DELETE FROM event_log WHERE session_id = ?", (str(self.session_id),)
-                    )
-                    await db.commit()
-            except Exception:
-                pass
+        self._run_task = None
 
     async def get_notes(self, session_id: Optional[str] = None) -> str:
         """Fetch persistent notes for this learning session from SQLite."""
@@ -773,7 +764,7 @@ class LearningSession:
             return TutorCommandResult(handled=True, command=cmd, message=info)
 
         if cmd in ("/recipes", "/recipies", "/recipe"):
-            tool_data = self.registry.get_tool(self.active_tool) if self.active_tool else None
+            tool_data = lookup_tool(self.registry, self.active_tool) if self.active_tool else None
             manifest = tool_data.get("manifest") if tool_data else None
             recipes_text = f"### ◆ Available Recipes for `{self.active_tool or 'Current Tool'}`\n\n"
             if (
@@ -844,7 +835,7 @@ class LearningSession:
         if not tool_name or not self.registry:
             return None, None
         try:
-            tool_data = self.registry.get_tool(tool_name)
+            tool_data = lookup_tool(self.registry, tool_name)
             if not tool_data:
                 return None, None
             manifest = tool_data.get("manifest")
@@ -977,96 +968,75 @@ class LearningSession:
         Guarantees:
         - Atomic file permissions: 0o600 (strictly confidential to current user).
         - Includes full command stdout buffer, AI explanation text, lab notes, target, flags, and recipe index.
-        - Zero-copy SQLite attachment copies discovered graph nodes and edge relationships if store is present.
+        - Attached stores export a credential-redacted graph before publication.
         """
         dest_dir = os.path.dirname(os.path.abspath(checkpoint_path))
         await asyncio.to_thread(os.makedirs, dest_dir, mode=0o700, exist_ok=True)
 
-        # Atomically pre-create file with 0o600 permissions to prevent TOCTOU window before SQLite opens it
-        if not os.path.exists(checkpoint_path):
-            fd = os.open(checkpoint_path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
-            os.close(fd)
+        from tempfile import TemporaryDirectory
 
-        # 1. Export graph store session if store is attached
-        if self.store and hasattr(self.store, "export_session"):
-            try:
-                await self.store.export_session(str(self.session_id), checkpoint_path)
-            except Exception:
-                # If session does not exist in store yet, initialize a fresh store at checkpoint_path
-                dest_store = GraphStore(checkpoint_path)
-                await dest_store.initialize()
-                await dest_store.close()
-        else:
-            dest_store = GraphStore(checkpoint_path)
-            await dest_store.initialize()
-            await dest_store.close()
+        from cyguide.coordination.ether.persistence import export_checkpoint
 
-        # 2. Record learning mode metadata table
-        saved_at = datetime.now(timezone.utc).isoformat()
-        stdout_json = json.dumps(self.log_buffer)
+        with TemporaryDirectory(dir=dest_dir) as staging:
+            archive = os.path.join(staging, "checkpoint.db")
+            count = None
+            if self.store:
+                count = await export_checkpoint(self.store, self.session_id, archive)
+            else:
+                os.close(os.open(archive, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            os.chmod(archive, 0o600)
+            saved_at = datetime.now(timezone.utc).isoformat()
+            stdout_json = json.dumps(self.log_buffer)
 
-        active_tools = set(tools_used or self.tools_used)
-        if self.active_tool:
-            active_tools.add(self.active_tool)
-        tools_list = sorted(list(active_tools))
-        configs = dict(tool_configs or self.tool_configs)
-        if self.active_tool and (target or flags):
-            configs[self.active_tool] = {
-                "target": target,
-                "flags": flags,
-                "recipe_idx": self.active_recipe_idx,
-            }
+            active_tools = set(tools_used or self.tools_used)
+            if self.active_tool:
+                active_tools.add(self.active_tool)
+            tools_list = sorted(list(active_tools))
+            configs = dict(tool_configs or self.tool_configs)
+            if self.active_tool and (target or flags):
+                configs[self.active_tool] = {
+                    "target": target,
+                    "flags": flags,
+                    "recipe_idx": self.active_recipe_idx,
+                }
 
-        async with aiosqlite.connect(checkpoint_path) as db:
-            await db.execute("PRAGMA trusted_schema = OFF")
-            await db.execute("PRAGMA foreign_keys = ON")
-            await migrate_checkpoint_schema(db)
+            async with aiosqlite.connect(archive) as db:
+                await db.execute("PRAGMA trusted_schema = OFF")
+                await db.execute("PRAGMA foreign_keys = ON")
+                await migrate_checkpoint_schema(db)
 
-            await db.execute(
-                """
-                INSERT OR REPLACE INTO learning_state (
-                    session_id, primary_target, active_tool, tools_used, tool_configs, stdout_log, explanation_buffer, notes, model_name, saved_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    str(self.session_id),
-                    target or "",
-                    self.active_tool or "",
-                    json.dumps(tools_list),
-                    json.dumps(configs),
-                    stdout_json,
-                    self.explanation_buffer or "",
-                    self.notes or "",
-                    model_name or "",
-                    saved_at,
-                ),
-            )
-            await db.commit()
+                await db.execute(
+                    """
+                    INSERT OR REPLACE INTO learning_state (
+                        session_id, primary_target, active_tool, tools_used, tool_configs, stdout_log, explanation_buffer, notes, model_name, saved_at, nodes_count
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        str(self.session_id),
+                        target or "",
+                        self.active_tool or "",
+                        json.dumps(tools_list),
+                        json.dumps(configs),
+                        stdout_json,
+                        self.explanation_buffer or "",
+                        self.notes or "",
+                        model_name or "",
+                        saved_at,
+                        count,
+                    ),
+                )
+                await db.commit()
 
-        # 3. Enforce 0o600 permissions
-        try:
-            os.chmod(checkpoint_path, 0o600)
-        except OSError:
-            pass
-
+            os.replace(archive, checkpoint_path)
         return checkpoint_path
 
     async def load_checkpoint(self, checkpoint_path: str) -> dict:
         """Load and restore learning session state and findings from a .cyglab SQLite archive."""
+        if self._run_task is not None:
+            raise RuntimeError("Stop the current run before loading a checkpoint.")
         if not os.path.exists(checkpoint_path):
             raise FileNotFoundError(f"Checkpoint archive not found: {checkpoint_path}")
 
-        # 1. Import session into graph store if store is present
-        if self.store and hasattr(self.store, "import_session"):
-            try:
-                await self.store.import_session(
-                    checkpoint_path,
-                    target_workspace_id=str(self.workspace_id) if self.workspace_id else None,
-                )
-            except Exception:
-                pass
-
-        # 2. Read learning_state table
         async with aiosqlite.connect(checkpoint_path) as db:
             await db.execute("PRAGMA trusted_schema = OFF")
             await db.execute("PRAGMA foreign_keys = ON")
@@ -1108,12 +1078,19 @@ class LearningSession:
         except Exception:
             tool_configs = {}
 
-        # Restore internal state
-        if session_id:
-            try:
-                self.session_id = UUID(session_id)
-            except Exception:
-                pass
+        from cyguide.coordination.ether.persistence import import_checkpoint
+
+        # Older exports omit the count. Only explicit NULL marks a metadata-only save.
+        if self.store and row_dict.get("nodes_count", 0) is not None:
+            self.session_id = await import_checkpoint(
+                self.store, checkpoint_path, self.workspace_id, notes
+            )
+            session_id = str(self.session_id)
+        elif self.store:
+            await self.save_notes(notes)
+            session_id = str(self.session_id)
+        elif session_id:
+            self.session_id = UUID(session_id)
         self.primary_target = primary_target
         self.active_tool = active_tool or self.active_tool
         self.tools_used = tools_used
@@ -1123,11 +1100,6 @@ class LearningSession:
         self.log_buffer = log_buffer
         self.explanation_buffer = explanation_buffer
         self.notes = notes
-        if self.store and self.session_id:
-            try:
-                await self.store.save_notes("learning", str(self.session_id), notes)
-            except Exception:
-                pass
 
         return {
             "session_id": session_id,
@@ -1226,13 +1198,7 @@ class LearningSession:
                             except Exception:
                                 log_count = 0
 
-                    try:
-                        cursor.execute("SELECT count(*) FROM nodes")
-                        n_row = cursor.fetchone()
-                        if n_row:
-                            nodes_count = n_row[0]
-                    except Exception:
-                        nodes_count = 0
+                        nodes_count = int(row_dict.get("nodes_count") or 0)
 
                     conn.close()
                 except Exception:
