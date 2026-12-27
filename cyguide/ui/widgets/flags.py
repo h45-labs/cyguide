@@ -102,7 +102,7 @@ class FlagEditor(Vertical):
         try:
             input_widget = self.query_one("#flags_input", Input)
             if isinstance(flags_val, (list, tuple)):
-                input_widget.value = " ".join(flags_val)
+                input_widget.value = shlex.join(flags_val)
             else:
                 input_widget.value = str(flags_val)
             self.update_preview()

@@ -245,6 +245,7 @@ class LearningModeScreen(Screen):
                     store=store,
                     registry=reg,
                     execution=execution,
+                    caller=getattr(app, "local_caller", None),
                     explainer=explainer,
                     session_id=sess_id,
                     workspace_id=ws_id,
@@ -1895,7 +1896,6 @@ class LearningModeScreen(Screen):
             return
 
         raw_flags_str = params.get("raw_flags", "")
-        active_flags_set = set(raw_flags_str.split())
 
         output_terminal = self.query_one("#raw_output_terminal", TerminalStreamPane)
         explainer_pane = self.query_one("#explanation_text", Static)
@@ -1923,7 +1923,6 @@ class LearningModeScreen(Screen):
             async for event in self.session.run_scan(
                 target=target_ip,
                 flags_used=raw_flags_str,
-                selected_flags=active_flags_set,
                 recipe_idx=self.active_recipe_idx,
                 skip_preflight=getattr(self, "_skip_preflight_once", False),
             ):

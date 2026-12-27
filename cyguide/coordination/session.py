@@ -2,14 +2,41 @@
 
 from __future__ import annotations
 
+import shlex
 from typing import Any, Dict, List, Optional, Protocol, Tuple, runtime_checkable
 from uuid import UUID
 
 from ether.core.session import ExecutionSession
 from ether.graph.store import GraphStore
 from ether.registry.registry import ToolRegistry
+from ether.schemas.power import ActionRequest
 
 from cyguide.pedagogy.explainer import ExplanationTutor
+
+
+def local_caller():
+    """Bind the local OS user only at the interactive app or CLI entry point."""
+    if "caller" not in ActionRequest.model_fields:  # Ether 0.1.4
+        return None
+    from ether.schemas.power import CallerIdentity
+
+    return CallerIdentity.local_cli()
+
+
+def action_flags(tokens: list[str]) -> list[str] | str:
+    """Ether 0.1.4 flattens lists before parsing them again. Quote once for that API."""
+    return tokens if "caller" in ActionRequest.model_fields else shlex.join(tokens)
+
+
+def display_command(tool_name: str, params: dict[str, Any]) -> str:
+    """Render current argument vectors and historical text-only events."""
+    flags = params.get("flags")
+    if isinstance(flags, (list, tuple)):
+        return shlex.join([tool_name, *flags])
+    raw = (flags or params.get("raw_flags") or "").strip()
+    if raw == tool_name or raw.startswith(tool_name + " "):
+        return raw
+    return f"{tool_name} {raw}".strip()
 
 
 @runtime_checkable

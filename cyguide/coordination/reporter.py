@@ -9,6 +9,16 @@ from typing import Any, Dict, List, Optional
 
 from ether.graph.store import GraphStore
 
+from cyguide.coordination.session import display_command
+
+
+def _inline_code(value: str) -> str:
+    """Use a longer Markdown delimiter than any backtick run in the value."""
+    ticks = max((len(run) for run in re.findall(r"`+", value)), default=0)
+    fence = "`" * (ticks + 1)
+    padding = " " if ticks else ""
+    return f"{fence}{padding}{value}{padding}{fence}"
+
 
 class SessionReportService:
     """The deep module managing forensic investigation reporting, Markdown table
@@ -218,7 +228,6 @@ class SessionReportService:
 
                 tool_name = action_payload.get("tool_name", "Unknown Tool")
                 params = action_payload.get("params", {})
-                raw_flags = params.get("raw_flags", "")
 
                 status = (
                     "FAILED" if "error" in result_payload and result_payload["error"] else "DONE"
@@ -228,9 +237,10 @@ class SessionReportService:
 
                 report.append(f"### {idx}. {tool_name} (Status: {status})")
                 report.append(f"- **Timestamp**: {ev.get('timestamp')}")
-                cmd_full = f"{tool_name} {raw_flags}".strip()
-                cmd_code = f"`` {cmd_full} ``" if "`" in cmd_full else f"`{cmd_full}`"
-                report.append(f"- **Command**: {cmd_code}")
+                cmd_full = display_command(tool_name, params)
+                report.append(f"- **Command**: {_inline_code(cmd_full)}")
+                if target := params.get("target"):
+                    report.append(f"- **Target**: {_inline_code(str(target))}")
 
                 if "error" in result_payload and result_payload["error"]:
                     report.append(f"- **Error**: {result_payload['error']}")

@@ -1,5 +1,6 @@
 """Unit tests for LearningSession and RecipeBinding deep modules."""
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -50,7 +51,12 @@ def _create_sample_registry() -> ToolRegistry:
         "input": {"accepts": ["network.host"]},
         "output": {"produces": ["network.service", "network.host"]},
     }
-    registry.tools["nmap"] = {"manifest": Manifest(**manifest_data), "adapter": None}
+    # Current Ether manifests omit the optional legacy learning metadata.
+    recipes = [SimpleNamespace(**entry) for entry in manifest_data.pop("learning")["recipes"]]
+    manifest = Manifest(**manifest_data).model_copy(
+        update={"learning": SimpleNamespace(recipes=recipes)}
+    )
+    registry.tools["nmap"] = {"manifest": manifest, "adapter": MagicMock()}
     return registry
 
 
@@ -64,6 +70,7 @@ def test_recipe_binding_resolution():
         target="192.168.1.1",
         recipe_idx=0,
     )
+    assert inv_recipe.flags == ["-F", "-Pn", "192.168.1.1"]
     assert inv_recipe.recipe_idx == 0
     assert "-F -Pn 192.168.1.1" in inv_recipe.cmd_str
     assert inv_recipe.target == "192.168.1.1"

@@ -9,11 +9,23 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shlex
 import shutil
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Set, Tuple, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    AsyncIterator,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    Set,
+    Tuple,
+    Union,
+)
 from uuid import UUID, uuid4
 
 import aiosqlite
@@ -31,8 +43,11 @@ from ether.schemas.power import ActionRequest, ActionSource
 
 from cyguide.coordination.migrations import migrate_checkpoint_schema
 from cyguide.coordination.reporter import SessionReportService
-from cyguide.coordination.session import InvestigationSession
+from cyguide.coordination.session import InvestigationSession, action_flags
 from cyguide.pedagogy.explainer import ExplanationTutor
+
+if TYPE_CHECKING:
+    from ether.schemas.power import CallerIdentity
 
 __all__ = [
     "BriefingChunkEvent",
@@ -63,7 +78,7 @@ class ResolvedInvocation:
 
     tool_name: str
     target: str
-    flags: str
+    flags: list[str]
     cmd_str: str
     recipe_idx: Optional[int] = None
 
@@ -85,26 +100,13 @@ class RecipeBinding:
             raise ValueError("Target address or host cannot be empty")
 
         tool_name = manifest.meta.name if manifest else "tool"
-        flags_str = (
-            " ".join(flags_used)
-            if isinstance(flags_used, (list, tuple))
-            else str(flags_used).strip()
-        )
-
-        # If flags_str not provided but recipe_idx is specified, populate from recipe
-        if (
-            not flags_str
-            and recipe_idx is not None
-            and manifest
-            and hasattr(manifest, "learning")
-            and manifest.learning
-            and manifest.learning.recipes
-        ):
-            if 0 <= recipe_idx < len(manifest.learning.recipes):
-                r_flags = manifest.learning.recipes[recipe_idx].flags
-                flags_str = (
-                    " ".join(r_flags) if isinstance(r_flags, (list, tuple)) else str(r_flags)
-                )
+        recipes = get_learning_recipes(manifest)
+        tokens = shlex.split(flags_used) if isinstance(flags_used, str) else list(flags_used)
+        if not tokens and recipe_idx is not None and 0 <= recipe_idx < len(recipes):
+            recipe_flags = recipes[recipe_idx].flags
+            tokens = (
+                shlex.split(recipe_flags) if isinstance(recipe_flags, str) else list(recipe_flags)
+            )
 
         # Extract clean domain without scheme or port for {domain} macro
         clean_domain = target_val
@@ -112,43 +114,37 @@ class RecipeBinding:
             clean_domain = clean_domain.split("://", 1)[1]
         clean_domain = clean_domain.split("/", 1)[0].split(":", 1)[0]
 
-        # Perform macro substitution
-        preview_flags = (
-            flags_str.replace("{url}", target_val)
-            .replace("{target}", target_val)
-            .replace("{domain}", clean_domain)
-            .replace("{port}", "80")
-            .replace("{cve_id}", "2021-41773")
-        )
-        preview_flags, _ = substitute_wordlist_macros(preview_flags)
+        # Expand inside each token so a substituted value cannot introduce new arguments.
+        def expand(token: str) -> str:
+            value = (
+                token.replace("{url}", target_val)
+                .replace("{target}", target_val)
+                .replace("{domain}", clean_domain)
+                .replace("{port}", "80")
+                .replace("{cve_id}", "2021-41773")
+            )
+            return substitute_wordlist_macros(value)[0]
 
-        if "{url}" in flags_str or "{target}" in flags_str or "{domain}" in flags_str:
-            full_flags = preview_flags.strip()
-            cmd_str = f"{tool_name} {preview_flags}".strip().replace("  ", " ")
-        else:
-            full_flags = f"{preview_flags} {target_val}".strip()
-            cmd_str = f"{tool_name} {preview_flags} {target_val}".strip().replace("  ", " ")
-
-        # Auto-detect matching recipe index if not explicitly provided
-        matched_recipe_idx = recipe_idx
-        if (
-            matched_recipe_idx is None
-            and manifest
-            and hasattr(manifest, "learning")
-            and manifest.learning
-            and manifest.learning.recipes
+        flags = [expand(token) for token in tokens]
+        preview = [tool_name, *flags]
+        if not any(
+            macro in token for token in tokens for macro in ("{url}", "{target}", "{domain}")
         ):
-            active_flags = selected_flags if selected_flags is not None else set(flags_str.split())
-            for idx, r in enumerate(manifest.learning.recipes):
-                if set(getattr(r, "flags", [])) == active_flags:
+            preview.append(target_val)
+
+        matched_recipe_idx = recipe_idx
+        if matched_recipe_idx is None:
+            active_flags = selected_flags if selected_flags is not None else set(tokens)
+            for idx, recipe in enumerate(recipes):
+                if set(recipe.flags) == active_flags:
                     matched_recipe_idx = idx
                     break
 
         return ResolvedInvocation(
             tool_name=tool_name,
             target=target_val,
-            flags=full_flags,
-            cmd_str=cmd_str,
+            flags=flags,
+            cmd_str=shlex.join(preview),
             recipe_idx=matched_recipe_idx,
         )
 
@@ -273,7 +269,9 @@ class LearningSession:
         explainer: Optional[ExplanationTutor] = None,
         session_id: Optional[UUID] = None,
         workspace_id: Optional[UUID] = None,
+        caller: Optional[CallerIdentity] = None,
     ):
+        self.caller = caller
         self.store = store
         self.registry = registry
         self.execution = execution
@@ -414,12 +412,14 @@ class LearningSession:
     def resolve_invocation(
         self,
         target: str,
-        flags_used: str = "",
+        flags_used: Union[str, List[str]] = "",
         selected_flags: Optional[Set[str]] = None,
         recipe_idx: Optional[int] = None,
     ) -> ResolvedInvocation:
         """Delegate parameter resolution and macro expansion to RecipeBinding."""
         tool_data = self.registry.get_tool(self.active_tool) if self.active_tool else None
+        if self.execution and not tool_data:
+            raise ValueError(f"Tool '{self.active_tool}' is not registered.")
         manifest = tool_data.get("manifest") if tool_data else None
         return RecipeBinding.resolve(
             manifest=manifest,
@@ -432,13 +432,13 @@ class LearningSession:
     async def run_scan(
         self,
         target: str,
-        flags_used: str = "",
+        flags_used: Union[str, List[str]] = "",
         selected_flags: Optional[Set[str]] = None,
         recipe_idx: Optional[int] = None,
         skip_preflight: bool = False,
         on_raw_chunk: Optional[Callable[[str], Any]] = None,
     ) -> AsyncIterator[LearningEvent]:
-        flags_str = flags_used if isinstance(flags_used, str) else " ".join(flags_used)
+        flags_str = flags_used if isinstance(flags_used, str) else shlex.join(flags_used)
         if not skip_preflight:
             preflight = self.verify_preflight(
                 target=target,
@@ -469,7 +469,7 @@ class LearningSession:
             self.tools_used.add(self.active_tool)
             self.tool_configs[self.active_tool] = {
                 "target": target,
-                "flags": " ".join(flags_used) if isinstance(flags_used, list) else str(flags_used),
+                "flags": flags_str,
                 "recipe_idx": self.active_recipe_idx,
             }
 
@@ -511,8 +511,9 @@ class LearningSession:
         action = ActionRequest(
             session_id=self.session_id,
             tool_name=self.active_tool or invocation.tool_name,
-            params={"raw_flags": invocation.flags},
+            params={"target": invocation.target, "flags": action_flags(invocation.flags)},
             triggered_by=ActionSource.USER,
+            caller=self.caller,
         )
 
         try:
@@ -707,7 +708,7 @@ class LearningSession:
     async def sweep_targets(
         self,
         targets: Optional[List[str]] = None,
-        flags_used: str = "",
+        flags_used: Union[str, List[str]] = "",
         selected_flags: Optional[Set[str]] = None,
         recipe_idx: Optional[int] = None,
         on_raw_chunk: Optional[Callable[[str], Any]] = None,
