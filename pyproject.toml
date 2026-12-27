@@ -19,6 +19,7 @@ classifiers = [
     "Intended Audience :: Education",
 ]
 dependencies = [
+    "ether-core==0.1.5",
     "textual>=1.0.0",
     "pydantic>=2.0.0",
     "aiosqlite>=0.20.0",
@@ -27,6 +28,10 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "dnspython>=2.6.0",
 ]
+
+# Development source verified in Ether #205. Release wheels use the index.
+[tool.uv.sources]
+ether-core = { url = "https://github.com/h45-labs/ether/archive/2cf3bfeb101def1d4a27280608e0710ced79ec2f.tar.gz" }
 
 [project.optional-dependencies]
 dev = [
@@ -39,16 +44,15 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/h45sh/cyguide"
-Repository = "https://github.com/h45sh/cyguide"
-Issues = "https://github.com/h45sh/cyguide/issues"
+Homepage = "https://github.com/h45-labs/cyguide"
+Repository = "https://github.com/h45-labs/cyguide"
+Issues = "https://github.com/h45-labs/cyguide/issues"
 
 [tool.setuptools.packages.find]
-include = ["cyguide*", "tools*"]
+include = ["cyguide*"]
 
 [tool.setuptools.package-data]
-cyguide = ["ui/style.css", "assets/wordlists/*.gz", "assets/wordlists/*.txt"]
-tools = ["*/*.toml", "*/*.txt"]
+cyguide = ["ui/style.css"]
 
 [project.scripts]
 cyg = "cyguide.cli:main"

@@ -5,7 +5,7 @@ Enforces system invariants across the codebase:
 1. Strict Layer DAG: UI never imports low-level database drivers (sqlite3, aiosqlite).
 2. Engine-UI Decoupling: Engine never imports from cyguide.ui.
 3. Clean Seams: No external access to ExecutionSession private dictionaries.
-4. Centralized Presentation: Schema display helpers reside in cyguide.schemas.presentation.
+4. Centralized Presentation: Schema display helpers reside in cyguide.ui.presentation.
 """
 
 import ast
@@ -55,12 +55,14 @@ def test_ui_layer_never_imports_raw_sql_drivers():
     assert not violations, f"Presentation layer directly imported raw SQL driver: {violations}"
 
 
-def test_engine_layer_never_imports_ui():
-    """Rule: cyguide/engine must never import from cyguide/ui (downward-only dependency DAG)."""
+def test_pedagogy_and_coordination_never_import_ui():
+    """Rule: cyguide/pedagogy and cyguide/coordination must never import from cyguide/ui (downward-only DAG)."""
     violations: List[Tuple[str, int, str]] = []
-    engine_dir = CYGUIDE_DIR / "engine"
+    checked_files = _get_python_files(CYGUIDE_DIR / "pedagogy") + _get_python_files(
+        CYGUIDE_DIR / "coordination"
+    )
 
-    for py_file in _get_python_files(engine_dir):
+    for py_file in checked_files:
         tree = _parse_ast(py_file)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -73,7 +75,7 @@ def test_engine_layer_never_imports_ui():
                 ):
                     violations.append((py_file.name, node.lineno, node.module))
 
-    assert not violations, f"Engine layer inverted dependency by importing UI: {violations}"
+    assert not violations, f"Layer inverted dependency by importing UI: {violations}"
 
 
 def test_no_private_state_penetration_of_execution_session():
@@ -108,7 +110,7 @@ def test_no_private_state_penetration_of_execution_session():
 
 def test_presentation_helpers_are_available():
     """Rule: Presentation schema helpers must be exported and usable."""
-    from cyguide.schemas.presentation import (
+    from cyguide.ui.presentation import (
         SCHEMA_DISPLAY_MAP,
         build_ip_to_name_map,
         format_activity_entry,
@@ -168,7 +170,7 @@ def test_all_registered_finding_schemas_have_presentation_meta():
 
     in SCHEMA_DISPLAY_MAP to prevent UI rendering fallbacks.
     """
-    from cyguide.schemas.presentation import SCHEMA_DISPLAY_MAP
+    from cyguide.ui.presentation import SCHEMA_DISPLAY_MAP
     from scripts.generate_schema_registry import get_all_finding_schemas
 
     schemas = get_all_finding_schemas()
@@ -474,8 +476,8 @@ def test_tool_adapters_never_import_ui_or_facades():
     tools_dir = REPO_ROOT / "tools"
     banned_prefixes = (
         "cyguide.ui",
-        "cyguide.engine.power_facade",
-        "cyguide.engine.learning",
+        "cyguide.coordination.power_facade",
+        "cyguide.pedagogy.learning",
         "cyguide.main",
     )
     violations: List[Tuple[str, int, str]] = []
@@ -505,8 +507,8 @@ def test_core_engine_never_imports_coordination_facades():
         "adapter.py",
     }
     banned_prefixes = (
-        "cyguide.engine.power_facade",
-        "cyguide.engine.learning",
+        "cyguide.coordination.power_facade",
+        "cyguide.pedagogy.learning",
     )
     violations: List[Tuple[str, int, str]] = []
 

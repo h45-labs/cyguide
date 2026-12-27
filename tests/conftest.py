@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List
 
 import pytest
+import pytest_asyncio
 
 # Ensure Hypothesis persists its database and caches strictly inside tests/.hypothesis
 try:
@@ -13,10 +14,11 @@ try:
 except ImportError:
     pass
 
-from cyguide.engine.execution_session import CommandRunner
-from cyguide.engine.explainer import ExplainerBackend
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost
+from ether.core.session import CommandRunner
+from ether.graph.store import GraphStore
+from ether.schemas.network import NetworkHost
+
+from cyguide.pedagogy.explainer import ExplainerBackend
 
 
 @pytest.fixture(autouse=True)
@@ -27,10 +29,11 @@ def isolate_cyguide_data_dir(tmp_path, monkeypatch):
     """
     test_data_dir = str(tmp_path / ".cyguide_test")
     monkeypatch.setenv("CYGUIDE_DATA_DIR", test_data_dir)
+    monkeypatch.setenv("ETHER_DATA_DIR", str(tmp_path / ".ether_test"))
     return test_data_dir
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def in_memory_store() -> AsyncIterator[GraphStore]:
     """Provide an initialized in-memory GraphStore with automatic closing."""
     store = GraphStore(":memory:")

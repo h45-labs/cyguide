@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 from uuid import UUID
 
+from ether.schemas.power import JobStatus, JobStatusEnum
 from rich.markup import escape
 from rich.text import Text
 from textual import events, work
@@ -27,9 +28,10 @@ from textual.widgets import (
 
 from cyguide.common import CTF_FLAG_RE
 from cyguide.common.preferences import PreferencesStore
-from cyguide.engine.power_facade import send_desktop_notification
+from cyguide.coordination.ether.execution import power_action
+from cyguide.coordination.power_facade import send_desktop_notification
+from cyguide.coordination.session import display_command
 from cyguide.paths import get_default_exports_dir, get_default_reports_dir
-from cyguide.schemas.power import ActionRequest, ActionSource, JobStatus, JobStatusEnum
 from cyguide.ui.dialogs import RenameDialog
 from cyguide.ui.widgets.markdown import render_markdown
 from cyguide.ui.widgets.power import CommandPalette, EntityBrowser, JobQueue
@@ -512,14 +514,7 @@ class PowerModeScreen(Screen):
             job_log = self.query_one(f"#log_{tab_id}", RichLog)
 
             params = action.get("params", {})
-            raw_flags = (params.get("raw_flags") or "").strip()
-
-            if raw_flags.startswith(tool_name):
-                cmd_display = raw_flags
-            elif raw_flags:
-                cmd_display = f"{tool_name} {raw_flags}"
-            else:
-                cmd_display = tool_name
+            cmd_display = display_command(tool_name, params)
 
             job_log.write(
                 Text.from_markup(f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(cmd_display)}[/]\n")
@@ -563,13 +558,7 @@ class PowerModeScreen(Screen):
 
             if action:
                 params = action.params or {}
-                raw_flags = (params.get("raw_flags") or "").strip()
-                if raw_flags.startswith(tool_name):
-                    cmd_display = raw_flags
-                elif raw_flags:
-                    cmd_display = f"{tool_name} {raw_flags}"
-                else:
-                    cmd_display = tool_name
+                cmd_display = display_command(tool_name, params)
             else:
                 cmd_display = tool_name
 
@@ -808,13 +797,7 @@ class PowerModeScreen(Screen):
 
             if action:
                 params = action.params or {}
-                raw_flags = (params.get("raw_flags") or "").strip()
-                if raw_flags.startswith(tool_name):
-                    cmd_display = raw_flags
-                elif raw_flags:
-                    cmd_display = f"{tool_name} {raw_flags}"
-                else:
-                    cmd_display = tool_name
+                cmd_display = display_command(tool_name, params)
             else:
                 cmd_display = tool_name
 
@@ -901,20 +884,15 @@ class PowerModeScreen(Screen):
             )
             return
 
-        palette = self.query_one("#command_palette", CommandPalette)
         tool_name = event.tool_name
-        expanded_params = event.expanded_params
-
-        action = ActionRequest(
-            session_id=UUID(self.active_session_id),
-            tool_name=tool_name,
-            target_entity_id=self.selected_node_id,
-            params={"raw_flags": " ".join(expanded_params)},
-            triggered_by=ActionSource.USER,
-            is_explicit_shell=event.is_manual_shell or palette.shell_locked,
+        action = power_action(
+            session_id=self.active_session_id,
+            tool=tool_name,
+            entity_id=self.selected_node_id,
+            tokens=event.expanded_params,
+            caller=getattr(self.app, "local_caller", None),
+            explicit_shell=event.is_manual_shell,
         )
-
-        is_builtin = tool_name in ["cd", "clear", "?", "help"]
 
         if tool_name in ["?", "help"]:
             self.action_show_shortcuts()
@@ -922,9 +900,12 @@ class PowerModeScreen(Screen):
         elif tool_name == "clear":
             tabs = self.query_one("#job_tabs", TabbedContent)
             active_tab_id = tabs.active
-            if active_tab_id:
-                log = self.query_one(f"#log_{active_tab_id}", RichLog)
-                log.clear()
+            if active_tab_id and active_tab_id.startswith("term_"):
+                try:
+                    log = self.query_one(f"#log_{active_tab_id}", RichLog)
+                    log.clear()
+                except Exception:
+                    pass
             self.refresh(repaint=True, layout=True)
             return
 
@@ -933,13 +914,19 @@ class PowerModeScreen(Screen):
         except Exception as e:
             tabs = self.query_one("#job_tabs", TabbedContent)
             active_tab_id = tabs.active
-            if not active_tab_id:
+            if not active_tab_id or not active_tab_id.startswith("term_"):
                 active_tab_id = await self.action_new_terminal_tab(title=f"Error: {tool_name}")
 
-            job_log = self.query_one(f"#log_{active_tab_id}", RichLog)
-            job_log.write(
-                Text.from_markup(f"\n[bold #f85149]Validation Error:[/] [red]{escape(str(e))}[/]\n")
-            )
+            try:
+                job_log = self.query_one(f"#log_{active_tab_id}", RichLog)
+                job_log.write(
+                    Text.from_markup(
+                        f"\n[bold #f85149]Validation Error:[/] [red]{escape(str(e))}[/]\n"
+                    )
+                )
+            except Exception:
+                pass
+            self.notify(f"Validation Error: {e}", severity="error")
             return
 
         # Note: 'sudo' execution is handled through ExecutionSession with self.app suspend_context
@@ -1000,8 +987,7 @@ class PowerModeScreen(Screen):
         job_obj = self.app.power_facade.get_job(action.action_id)
         if job_obj:
             job_obj.tab_id = active_tab_id
-        params_str = " ".join(p for p in expanded_params if p).strip()
-        cmd_display = f"{tool_name} {params_str}".strip() if params_str else tool_name
+        cmd_display = display_command(tool_name, action.params)
         job_log.write(
             Text.from_markup(f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(cmd_display)}[/]\n")
         )
@@ -1261,7 +1247,7 @@ class PowerModeScreen(Screen):
         tabs = self.query_one("#job_tabs", TabbedContent)
         active_tab_id = tabs.active
 
-        if not active_tab_id:
+        if not active_tab_id or not active_tab_id.startswith("term_"):
             return
 
         # Kill and remove job if it exists
@@ -1292,7 +1278,7 @@ class PowerModeScreen(Screen):
         tabs = self.query_one("#job_tabs", TabbedContent)
         active_tab_id = tabs.active
 
-        if not active_tab_id:
+        if not active_tab_id or not active_tab_id.startswith("term_"):
             return
 
         target_job_id = self.tab_to_job.get(active_tab_id)
@@ -1361,7 +1347,7 @@ class PowerModeScreen(Screen):
         """Copy the active terminal tab's log output to the system clipboard."""
         tabs = self.query_one("#job_tabs", TabbedContent)
         active_tab_id = tabs.active
-        if not active_tab_id:
+        if not active_tab_id or not active_tab_id.startswith("term_"):
             self.notify("No active terminal tab to copy.", severity="warning")
             return
 

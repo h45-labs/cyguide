@@ -19,6 +19,10 @@ on:
   release:
     types: [published]
 
+concurrency:
+  group: cyguide-release-${{ inputs.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -33,6 +37,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: useblacksmith/checkout@v1
+        with:
+          ref: ${{ inputs.tag_name || github.ref }}
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v7
@@ -46,6 +52,14 @@ jobs:
       - name: Build sdist and wheel
         run: |
           python -m build
+
+      - name: Verify wheel with published dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/release-env"
+          source "$RUNNER_TEMP/release-env/bin/activate"
+          python -m pip install dist/*.whl pytest pytest-asyncio
+          python -m pip check
+          python -I scripts/verify_wheel.py
 
       - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v3

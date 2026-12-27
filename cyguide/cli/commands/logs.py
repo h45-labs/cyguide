@@ -58,11 +58,13 @@ def handle_logs(args: Any, context: CliContext) -> int:
         return 1
 
     if context.is_json:
-        print_json({
-            "log_path": log_path,
-            "total_lines": len(all_lines),
-            "lines": [l.rstrip("\r\n") for l in tail_lines],
-        })
+        print_json(
+            {
+                "log_path": log_path,
+                "total_lines": len(all_lines),
+                "lines": [l.rstrip("\r\n") for l in tail_lines],
+            }
+        )
     else:
         print_info(f"=== Last {len(tail_lines)} lines from {log_path} ===")
         for line in tail_lines:
