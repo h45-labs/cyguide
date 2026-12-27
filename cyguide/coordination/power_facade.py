@@ -10,7 +10,6 @@ from ether.core.executor import Executor, sanitize_subprocess_env
 from ether.core.session import (
     CommandRunner,
     ExecutionSession,
-    SubprocessCommandRunner,
     TerminalSuspendContext,
 )
 from ether.gateway.gate import ActionGateway
@@ -71,7 +70,7 @@ class PowerWorkspaceFacade:
         self.gateway = ActionGateway(registry, store)
 
         # Injected or default CommandRunner for ExecutionSession
-        self.runner = command_runner or SubprocessCommandRunner(executor)
+        self.runner = executor if command_runner is None else command_runner
         self.execution = ExecutionSession(
             store=self._store,
             gateway=self.gateway,

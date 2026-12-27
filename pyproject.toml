@@ -40,9 +40,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/h45sh/cyguide"
-Repository = "https://github.com/h45sh/cyguide"
-Issues = "https://github.com/h45sh/cyguide/issues"
+Homepage = "https://github.com/h45-labs/cyguide"
+Repository = "https://github.com/h45-labs/cyguide"
+Issues = "https://github.com/h45-labs/cyguide/issues"
 
 [tool.setuptools.packages.find]
 include = ["cyguide*"]

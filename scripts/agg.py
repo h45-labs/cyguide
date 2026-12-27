@@ -874,7 +874,9 @@ def main():
     p_harvest = subparsers.add_parser(
         "harvest-t3", help="Harvest PRs and reviews from ~/.t3/caches/"
     )
-    p_harvest.add_argument("--repo", type=str, help="Repository name filter (e.g. h45sh/cyguide)")
+    p_harvest.add_argument(
+        "--repo", type=str, help="Repository name filter (e.g. h45-labs/cyguide)"
+    )
 
     args = parser.parse_args()
     if args.subcommand == "inherit":

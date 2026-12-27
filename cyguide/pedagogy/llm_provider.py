@@ -77,7 +77,7 @@ class OpenAIProviderAdapter:
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "content-type": "application/json",
-            "HTTP-Referer": "https://github.com/h45sh/cyguide",
+            "HTTP-Referer": "https://github.com/h45-labs/cyguide",
             "X-Title": "CyGuide",
         }
         headers.update(self.extra_headers)

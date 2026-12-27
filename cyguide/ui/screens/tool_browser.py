@@ -9,6 +9,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Input, Label, ListItem, ListView, Static
 
+from cyguide.pedagogy.learning import get_learning_recipes
 from cyguide.ui.widgets.markdown import CyGuideMarkdown, render_markdown
 
 _THEORY_MD_CACHE: Dict[str, CyGuideMarkdown] = {}
@@ -223,7 +224,7 @@ class ToolInspectorPane(Vertical):
                 pass
 
             # Update Recipes Card
-            recipes = manifest.learning.recipes if manifest.learning else []
+            recipes = get_learning_recipes(manifest)
             self.query_one("#inspector_recipes_card_title", Label).update(
                 f"CURRICULUM RECIPES ({len(recipes)})"
             )
@@ -391,7 +392,8 @@ class ToolBrowserScreen(Screen):
                 tool_data = registry.get_tool(name)
                 manifest = tool_data["manifest"]
 
-                if not manifest.modes.get("learning"):
+                modes = getattr(manifest, "modes", None)
+                if modes is not None and not modes.get("learning"):
                     continue
 
                 # Search filtering
@@ -402,8 +404,9 @@ class ToolBrowserScreen(Screen):
                 )
 
                 # Also check recipes and flags
-                if not match and manifest.learning:
-                    for r in manifest.learning.recipes:
+                learning = getattr(manifest, "learning", None)
+                if not match and learning:
+                    for r in learning.recipes:
                         flags_joined = (
                             " ".join(r.flags).lower() if getattr(r, "flags", None) else ""
                         )
@@ -415,7 +418,7 @@ class ToolBrowserScreen(Screen):
                             match = True
                             break
                     if not match:
-                        for f in manifest.learning.flags:
+                        for f in learning.flags:
                             if (
                                 filter_text.lower() in f.get("flag", "").lower()
                                 or filter_text.lower() in f.get("explanation", "").lower()
@@ -445,11 +448,7 @@ class ToolBrowserScreen(Screen):
                 item_index += 1
                 sorted_tools = sorted(categories[cat], key=lambda t: _tool_sort_key(cat, t["name"]))
                 for t in sorted_tools:
-                    recipes_list = (
-                        [r.name for r in t["manifest"].learning.recipes]
-                        if t["manifest"].learning
-                        else []
-                    )
+                    recipes_list = [r.name for r in get_learning_recipes(t["manifest"])]
                     item = ToolListItem(
                         t["name"],
                         t["manifest"].meta.one_line_summary,

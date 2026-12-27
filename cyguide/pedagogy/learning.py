@@ -19,16 +19,14 @@ from uuid import UUID, uuid4
 import aiosqlite
 from ether.core.session import ExecutionSession
 from ether.gateway.preflight import (
-    DEFAULT_TOOL_TARGETS,
-    TOOL_TARGET_GUIDANCE,
     PreflightIssue,
     PreflightReport,
     PreflightVerifier,
     get_tool_target_guidance,
 )
 from ether.graph.store import GraphStore
+from ether.registry import substitute_wordlist_macros
 from ether.registry.registry import ToolRegistry
-from ether.registry.wordlists import substitute_wordlist_macros
 from ether.schemas.power import ActionRequest, ActionSource
 
 from cyguide.coordination.migrations import migrate_checkpoint_schema
@@ -40,7 +38,6 @@ __all__ = [
     "BriefingChunkEvent",
     "BriefingCompletedEvent",
     "BriefingStartedEvent",
-    "DEFAULT_TOOL_TARGETS",
     "InvestigationSession",
     "LearningEvent",
     "LearningSession",
@@ -53,7 +50,6 @@ __all__ = [
     "ScanCompletedEvent",
     "ScanOutputChunkEvent",
     "ScanStartedEvent",
-    "TOOL_TARGET_GUIDANCE",
     "ToolLearningContext",
     "TutorCommandResult",
     "TutorStreamChunk",
@@ -155,6 +151,11 @@ class RecipeBinding:
             cmd_str=cmd_str,
             recipe_idx=matched_recipe_idx,
         )
+
+
+def get_learning_recipes(manifest: Any) -> list[Any]:
+    """Read optional recipe metadata from legacy tool manifests."""
+    return getattr(getattr(manifest, "learning", None), "recipes", None) or []
 
 
 @dataclass
@@ -376,11 +377,7 @@ class LearningSession:
             if manifest and hasattr(manifest, "output") and manifest.output
             else []
         )
-        recipes = (
-            manifest.learning.recipes
-            if manifest and hasattr(manifest, "learning") and manifest.learning
-            else []
-        )
+        recipes = get_learning_recipes(manifest)
 
         name_display = manifest.meta.name.upper() if manifest else tool_name.upper()
         welcome_md = (

@@ -1,5 +1,7 @@
 # CyGuide System Architecture & Engineering Blueprint
 
+This guide describes the migration target. Verify release status in [#47](https://github.com/h45-labs/cyguide/issues/47) before assuming the split has shipped.
+
 CyGuide owns the terminal interface, workspace coordination and learning features. The `ether-core` dependency provides the execution engine, tool adapters and finding schemas. In the diagrams, `tools/` refers to the upstream adapter tree. Links pinned to v1.11.0 show the source as it existed before the split.
 
 ---
@@ -744,6 +746,6 @@ CyGuide implements strict defense-in-depth controls across process execution, ne
 
 * **[Database Architecture & Storage Specification (`docs/developer/DATABASE.md`)](DATABASE.md)**: Full DDL schemas, ER diagrams, PIK formulas, auto-wiring mechanics, and query recipes.
 * **[Schema Registry (`docs/developer/SCHEMA_REGISTRY.md`)](SCHEMA_REGISTRY.md)**: The standard finding schema vocabulary and PIK declarations.
-* **[Project Roadmap & Progress Tracker (`docs/developer/ROADMAP.md`)](ROADMAP.md)**: Feature checklist, implementation phases, and development history.
+* **[Project Roadmap (`docs/developer/ROADMAP.md`)](ROADMAP.md)**: Strategic outcomes and historical planning context.
 * **[User Manual (`docs/user/USER_MANUAL.md`)](../user/USER_MANUAL.md)**: Operating instructions, hotkeys, and CLI reference.
 * **[Contributing Guide (`docs/user/CONTRIBUTING.md`)](../user/CONTRIBUTING.md)**: Plugin contract, implementation patterns, tiered protection rules, and test verification.

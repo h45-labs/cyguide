@@ -39,7 +39,7 @@ Step-by-step lessons designed to take you through your first successful investig
 ### 2. How-To Guides (Task-Oriented)
 Practical recipes for accomplishing specific operational goals:
 
-* **[Multi-Distribution Installation](../README.md#installing-security-tools--dependencies)**: Automated and native package manager installation across Debian/Ubuntu, Kali, Arch, Fedora/RHEL, openSUSE, Alpine, Void, and macOS.
+* **[Multi-Distribution Installation](user/USER_MANUAL.md#installing-security-tools--dependencies)**: Automated and native package manager installation across Debian/Ubuntu, Kali, Arch, Fedora/RHEL, openSUSE, Alpine, Void, and macOS.
 * **[Configuring Local AI with Ollama](user/USER_MANUAL.md#4-configuration--the-command-palette-ctrlp)**: Connect CyGuide to local, privacy-preserving LLMs (e.g., Llama 3, Gemma, Mistral).
 * **[Multi-Provider Cloud AI Setup](user/USER_MANUAL.md#4-configuration--the-command-palette-ctrlp)**: Configure OpenAI, Anthropic, Gemini, DeepSeek, or Groq with automatic failover.
 * **[Exporting & Importing Investigations](user/USER_MANUAL.md#5-session-portability--reporting)**: Archive standalone `.db` graphs for CTF assignment submissions or peer reviews.
@@ -68,7 +68,8 @@ In-depth discussions of system architecture, design decisions, and threat models
 
 * **[System Architecture Blueprint](developer/ARCHITECTURE.md)**: Architectural Decision Records (ADRs), decoupled subsystem design, and dataflow pipelines.
 * **[Database Architecture & Relational DDL](developer/DATABASE.md)**: Full SQLite schema, index specifications, ER diagrams, and portability mechanisms.
-* **[Master Project Roadmap & Milestones](developer/ROADMAP.md)**: Architectural progression, deliverable capabilities, and future autonomous agent roadmap.
+* **[Project Roadmap](developer/ROADMAP.md)**: Migration and historical planning context.
+* [Decision map](developer/planning-decisions.md) covers learning and tool execution.
 
 ---
 
@@ -81,7 +82,7 @@ In-depth discussions of system architecture, design decisions, and threat models
 4. Export your session using `cyg session export <session_id> session.db -r report.md` (or save multi-tool lab checkpoint `cyg lab save <name>`) to submit your challenge writeup.
 
 ### For Instructors & Evaluators
-1. Install CyGuide via Docker or package manager ([Installation Guide](../README.md#installing-security-tools--dependencies)).
+1. Install CyGuide via Docker or package manager ([Installation Guide](user/USER_MANUAL.md#installing-security-tools--dependencies)).
 2. Have students submit standalone `.db` archives generated via `cyg session export` or `.cyglab` checkpoints.
 3. Use `cyg session import <archive.db>` or `cyg lab load <file.cyglab>` to import student submissions into your local CyGuide instance.
 4. Review the student's exact chronological execution timeline, discovered findings, and command history in the TUI.
@@ -104,6 +105,6 @@ In-depth discussions of system architecture, design decisions, and threat models
 
 **CyGuide** is an open-source cybersecurity platform created, architected, and maintained by **Harshwardhan Patil ([@h45sh](https://github.com/h45sh))**.
 
-* **Website**: [h45sh.com/portfolio/cyguide](https://h45sh.com/portfolio/cyguide/)
-* **Maintainer Inquiries**: [harshwardhan@h45sh.com](mailto:harshwardhan@h45sh.com)
+* **Website**: [h45sh.com/products/cyguide](https://h45sh.com/products/cyguide)
+* **Support Inquiries**: [support@h45sh.com](mailto:support@h45sh.com)
 
