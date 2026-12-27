@@ -65,7 +65,7 @@ def bench_imports(python_bin: str) -> Dict[str, Any]:
         ("httpx", "import httpx"),
         ("dnspython", "import dns.resolver"),
         ("cyguide.paths", "from cyguide.paths import get_default_data_dir"),
-        ("cyguide.schemas", "from ether.schemas.network import NetworkHost"),
+        ("ether.schemas.network", "from ether.schemas.network import NetworkHost"),
         ("ether.graph.store", "from ether.graph.store import GraphStore"),
         ("cyguide.ui.widgets.power", "from cyguide.ui.widgets.power import EntityBrowser"),
         ("cyguide.app (FULL APP)", "from cyguide.app import CyGuideApp"),
@@ -490,9 +490,9 @@ def render_markdown(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     md.append("")
 
     if "branch_records" in data and data["branch_records"]:
-        md.append("## 8. Comprehensive Branch Execution Matrix (77 Operation Profiles)\n")
+        md.append(f"## 8. Branch Execution Matrix ({len(data['branch_records'])} operations)\n")
         md.append(
-            "Systematic microsecond-level timing and throughput across all application branches:\n"
+            "Systematic microsecond-level timing and throughput across the measured client operations:\n"
         )
         md.append("| # | Category | Operation | Branch / Condition | Latency | Throughput |")
         md.append("| :---: | :--- | :--- | :--- | :---: | :---: |")
@@ -581,7 +581,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
             f"<td><span class='badge badge-emerald'>Capped (201 nodes)</span></td></tr>"
         )
 
-    # Table rows for 77-Branch Matrix
+    # Table rows for Branch Matrix
     branch_rows = []
     if "branch_records" in data and data["branch_records"]:
         for rec in data["branch_records"]:
@@ -1225,7 +1225,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     <button class="tab-btn" onclick="switchTab('tab-streaming', this)">Terminal Streaming</button>
     <button class="tab-btn" onclick="switchTab('tab-graphstore', this)">SQLite GraphStore</button>
     <button class="tab-btn" onclick="switchTab('tab-schemas', this)">Schema & DOM Search</button>
-    <button class="tab-btn" onclick="switchTab('tab-branches', this)">77-Branch Matrix</button>
+    <button class="tab-btn" onclick="switchTab('tab-branches', this)">Branch Matrix</button>
     <button class="tab-btn" onclick="switchTab('tab-methodology', this)">Environment & Reproduction</button>
   </div>
 
@@ -1407,11 +1407,11 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     </div>
   </div>
 
-  <!-- TAB 6: 77-BRANCH EXECUTION MATRIX -->
+  <!-- TAB 6: BRANCH EXECUTION MATRIX -->
   <div id="tab-branches" class="tab-pane">
     <div class="section-card">
-      <div class="section-title">Comprehensive Branch Execution Matrix (77 Operations)</div>
-      <div class="section-desc">Granular microsecond-level timing and throughput profiling across all internal execution paths.</div>
+      <div class="section-title">Branch Execution Matrix ({len(branch_rows)} operations)</div>
+      <div class="section-desc">Granular microsecond-level timing and throughput profiling across the measured client operations.</div>
 
       <div class="table-controls">
         <input type="text" class="search-input" placeholder="Search operation, category, or branch..." onkeyup="filterTable(this, 'branches-table')">
@@ -1603,7 +1603,7 @@ async def async_main():
     parser.add_argument(
         "--skip-branches",
         action="store_true",
-        help="Skip granular 77-branch execution profiling and run only scale limits",
+        help="Skip granular branch execution profiling and run only scale limits",
     )
     parser.add_argument(
         "--out-dir",
@@ -1638,7 +1638,7 @@ async def async_main():
 
     branch_records = []
     if not args.skip_branches:
-        print("[*] Benchmarking All Execution Branches (77 operations)...")
+        print("[*] Benchmarking Execution Branches...")
         from scripts.benchmark_all_branches import run_all_branch_benchmarks
 
         records = await run_all_branch_benchmarks()
