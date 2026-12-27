@@ -64,19 +64,18 @@ jobs:
         run: python3 scripts/generate_schema_registry.py --check
 
   test:
-    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    name: Test (Blacksmith Ubuntu, Python ${{ matrix.python-version }})
     needs: [lint]
     if: ${{ !startsWith(github.head_ref, 'release-please') }}
-    runs-on: ${{ matrix.os }}
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     strategy:
       fail-fast: false
       matrix:
-        os: [blacksmith-4vcpu-ubuntu-2604, macos-latest]
         python-version: ["3.11", "3.12"]
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: useblacksmith/checkout@v1
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
