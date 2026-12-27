@@ -11,8 +11,8 @@ from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.widgets import Input, Label, Static
 
-from cyguide.engine.learning import RecipeBinding, ResolvedInvocation
-from cyguide.engine.preflight import PreflightVerifier
+from cyguide.coordination.ether.discovery import Preflight
+from cyguide.pedagogy.learning import RecipeBinding, ResolvedInvocation
 
 
 def _contains_sudo(flags: str, target: str) -> bool:
@@ -74,7 +74,7 @@ class FlagEditor(Vertical):
 
         try:
             warning = self.query_one("#sudo_warning", Label)
-            quick_warn = PreflightVerifier.quick_check(self.tool_name, target, flags)
+            quick_warn = Preflight.quick_check(self.tool_name, target, flags)
             if quick_warn:
                 warning.update(quick_warn)
                 warning.styles.color = (
@@ -102,7 +102,7 @@ class FlagEditor(Vertical):
         try:
             input_widget = self.query_one("#flags_input", Input)
             if isinstance(flags_val, (list, tuple)):
-                input_widget.value = " ".join(flags_val)
+                input_widget.value = shlex.join(flags_val)
             else:
                 input_widget.value = str(flags_val)
             self.update_preview()

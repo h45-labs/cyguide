@@ -624,6 +624,6 @@ ORDER BY updated_at DESC;
 
 ## 10. Data Governance & Maintenance Policies
 
-1. **Tier 1 Frozen Core**: [`cyguide/engine/store.py`](../../cyguide/engine/store.py) is a **Tier 1 Protected File**. Any schema alterations, column additions, or modifications to `_generate_node_id()` require full team review.
+1. **Upstream Frozen Core**: GraphStore and entity schemas are provided by upstream [`ether-core`](https://github.com/h45-labs/ether) (`ether.graph.store`). Any schema alterations, column additions, or modifications to `_generate_node_id()` must be made in `ether-core`.
 2. **Centralized Data Storage**: All database assets are stored uniformly under `~/.cyguide/cyguide.db` (or user-specified `--data-dir`/`--db`).
 3. **Database File Cleanup**: When purging or resetting a local test environment, delete `~/.cyguide/cyguide.db`. The application will reconstruct a clean schema on next startup.

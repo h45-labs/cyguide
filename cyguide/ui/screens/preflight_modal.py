@@ -10,7 +10,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Label, Static
 
-from cyguide.engine.preflight import PreflightIssue, PreflightReport, PreflightVerifier
+from cyguide.coordination.ether.discovery import Preflight, PreflightIssue, PreflightReport
 
 
 @dataclass
@@ -168,7 +168,7 @@ class PreflightModal(ModalScreen[Optional[PreflightModalResult]]):
     def __init__(
         self,
         report: PreflightReport,
-        verifier: PreflightVerifier,
+        verifier: Preflight,
         active_tool: str = "",
         initial_target: str = "",
         initial_flags: str = "",

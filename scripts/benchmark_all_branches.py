@@ -21,17 +21,18 @@ from typing import List, Tuple
 project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
+from ether.common.canonicalize import canonicalize_host, canonicalize_url
+from ether.gateway.gate import ActionGateway
+from ether.graph.store import GraphStore
+from ether.registry.registry import ToolRegistry
+from ether.schemas.network import NetworkHost, NetworkService
+from ether.schemas.power import ActionRequest
+from ether.schemas.vulnerability import VulnerabilityFound
+from ether.schemas.web import WebEndpoint
+
 from cyguide import __version__
 from cyguide.cli.router import build_parser
-from cyguide.common.canonicalize import canonicalize_host, canonicalize_url
-from cyguide.engine.gateway import ActionGateway
-from cyguide.engine.registry import ToolRegistry
-from cyguide.engine.reporter import SessionReportService
-from cyguide.engine.store import GraphStore
-from cyguide.schemas.network import NetworkHost, NetworkService
-from cyguide.schemas.power import ActionRequest
-from cyguide.schemas.vulnerability import VulnerabilityFound
-from cyguide.schemas.web import WebEndpoint
+from cyguide.coordination.reporter import SessionReportService
 from cyguide.ui.widgets.power import EntityBrowser
 from cyguide.ui.widgets.terminal_stream import TerminalStreamPane
 from tests.conftest import FastMockExplainer
@@ -100,7 +101,6 @@ async def run_cli_benchmark(collector: BenchmarkCollector, tmpdir: str):
     print("=" * 90)
 
     db_path = os.path.join(tmpdir, "cli_bench.db")
-    tools_dir = str(project_root / "tools")
     parser = build_parser()
 
     # Pre-populate DB with workspace and session for CLI operations
@@ -130,7 +130,7 @@ async def run_cli_benchmark(collector: BenchmarkCollector, tmpdir: str):
 
         return await asyncio.to_thread(_exec)
 
-    base_args = ["--db", db_path, "--tools", tools_dir, "--data-dir", tmpdir]
+    base_args = ["--db", db_path, "--data-dir", tmpdir]
 
     # 1. Root / Metadata: Version
     t0 = time.perf_counter()
@@ -246,23 +246,23 @@ async def run_core_engine_benchmarks(collector: BenchmarkCollector, tmpdir: str)
     print("=" * 90)
 
     # A. ToolRegistry & Manifest Discovery
-    tools_dir = str(project_root / "tools")
-    reg = ToolRegistry(tools_dir=tools_dir)
+    reg = ToolRegistry()
     t0 = time.perf_counter()
     reg.load_tools()
     t_manifest = time.perf_counter() - t0
     num_tools = len(reg.list_tools())
+    assert num_tools, "Ether registry is empty"
     collector.record(
         "Engine: Registry",
         "load_tools",
         f"All {num_tools} Tool Manifests",
         num_tools,
         t_manifest,
-        notes=f"Parsed {num_tools} TOML files & recipes",
+        notes=f"Loaded {num_tools} registered tools",
     )
 
     # B. ActionGateway: Target Resolution & SSRF Invariants
-    from cyguide.engine.gateway import is_blocked_destination
+    from ether.gateway.gate import is_blocked_destination
 
     # Branch 1: Valid Target
     t0 = time.perf_counter()
@@ -344,7 +344,7 @@ async def run_core_engine_benchmarks(collector: BenchmarkCollector, tmpdir: str)
     )
 
     # Branch 7: Subprocess Environment Sanitization
-    from cyguide.engine.executor import sanitize_subprocess_env
+    from ether.core.executor import sanitize_subprocess_env
 
     dirty_env = {
         "PATH": "/usr/bin:/bin",
@@ -476,7 +476,9 @@ async def run_core_engine_benchmarks(collector: BenchmarkCollector, tmpdir: str)
     )
 
     # 8. Read-only Forensic Lock Branch
-    from cyguide.engine.execution_session import ExecutionSession
+    from ether.core.session import ExecutionSession
+    from ether.schemas.power import CallerIdentity
+
     from tests.conftest import FakeCommandRunner
 
     gw = ActionGateway(reg, store)
@@ -487,11 +489,11 @@ async def run_core_engine_benchmarks(collector: BenchmarkCollector, tmpdir: str)
     lock_enforced = False
     try:
         req = ActionRequest(
-            session_id=closed_sess_id, tool_name="nmap", params={"raw_flags": "10.0.0.1"}
+            session_id=closed_sess_id, tool_name="formatter", caller=CallerIdentity.local_cli()
         )
         await exec_sess.dispatch(req)
-    except PermissionError:
-        lock_enforced = True
+    except PermissionError as exc:
+        lock_enforced = "archived session" in str(exc)
     t_lock = time.perf_counter() - t0
     assert lock_enforced
     collector.record(
@@ -525,204 +527,33 @@ async def run_core_engine_benchmarks(collector: BenchmarkCollector, tmpdir: str)
     await store.close()
 
 
-async def run_tool_adapter_benchmarks(collector: BenchmarkCollector):
-    """Benchmark All 9 Tool Adapters: Command Building, Parsing, and Sanitization."""
-    print("\n" + "=" * 90)
-    print(" SECTION 3: TOOL ADAPTERS (ALL 9 ADAPTERS - COMMAND & PARSER BRANCHES)")
-    print("=" * 90)
+def run_discovery_benchmarks(collector: BenchmarkCollector):
+    """Measure CyGuide's catalog work against the installed Ether registry."""
+    from cyguide.coordination.ether.discovery import learning_tools, list_tools
 
-    adapters_info = [
-        (
-            "tools.nmap.adapter",
-            "NmapAdapter",
-            NetworkHost.create(ip="10.0.0.1"),
-            {"ports": "80,443", "timing": 4, "raw_flags": "-p 80,443 10.0.0.1"},
-        ),
-        (
-            "tools.whois.adapter",
-            "WhoisAdapter",
-            NetworkHost.create(ip="93.184.216.34", hostname="example.com"),
-            {"raw_flags": "example.com"},
-        ),
-        (
-            "tools.gobuster.adapter",
-            "GobusterAdapter",
-            WebEndpoint.create(url="http://10.0.0.1"),
-            {
-                "wordlist": "/usr/share/wordlists/dirb/common.txt",
-                "raw_flags": "dir -u http://10.0.0.1 -w /wordlists/common.txt",
-            },
-        ),
-        (
-            "tools.nikto.adapter",
-            "NiktoAdapter",
-            WebEndpoint.create(url="http://10.0.0.1"),
-            {"ssl": False, "raw_flags": "-h http://10.0.0.1"},
-        ),
-        (
-            "tools.subfinder.adapter",
-            "SubfinderAdapter",
-            NetworkHost.create(ip="93.184.216.34", hostname="example.com"),
-            {"silent": True, "raw_flags": "-d example.com"},
-        ),
-        (
-            "tools.dnspython.adapter",
-            "DnsPythonAdapter",
-            NetworkHost.create(ip="93.184.216.34", hostname="example.com"),
-            {"record_type": "A", "raw_flags": "example.com"},
-        ),
-        (
-            "tools.searchsploit.adapter",
-            "SearchSploitAdapter",
-            NetworkService.create(host_ip="10.0.0.1", port=80, service_name="Apache 2.4.49"),
-            {"raw_flags": "Apache 2.4.49"},
-        ),
-        (
-            "tools.ffuf.adapter",
-            "FfufAdapter",
-            WebEndpoint.create(url="http://10.0.0.1/FUZZ"),
-            {
-                "wordlist": "/usr/share/wordlists/dirb/common.txt",
-                "raw_flags": "-u http://10.0.0.1/FUZZ -w /wordlists/common.txt",
-            },
-        ),
-        (
-            "tools.nuclei.adapter",
-            "NucleiAdapter",
-            WebEndpoint.create(url="http://10.0.0.1"),
-            {"tags": "cve", "severity": "critical", "raw_flags": "-u http://10.0.0.1 -tags cve"},
-        ),
-    ]
+    registry = ToolRegistry()
+    registry.load_tools()
+    names = set(registry.list_tools())
+    assert names, "No tools in the installed Ether distribution"
 
-    # Sample realistic scan outputs for parsing benchmark
-    sample_outputs = {
-        "NmapAdapter": """
-Starting Nmap 7.94 ( https://nmap.org ) at 2026-11-20 12:00 UTC
-Nmap scan report for scanme.nmap.org (45.33.32.156)
-Host is up (0.052s latency).
-PORT      STATE SERVICE    VERSION
-22/tcp    open  ssh        OpenSSH 6.6.1p1 Ubuntu
-80/tcp    open  http       Apache httpd 2.4.7 ((Ubuntu))
-443/tcp   open  ssl/https  Apache httpd 2.4.7 ((Ubuntu))
-9929/tcp  open  nping-echo Nping echo
-Nmap done: 1 IP address (1 host up) scanned in 2.14 seconds
-""",
-        "WhoisAdapter": """
-Domain Name: EXAMPLE.COM
-Registry Domain ID: 2336799_DOMAIN_COM-VRSN
-Registrar WHOIS Server: whois.iana.org
-Registrar: RESERVED-Internet Assigned Numbers Authority
-Creation Date: 1995-08-14T04:00:00Z
-Registry Expiry Date: 2027-08-13T04:00:00Z
-Registrant Organization: Internet Assigned Numbers Authority
-Name Server: A.IANA-SERVERS.NET
-Name Server: B.IANA-SERVERS.NET
-""",
-        "GobusterAdapter": """
-===============================================================
-Gobuster v3.6
-===============================================================
-[+] Url:                     http://10.0.0.1
-[+] Method:                  GET
-===============================================================
-/admin                (Status: 301) [Size: 178] [--> http://10.0.0.1/admin/]
-/login                (Status: 200) [Size: 1542]
-/images               (Status: 301) [Size: 178]
-/api                  (Status: 200) [Size: 84]
-/robots.txt           (Status: 200) [Size: 32]
-===============================================================
-""",
-        "NiktoAdapter": """
-- Nikto v2.5.0
-+ Target IP:          10.0.0.1
-+ Target Hostname:    10.0.0.1
-+ Target Port:        80
-+ Server: Apache/2.4.41 (Ubuntu)
-+ /robots.txt: Contains 2 entries which should be manually viewed.
-+ /admin/: Admin directory found with directory listing.
-+ /config.php.bak: Backup file found.
-+ 7545 requests: 0 error(s) and 3 item(s) reported on remote host
-""",
-        "SubfinderAdapter": """
-api.example.com
-dev.example.com
-mail.example.com
-vpn.example.com
-admin.example.com
-""",
-        "DnsPythonAdapter": """
-QUERY: example.com TYPE: A
-93.184.216.34
-ANSWER: example.com. 3600 IN A 93.184.216.34
-""",
-        "SearchSploitAdapter": """
-Exploit Title                                            |  Path
---------------------------------------------------------- ---------------------------------
-Apache 2.4.49 - Path Traversal & Remote Code Execution  | multiple/webapps/50383.sh
-Apache 2.4.49/2.4.50 - Remote Code Execution (RCE)       | multiple/webapps/50406.py
---------------------------------------------------------- ---------------------------------
-""",
-        "FfufAdapter": """
-{"results":[{"input":{"FUZZ":"admin"},"status":200,"length":1542,"words":230,"lines":45,"url":"http://10.0.0.1/admin"},{"input":{"FUZZ":"api"},"status":200,"length":320,"words":12,"lines":4,"url":"http://10.0.0.1/api"}],"config":{"url":"http://10.0.0.1/FUZZ"}}
-""",
-        "NucleiAdapter": """
-[cve-2021-41773] [http] [critical] http://10.0.0.1/icons/.%2e/%2e%2e/%2e%2e/%2e%2e/etc/passwd
-[apache-detect] [http] [info] http://10.0.0.1 [Apache/2.4.49]
-""",
-    }
+    start = time.perf_counter()
+    catalog = list_tools(registry)
+    elapsed = time.perf_counter() - start
+    assert {entry["name"] for entry in catalog} == names
+    collector.record("Discovery", "list_tools", "Registered tool summaries", len(names), elapsed)
 
-    import importlib
+    start = time.perf_counter()
+    lessons = dict(learning_tools(registry, ""))
+    elapsed = time.perf_counter() - start
+    assert lessons and lessons.keys() <= names
+    collector.record("Discovery", "learning_tools", "Learning catalog", len(names), elapsed)
 
-    for mod_path, cls_name, target_finding, params in adapters_info:
-        try:
-            mod = importlib.import_module(mod_path)
-            adapter_cls = getattr(mod, cls_name)
-            adapter = adapter_cls()
-        except Exception as e:
-            print(f"Skipping {cls_name}: {e}")
-            continue
-
-        # 1. Benchmark build_command
-        iters = 500
-        t0 = time.perf_counter()
-        for _ in range(iters):
-            cmd = adapter.build_command(target_finding, params)
-        t_build = time.perf_counter() - t0
-        collector.record(
-            "Adapter: BuildCmd", cls_name, f"build_command({cls_name})", iters, t_build
-        )
-
-        # 2. Benchmark parse_output
-        raw_out = sample_outputs.get(cls_name, "")
-        t0 = time.perf_counter()
-        for _ in range(100):
-            res = adapter.parse_output(raw_out, target_finding, {})
-            findings = []
-            if hasattr(res, "__aiter__"):
-                async for f in res:
-                    findings.append(f)
-            elif asyncio.iscoroutine(res):
-                findings = await res
-            else:
-                findings = res
-        t_parse = time.perf_counter() - t0
-        num_found = len(findings) if findings else 0
-        collector.record(
-            "Adapter: Parse",
-            cls_name,
-            f"parse_output ({num_found} findings)",
-            100,
-            t_parse,
-            notes=f"Produced {num_found} findings",
-        )
-
-        # 3. Output sanitization if supported
-        if hasattr(adapter, "sanitize_output"):
-            t0 = time.perf_counter()
-            for _ in range(500):
-                _ = adapter.sanitize_output(raw_out)
-            t_san = time.perf_counter() - t0
-            collector.record("Adapter: Sanitize", cls_name, "sanitize_output()", 500, t_san)
+    name = min(lessons)
+    start = time.perf_counter()
+    matches = dict(learning_tools(registry, name))
+    elapsed = time.perf_counter() - start
+    assert name in matches
+    collector.record("Discovery", "learning_tools", "Filter catalog by name", 1, elapsed)
 
 
 async def run_data_modeling_benchmarks(collector: BenchmarkCollector):
@@ -1017,12 +848,12 @@ async def run_ai_and_reporting_benchmarks(collector: BenchmarkCollector, tmpdir:
 
 
 async def run_all_branch_benchmarks() -> List[BenchmarkRecord]:
-    """Execute all 77 branch and operational benchmarks sequentially."""
+    """Execute branch and operational benchmarks sequentially."""
     collector = BenchmarkCollector()
     with tempfile.TemporaryDirectory() as tmpdir:
         await run_cli_benchmark(collector, tmpdir)
         await run_core_engine_benchmarks(collector, tmpdir)
-        await run_tool_adapter_benchmarks(collector)
+        run_discovery_benchmarks(collector)
         await run_data_modeling_benchmarks(collector)
         await run_streaming_and_ui_benchmarks(collector)
         await run_ai_and_reporting_benchmarks(collector, tmpdir)

@@ -1,6 +1,8 @@
 # CyGuide System Architecture & Engineering Blueprint
 
-Welcome to the authoritative system architecture specification for CyGuide. This document details the engineering design, modular subsystems, execution pipelines, variable substitution mechanics, plugin discovery lifecycle, architectural decision records (ADRs), and governance rules that define the platform.
+This guide describes the migration target. Verify release status in [#47](https://github.com/h45-labs/cyguide/issues/47) before assuming the split has shipped.
+
+CyGuide owns the terminal interface, workspace coordination and learning features. The `ether-core` dependency provides the execution engine, tool adapters and finding schemas. In the diagrams, `tools/` refers to the upstream adapter tree. Links pinned to v1.11.0 show the source as it existed before the split.
 
 ---
 
@@ -58,22 +60,25 @@ graph TB
         LearnScreen["Learning Mode Screen (Guided Mentorship)"]
     end
 
-    subgraph CoordinationLayer["Coordination & Intelligence Layer"]
-        Facade["PowerWorkspaceFacade<br><i>(State Coordination & Event Bus)</i>"]
+    subgraph PedagogyLayer["Pedagogy Layer (cyguide/pedagogy/)"]
+        Learning["LearningSession<br><i>(Step Evaluation & Recipe Binding)</i>"]
+        Tutor["ExplanationTutor<br><i>(AI Guidance & Contextual Explanations)</i>"]
         Context["WorkspaceContextBuilder<br><i>(Context Snapshot & Variable Resolution)</i>"]
-        Workspaces["WorkspaceRepository<br><i>(Lifecycle, Forensics & Persistence)</i>"]
-        Gateway["ActionGateway<br><i>(Policy, CIDR Scope, Source Validation)</i>"]
-        GraphAnalytics["GraphAnalyticsEngine<br><i>(BFS Attack Paths & Blast Radius)</i>"]
-        Preflight["PreflightVerifier<br><i>(Prerequisite Binaries, Wordlists & Remediation)</i>"]
-        Tutor["ExplanationTutor<br><i>(Multi-Key Cooldowns, Streaming Events, Local Ollama)</i>"]
-        Diag["DiagnosticEngine<br><i>(System, DB, Toolchain & AI Probing)</i>"]
-        Report["SessionReportService<br><i>(Forensic Reports, Tables, Mermaid, Export)</i>"]
+        LabServer["LabMockServer<br><i>(Embedded Vulnerable Academic Targets)</i>"]
     end
 
-    subgraph CoreEngine["Execution & Storage Engine"]
+    subgraph CoordinationLayer["Coordination Layer (cyguide/coordination/)"]
+        Facade["PowerWorkspaceFacade<br><i>(State Coordination & Event Bus)</i>"]
+        Workspaces["WorkspaceRepository<br><i>(Lifecycle, Forensics & Persistence)</i>"]
+        Diag["DiagnosticEngine<br><i>(System, DB, Toolchain & AI Probing)</i>"]
+        Report["SessionReportService<br><i>(Forensic Reports, Tables, Export)</i>"]
+    end
+
+    subgraph CoreEngine["Upstream Headless Engine (ether-core)"]
         ExecSession["ExecutionSession<br><i>(Subprocess / PTY Lifecycle, Disk Spooling, Pub/Sub)</i>"]
         Store["GraphStore (SQLite)<br><i>(PIK Determinism, Graph Topology)</i>"]
         Timeline["ActionTimelineRepository<br><i>(Action Event Log, Audit Trail)</i>"]
+        Gateway["ActionGateway<br><i>(Policy, CIDR Scope, Source Validation)</i>"]
         Registry["ToolRegistry<br><i>(Dynamic Discovery & Manifest Validation)</i>"]
     end
 
@@ -125,7 +130,7 @@ graph TB
 ## 3. Domain Model & Core Terminology
 
 * **Finding (`BaseFinding`)**: The atomic unit of intelligence in CyGuide. Inherits from Pydantic `BaseModel` and encapsulates schema classification, Primary Identity Keys, payload data, parent links, and associations.
-* **Schema**: A formal Pydantic contract in `cyguide/schemas/` defining the data fields and identity rules for an entity type (e.g., `network.host`, `network.service`, `web.endpoint`).
+* **Schema**: A Pydantic contract in [the finding schema registry](SCHEMA_REGISTRY.md), generated from `ether.schemas`, defining the data fields and identity rules for an entity type (e.g., `network.host`, `network.service`, `web.endpoint`).
 * **Primary Identity Key (PIK)**: The deterministic set of identifying fields for a schema (e.g., `{"ip": "192.168.1.1"}` for `network.host`). Used to generate deterministic SHA-256 Node IDs for deduplication and upserts.
 * **Workspace**: The root container for a project or engagement (e.g., "Internal Audit 2026"). Contains multiple sessions and global graph rollups.
 * **Session**: A specific thread of investigation within a workspace:
@@ -137,13 +142,26 @@ graph TB
 
 ---
 
+### Ether integration boundary
+
+[CyGuide #48](https://github.com/h45-labs/cyguide/issues/48) keeps SDK changes in [coordination/ether](../../cyguide/coordination/ether/) and the existing [PowerWorkspaceFacade](../../cyguide/coordination/power_facade.py). The [import test](../../tests/unit/test_ether_boundary.py) lists every allowed direct import by file and symbol. Run it when moving an SDK dependency.
+
+| Owner | Responsibility and exceptions |
+| --- | --- |
+| [Discovery](../../cyguide/coordination/ether/discovery.py) | Registry loading, search, installation checks, optional lesson metadata, asset expansion and preflight. The registry and preflight submodules supply legacy recipes, target guidance, editor checks and interactive remedies that SDK summaries omit. Discovery grants no authority. |
+| [Execution](../../cyguide/coordination/ether/execution.py) | Local app and CLI entry points bind the caller. Learning passes token lists and a separate target to the supervised service. It queues output, cancels the owning operation and checks the terminal result before emitting completion. Power submissions retain their original input mode. |
+| PowerWorkspaceFacade | Owns the interactive gateway, job IDs, subscriptions, cancellation and session lifetime. The SDK run method cannot provide live tab callbacks, task registration or terminal suspension. The facade imports runner and suspension protocols, network display information and Power schemas for these features. |
+| [Persistence](../../cyguide/coordination/ether/persistence.py) | Initializes stores, selects a workspace-scoped Learning attempt and imports or exports checkpoint graphs. Reset creates a fresh attempt. CyGuide owns the checkpoint metadata table. WorkspaceRepository, diagnostics, reports, the session protocol and pedagogy retain public store, session and registry types for trusted in-process work. |
+| [Evidence](../../cyguide/coordination/ether/evidence.py) | Call `recover_evidence` with the authorized, reopened SDK and the original session and action IDs. Capture must have been enabled for the original action. Only SDK-verified complete or incomplete records carry a manifest. Missing and invalid records remain distinct. Permission failures propagate. |
+| Shared types and utilities | The Power screen and widget use only `JobStatus` and `JobStatusEnum`. The context builder uses `BaseFinding`, `WorkspaceContext` and the gateway's variable resolver. Learning uses `CallerIdentity` for typing. The common module retains Ether's pure algorithms. The app and CLI have no direct SDK imports. |
+
 ## 4. The Layered Execution Pipeline (Power Mode)
 
 To enable future autonomous AI agents without compromising safety, Power Mode implements a strict 5-stage layered execution pipeline. This cleanly isolates user intent from process management:
 
 ```text
 [ 1. User Interface / Agent Layer ]
-       │ Submits ActionRequest(tool="nmap", params={"raw_flags": "-sV $TARGET"}, target="node_123")
+       │ Submits tool name, argument tokens, selected entity and caller via power_action
        ▼
 [ 2. PowerWorkspaceFacade & ContextBuilder ] ─── Resolves $TARGET to "192.168.1.10", validates scope
        │ Passes resolved ActionRequest
@@ -165,17 +183,17 @@ To enable future autonomous AI agents without compromising safety, Power Mode im
 * Renders parallel terminal tabs with rolling output buffers and syntax highlighting.
 * Completely decoupled from process spawning or direct database mutations.
 
-#### 2. `PowerWorkspaceFacade` ([`cyguide/engine/power_facade.py`](../../cyguide/engine/power_facade.py))
+#### 2. `PowerWorkspaceFacade` ([`cyguide/coordination/power_facade.py`](../../cyguide/coordination/power_facade.py))
 * Serves as the **single programmatic API** for both the Textual TUI and future AI agents.
 * Coordinates specialized deep modules:
-  * **Context Resolution**: Delegates `$TARGET`, `$PORT`, `$SERVICE` variable resolution and snapshot generation to [`WorkspaceContextBuilder`](../../cyguide/engine/context_builder.py).
-  * **Workspace Lifecycle**: Delegates engagement creation, renaming, and forensic closing to [`WorkspaceRepository`](../../cyguide/engine/workspace_repository.py).
-  * **Graph Analytics & Blast Radius**: Exposes topological attack path finding and blast-radius calculations via [`GraphAnalyticsEngine`](../../cyguide/engine/graph_analytics.py) (`facade.get_graph_analytics(session_id)`).
-  * **Job Management**: Delegates subprocess execution and output distribution to [`ExecutionSession`](../../cyguide/engine/execution_session.py).
-  * **Session Reporting**: Delegates forensic investigation exports and Markdown summaries to [`SessionReportService`](../../cyguide/engine/reporter.py).
+  * **Context Resolution**: Delegates `$TARGET`, `$PORT`, `$SERVICE` variable resolution and snapshot generation to [`WorkspaceContextBuilder`](../../cyguide/pedagogy/context_builder.py).
+  * **Workspace Lifecycle**: Delegates engagement creation, renaming, and forensic closing to [`WorkspaceRepository`](../../cyguide/coordination/workspace_repository.py).
+  * **Graph Analytics & Blast Radius**: Exposes topological attack path finding and blast-radius calculations via `GraphAnalyticsEngine` (`ether.graph.analytics`) (`facade.get_graph_analytics(session_id)`).
+  * **Job Management**: Delegates subprocess execution and output distribution to `ExecutionSession` (`ether.core.session`).
+  * **Session Reporting**: Delegates forensic investigation exports and Markdown summaries to [`SessionReportService`](../../cyguide/coordination/reporter.py).
   * **Desktop Notification Dispatch**: Directly encapsulates OS-level desktop notification dispatch (`send_desktop_notification`), ensuring presentation layers never invoke subprocesses while eliminating trivial micro-files.
 
-#### 3. `ActionGateway` ([`cyguide/engine/gateway.py`](../../cyguide/engine/gateway.py))
+#### 3. `ActionGateway` (`ether.gateway.gate`)
 * Evaluates action requests against security, policy, and boundary constraints before any process is spawned.
 * **Policy Enforcement**:
   * **Tool Registration**: Validates that the requested tool exists in the `ToolRegistry`.
@@ -184,14 +202,14 @@ To enable future autonomous AI agents without compromising safety, Power Mode im
   * **Declarative CIDR Scope Enforcement**: Enforces engagement boundaries through `allowed_cidrs` and `set_allowed_cidrs()`. Validates targets, raw CLI flags, and finding PIKs against defined subnets, raising `ScopeViolationError` if an operator or automated agent attempts out-of-scope scanning.
   * **SSRF & Cloud Metadata Defense**: Checks all targets, IP candidates, and arguments against `BLOCKED_TARGETS` (AWS IMDS, Azure, GCP, Link-Local `169.254.0.0/16`, hex/decimal alternates).
 
-#### 4. `GraphAnalyticsEngine` ([`cyguide/engine/graph_analytics.py`](../../cyguide/engine/graph_analytics.py))
+#### 4. `GraphAnalyticsEngine` (`ether.graph.analytics`)
 * High-leverage topological analysis engine operating on in-memory entity graph projections extracted from `GraphStore`.
 * **Shortest Attack Path (`find_shortest_attack_path`)**: Utilizes Breadth-First Search (BFS) to compute the minimal traversal hop sequence between any entry asset and target critical node.
 * **Blast Radius Calculation (`calculate_blast_radius`)**: Computes directional descendant reachability and impacted downstream assets up to a configurable maximum hop depth.
 * **Critical Asset Identification (`identify_critical_assets`)**: Scans session topology for high-impact entity nodes (credentials, critical CVEs, domain controllers, sensitive web services).
 * **NetworkX Bridge (`to_networkx`)**: Emits optional standard `networkx.DiGraph` instances for complex centrality and community detection algorithms.
 
-#### 5. `ExecutionSession` ([`cyguide/engine/execution_session.py`](../../cyguide/engine/execution_session.py)) & `Executor` ([`cyguide/engine/executor.py`](../../cyguide/engine/executor.py))
+#### 5. `ExecutionSession` (`ether.core.session`) & `Executor` (`ether.core.executor`)
 * **`ExecutionSession`**: Deep module encapsulating the complete runtime lifecycle of active tool tasks and shell commands. Coordinates process spawning, temporary disk spooling, output streaming pub/sub to UI tabs, and atomic result status updates.
 * **Privileged Execution (`sudo`)**:
   * **Zero-Flicker Cached Check**: Probes `sudo -n true` non-interactively; if valid credentials exist, the command executes without suspending the UI.
@@ -200,11 +218,11 @@ To enable future autonomous AI agents without compromising safety, Power Mode im
 * **`Executor`**: Asynchronously executes binaries via `asyncio.create_subprocess_exec` (with environment sanitization and API key scrubbing). Concurrently drains stdout/stderr, feeds lines to the tool adapter's parser, and persists findings to `GraphStore`.
 * Handles process termination (`stop_task`) and cleanup during job cancellation (`ctrl+k`).
 
-#### 5. `PreflightVerifier` ([`cyguide/engine/preflight.py`](../../cyguide/engine/preflight.py))
+#### 6. `PreflightVerifier` (`ether.gateway.preflight`)
 * Validates execution prerequisites ahead of runtime: binary discovery in `$PATH`, wordlist existence (with auto-seeding fallbacks), variable resolution, and security guardrails (blocking unauthorized privilege escalation in Learning Mode and link-local cloud metadata SSRF targets).
 * Yields structured `PreflightIssue` diagnoses paired with deterministic remediation actions for user-facing modals (`PreflightModal`).
 
-#### 6. `ToolAdapter` ([`cyguide/engine/adapter.py`](../../cyguide/engine/adapter.py))
+#### 7. `ToolAdapter` (`ether.registry.adapter`)
 * The plugin implementation that defines CLI arguments (`build_command`) and parses line-by-line tool output (`parse_output`) into strongly-typed `BaseFinding` schemas.
 
 ---
@@ -270,17 +288,17 @@ Learning Mode provides an isolated, curriculum-driven execution environment back
        │ Conforms to InvestigationSession seam
        ├─► RecipeBinding: Resolves {target}, {url}, and {wordlist:...} macros
        ├─► Database Sweep: Queries GraphStore nodes (network.host, dns.record, web.endpoint)
-       ├─► ExecutionSession: Dispatches subprocesses via sanitizing Async Executor
+       ├─► run_learning: Streams output and checks the supervised execution result
        ├─► SessionReportService: Auto-extracts discovered findings into structured tables
        └─► ExplanationTutor: Streams real-time AI briefings (TutorStreamChunk)
 ```
 
-#### 1. The `InvestigationSession` Core Seam ([`cyguide/engine/session.py`](../../cyguide/engine/session.py))
+#### 1. The `InvestigationSession` Core Seam ([`cyguide/coordination/session.py`](../../cyguide/coordination/session.py))
 * Polymorphic protocol unifying runtime lifecycle requirements across both **Power Mode** (`PowerWorkspaceFacade`) and **Learning Mode** (`LearningSession`).
 * Declares standard access to `session_id`, `workspace_id`, `store`, `registry`, `execution`, `explainer`, and `extract_structured_findings`.
 * Allows application controllers and background reloading routines to manage either investigation mode through a single interface.
 
-#### 2. `LearningSession` Deep Module ([`cyguide/engine/learning.py`](../../cyguide/engine/learning.py))
+#### 2. `LearningSession` Deep Module ([`cyguide/pedagogy/learning.py`](../../cyguide/pedagogy/learning.py))
 * **Tool Context Resolution**: Resolves tool metadata, installation binary paths, capabilities, and pre-configured curriculum recipes from manifest files via `select_tool`.
 * **Recipe Binding (`RecipeBinding`)**: Encapsulates command line macro substitution (`{target}`, `{url}`, `{domain}`, `{port}`, `{wordlist:...}`) and recipe index matching.
 * **Database Target Resolution & Sweeping**:
@@ -300,7 +318,7 @@ Learning Mode provides an isolated, curriculum-driven execution environment back
 
 ## 5. Universal Variable Substitution Engine
 
-To enable an identical command interface for human operators and automated agents, variable substitution is handled centrally in [`WorkspaceContextBuilder`](../../cyguide/engine/context_builder.py) and exposed through `PowerWorkspaceFacade.get_context()`.
+To enable an identical command interface for human operators and automated agents, variable substitution is handled centrally in [`WorkspaceContextBuilder`](../../cyguide/pedagogy/context_builder.py) and exposed through `PowerWorkspaceFacade.get_context()`.
 
 ```mermaid
 flowchart LR
@@ -364,7 +382,7 @@ default_command = "nmap -sV $TARGET"
 ```
 
 ### 6.2. `ToolAdapter` Abstract Contract & Canonical Helpers
-Every tool adapter inherits from `ToolAdapter` in [`cyguide/engine/adapter.py`](../../cyguide/engine/adapter.py):
+Every tool adapter inherits from `ToolAdapter` in `ether.registry.adapter`:
 
 ```python
 class ToolAdapter(ABC):
@@ -428,7 +446,7 @@ The legacy heuristic 4-rule recommendation engine was decommissioned to eliminat
 
 ## 8. AI Explainer Architecture (Learning Mode)
 
-Learning Mode provides real-time, context-aware cybersecurity mentorship powered by local or cloud Large Language Models via [`ExplanationTutor`](../../cyguide/engine/explainer.py).
+Learning Mode provides real-time, context-aware cybersecurity mentorship powered by local or cloud Large Language Models via [`ExplanationTutor`](../../cyguide/pedagogy/explainer.py).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -450,7 +468,7 @@ Learning Mode provides real-time, context-aware cybersecurity mentorship powered
 
 ## 9. Diagnostic & Health Engine (`cyg doctor`)
 
-CyGuide features a dedicated environment diagnostic suite in [`cyguide/engine/diagnostics.py`](../../cyguide/engine/diagnostics.py) powered by `DiagnosticEngine`.
+CyGuide features a dedicated environment diagnostic suite in [`cyguide/coordination/diagnostics.py`](../../cyguide/coordination/diagnostics.py) powered by `DiagnosticEngine`.
 
 ### Deep Probe Architecture:
 `DiagnosticEngine` exposes a simple high-leverage interface (`run_all()`, `run_probe()`, `probe_system()`, `probe_storage()`, `probe_tools()`, `probe_ai()`) that returns structured, strongly-typed `DiagnosticReport` and `ProbeResult` models.
@@ -507,15 +525,15 @@ In addition to the CLI command (`cyg doctor`), the active TUI surfaces a live in
 ### ADR-08: Deep Modules & High-Leverage Architectural Seams
 * **Context**: As CyGuide grew, cross-cutting concerns (workspace lifecycle, report generation, context variable resolution, timeline logging, execution streaming, diagnostic probing, prompt boundary sanitization, and settings management) were intermingled inside UI layers and large procedural methods.
 * **Decision**: Refactor the codebase around Deep Modules (John Ousterhout principle: small, simple interfaces hiding substantial internal complexity):
-  1. `ExecutionSession` ([`cyguide/engine/execution_session.py`](../../cyguide/engine/execution_session.py)): Subprocess lifecycle, interactive terminal suspension, disk log spooling, atomic session eviction (`evict_session`), typed pub/sub event streaming (`subscribe`), and encapsulated job query interfaces (`get_active_jobs_count`, `get_session_active_jobs`).
-  2. `ExplanationTutor` ([`cyguide/engine/explainer.py`](../../cyguide/engine/explainer.py)): Multi-key cloud fallbacks, cooldown tracking, prompt boundary sanitization, deep scan context encapsulation (`explain_scan`, `stream_scan`, `strip_scanner_noise`), and uniform `ProviderAdapter` streaming with local Ollama failover.
-  3. `ActionGateway` ([`cyguide/engine/gateway.py`](../../cyguide/engine/gateway.py)): Security boundary policy enforcement, cloud metadata SSRF defense (`BLOCKED_TARGETS`), tool manifest validation, and centralized variable resolution.
-  4. `WorkspaceRepository` ([`cyguide/engine/workspace_repository.py`](../../cyguide/engine/workspace_repository.py)): Workspace and session CRUD, forensic read-only locking, atomic job cleanup delegation, and high-leverage batch operations (`move_sessions`, `batch_delete` with `SYSTEM` workspace guards).
-  5. Declarative `BaseFinding` Canonicalization ([`cyguide/schemas/base.py`](../../cyguide/schemas/base.py)): Automatic whitespace trimming, lowercase normalizations, and IPv6 expansion via Pydantic model configuration.
-  6. `SessionReportService` ([`cyguide/engine/reporter.py`](../../cyguide/engine/reporter.py)): Multi-format forensic reporting, Markdown tables, Mermaid attack flow graphs, and stat summaries.
-  7. `ActionTimelineRepository` ([`cyguide/engine/timeline.py`](../../cyguide/engine/timeline.py)): Append-only action event logs, tab state restoration, and timeline replay queries using public `store.connection()`.
-  8. `WorkspaceContextBuilder` ([`cyguide/engine/context_builder.py`](../../cyguide/engine/context_builder.py)): Point-in-time context compilation using `ActionGateway` variable resolution.
-  9. `DiagnosticEngine` ([`cyguide/engine/diagnostics.py`](../../cyguide/engine/diagnostics.py)): Pluggable probe registry for system, database, security toolchain, and AI connectivity.
+  1. `ExecutionSession` ([`cyguide/engine/execution_session.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/execution_session.py)): Subprocess lifecycle, interactive terminal suspension, disk log spooling, atomic session eviction (`evict_session`), typed pub/sub event streaming (`subscribe`), and encapsulated job query interfaces (`get_active_jobs_count`, `get_session_active_jobs`).
+  2. `ExplanationTutor` ([`cyguide/pedagogy/explainer.py`](../../cyguide/pedagogy/explainer.py)): Multi-key cloud fallbacks, cooldown tracking, prompt boundary sanitization, deep scan context encapsulation (`explain_scan`, `stream_scan`, `strip_scanner_noise`), and uniform `ProviderAdapter` streaming with local Ollama failover.
+  3. `ActionGateway` ([`cyguide/engine/gateway.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/gateway.py)): Security boundary policy enforcement, cloud metadata SSRF defense (`BLOCKED_TARGETS`), tool manifest validation, and centralized variable resolution.
+  4. `WorkspaceRepository` ([`cyguide/coordination/workspace_repository.py`](../../cyguide/coordination/workspace_repository.py)): Workspace and session CRUD, forensic read-only locking, atomic job cleanup delegation, and high-leverage batch operations (`move_sessions`, `batch_delete` with `SYSTEM` workspace guards).
+  5. Declarative `BaseFinding` Canonicalization ([`cyguide/schemas/base.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/schemas/base.py)): Automatic whitespace trimming, lowercase normalizations, and IPv6 expansion via Pydantic model configuration.
+  6. `SessionReportService` ([`cyguide/coordination/reporter.py`](../../cyguide/coordination/reporter.py)): Multi-format forensic reporting, Markdown tables, Mermaid attack flow graphs, and stat summaries.
+  7. `ActionTimelineRepository` ([`cyguide/engine/timeline.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/timeline.py)): Append-only action event logs, tab state restoration, and timeline replay queries using public `store.connection()`.
+  8. `WorkspaceContextBuilder` ([`cyguide/pedagogy/context_builder.py`](../../cyguide/pedagogy/context_builder.py)): Point-in-time context compilation using `ActionGateway` variable resolution.
+  9. `DiagnosticEngine` ([`cyguide/coordination/diagnostics.py`](../../cyguide/coordination/diagnostics.py)): Pluggable probe registry for system, database, security toolchain, and AI connectivity.
   10. `PreferencesStore` ([`cyguide/common/preferences.py`](../../cyguide/common/preferences.py)): Atomic `0o600` filesystem persistence for settings, active API key profile switching, and operator scratchpad note-taking.
 * **Consequences**: Drastic reduction in cognitive load and high locality of change. Adding new features, security tools, or AI models requires zero modifications to core orchestration pipelines.
 
@@ -558,17 +576,17 @@ In addition to the CLI command (`cyg doctor`), the active TUI surfaces a live in
 
 ### ADR-15: Graph Analytics, Attack Paths & Blast Radius Engine
 * **Context**: Operators and autonomous agents navigating large discovery graphs needed to compute reachable targets, minimal exploit paths, and blast radius without round-tripping through heavy external database plugins.
-* **Decision**: Implement `GraphAnalyticsEngine` ([`cyguide/engine/graph_analytics.py`](../../cyguide/engine/graph_analytics.py)) operating over standard in-memory projections of `GraphStore` nodes and edges. Provides deterministic BFS shortest attack path resolution, multi-hop blast radius computation, critical asset tagging, and standard `networkx.DiGraph` conversions for research graph libraries.
+* **Decision**: Implement `GraphAnalyticsEngine` ([`cyguide/engine/graph_analytics.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/graph_analytics.py)) operating over standard in-memory projections of `GraphStore` nodes and edges. Provides deterministic BFS shortest attack path resolution, multi-hop blast radius computation, critical asset tagging, and standard `networkx.DiGraph` conversions for research graph libraries.
 * **Consequences**: Zero external heavy graph database dependencies, deterministic sub-millisecond path traversals, and native integration into `PowerWorkspaceFacade.get_graph_analytics(session_id)`.
 
 ### ADR-16: Declarative CIDR Engagement Scope Boundaries
 * **Context**: Penetration testing engagements and CTF exercises require strict network scope boundaries. Unchecked tool execution or rogue autonomous agent runs could inadvertently scan out-of-scope enterprise subnets or public Internet ranges.
-* **Decision**: Integrate declarative CIDR scope enforcement directly into `ActionGateway` ([`cyguide/engine/gateway.py`](../../cyguide/engine/gateway.py)). Allows defining allowed subnets via `set_allowed_cidrs([ipaddress.ip_network(...)])`, automatically validating all target entities, raw CLI flags, and finding PIK addresses before process dispatch.
+* **Decision**: Integrate declarative CIDR scope enforcement directly into `ActionGateway` ([`cyguide/engine/gateway.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/gateway.py)). Allows defining allowed subnets via `set_allowed_cidrs([ipaddress.ip_network(...)])`, automatically validating all target entities, raw CLI flags, and finding PIK addresses before process dispatch.
 * **Consequences**: Guarantees zero out-of-scope scanning by raising `ScopeViolationError` at the gateway boundary before any process or network packet is spawned.
 
 ### ADR-17: High-Throughput Batch Graph Ingestion & SQLite Conflict Resolution
 * **Context**: Ingestion of high-volume tool findings (e.g. 10,000 ffuf endpoints or nuclei alerts) via individual sequential `upsert_finding()` calls caused $O(N)$ database round-trips, transaction locking, and degraded throughput (~3,200 findings/sec).
-* **Decision**: Implement `upsert_findings_batch` in `GraphStore` ([`cyguide/engine/store.py`](../../cyguide/engine/store.py)). Gathers candidate IDs, executes chunked `SELECT ... WHERE id IN (...)` in blocks of 500, performs in-memory dictionary merges in Python, and updates all nodes via a single `executemany` with `INSERT INTO nodes ... ON CONFLICT(session_id, id) DO UPDATE SET data_json = excluded.data_json`. Deduplicates parent/association stub creation and batches event log inserts.
+* **Decision**: Implement `upsert_findings_batch` in `GraphStore` ([`cyguide/engine/store.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/store.py)). Gathers candidate IDs, executes chunked `SELECT ... WHERE id IN (...)` in blocks of 500, performs in-memory dictionary merges in Python, and updates all nodes via a single `executemany` with `INSERT INTO nodes ... ON CONFLICT(session_id, id) DO UPDATE SET data_json = excluded.data_json`. Deduplicates parent/association stub creation and batches event log inserts.
 * **Consequences**: Elevated storage ingestion throughput to 17,343 findings/second (5.4x - 18.4x speedup), zero database lock contention, and full atomic consistency.
 
 ### ADR-18: High-Performance Fluid Panes, Sidebar Geometry & Write-Behind Layout Optimization
@@ -583,14 +601,14 @@ In addition to the CLI command (`cyg doctor`), the active TUI surfaces a live in
 
 ### ADR-19: High-Leverage Mathematical & Algorithmic Primitives
 * **Context**: Critical subsystems across security policy validation, streaming text ingestion, prompt budgeting, graph topology analytics, entity clustering, and graph storage exhibited scaling bottlenecks ($O(N)$ CIDR linear scan, regex catastrophic backtracking in ANSI stripping, greedy prompt token overflows, unbounded graph queries, and quadratic Jaccard comparisons).
-* **Decision**: Consolidate foundational mathematical data structures into a unified deep algorithmic module ([`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py)) and integrate parsing directly into common text utilities ([`cyguide/common/__init__.py`](../../cyguide/common/__init__.py)):
-  1. **Patricia Radix Trie (`IPRadixTrie`)** ([`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py)): Binary bitwise Radix Trie providing sub-microsecond $O(W)$ prefix matching ($W \le 32$ for IPv4, $W \le 128$ for IPv6), elevating SSRF gating throughput to 2.6M - 6.7M ops/sec.
+* **Decision**: Consolidate foundational mathematical data structures into a unified deep algorithmic module ([`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py)) and integrate parsing directly into common text utilities ([`cyguide/common/__init__.py`](../../cyguide/common/__init__.py)):
+  1. **Patricia Radix Trie (`IPRadixTrie`)** ([`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py)): Binary bitwise Radix Trie providing sub-microsecond $O(W)$ prefix matching ($W \le 32$ for IPv4, $W \le 128$ for IPv6), elevating SSRF gating throughput to 2.6M - 6.7M ops/sec.
   2. **Table-Driven DFA ANSI Parser (`strip_ansi` / `dfa_strip_ansi`)** ([`cyguide/common/__init__.py`](../../cyguide/common/__init__.py)): ECMA-48 state machine with zero regex engine invocations, 100% immune to catastrophic backtracking and ReDoS.
-  3. **0/1 Knapsack Context Optimizer (`knapsack_01`)** ([`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py)): Dynamic programming solver with $O(N \cdot W)$ complexity and state backtracking, replacing naive greedy truncation with mathematically optimal finding utility under LLM token constraints.
-  4. **Probabilistic Query Pre-Filter (`BloomFilter`)** ([`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py)): Optimal counting & standard Bloom filter with optimal bit allocation ($m = -n \ln p / (\ln 2)^2$) and $k$ independent hash projections, pre-filtering known node IDs in `GraphStore` to bypass SQLite `SELECT ... WHERE id IN (...)` round-trips with zero false negatives.
-  5. **Disjoint-Set Union (`DisjointSet`)** ([`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py)): DSU with two-pass path compression and union-by-rank with deterministic tie-breaking in $O(\alpha(N))$ amortized time.
-  6. **Locality-Sensitive Hashing (`MinHash`)** ([`cyguide/common/algorithms.py`](../../cyguide/common/algorithms.py)): Universal hash family over Mersenne prime $2^{61}-1$ for fast $O(K)$ Jaccard similarity estimation across banner and endpoint token streams.
-  7. **Topology & Centrality Engine (`GraphAnalyticsEngine`)** ([`cyguide/engine/graph_analytics.py`](../../cyguide/engine/graph_analytics.py)): Brandes' $O(V \cdot E)$ betweenness centrality and Tarjan's $O(V + E)$ strongly connected components (SCC), vertically integrated into `PowerWorkspaceFacade` (`get_critical_pivot_nodes`, `get_cyclic_attack_chains`).
+  3. **0/1 Knapsack Context Optimizer (`knapsack_01`)** ([`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py)): Dynamic programming solver with $O(N \cdot W)$ complexity and state backtracking, replacing naive greedy truncation with mathematically optimal finding utility under LLM token constraints.
+  4. **Probabilistic Query Pre-Filter (`BloomFilter`)** ([`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py)): Optimal counting & standard Bloom filter with optimal bit allocation ($m = -n \ln p / (\ln 2)^2$) and $k$ independent hash projections, pre-filtering known node IDs in `GraphStore` to bypass SQLite `SELECT ... WHERE id IN (...)` round-trips with zero false negatives.
+  5. **Disjoint-Set Union (`DisjointSet`)** ([`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py)): DSU with two-pass path compression and union-by-rank with deterministic tie-breaking in $O(\alpha(N))$ amortized time.
+  6. **Locality-Sensitive Hashing (`MinHash`)** ([`cyguide/common/algorithms.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/common/algorithms.py)): Universal hash family over Mersenne prime $2^{61}-1$ for fast $O(K)$ Jaccard similarity estimation across banner and endpoint token streams.
+  7. **Topology & Centrality Engine (`GraphAnalyticsEngine`)** ([`cyguide/engine/graph_analytics.py`](https://github.com/h45-labs/cyguide/blob/v1.11.0/cyguide/engine/graph_analytics.py)): Brandes' $O(V \cdot E)$ betweenness centrality and Tarjan's $O(V + E)$ strongly connected components (SCC), vertically integrated into `PowerWorkspaceFacade` (`get_critical_pivot_nodes`, `get_cyclic_attack_chains`).
 * **Key Design Decisions**:
   - **Rollout Sequence (Concurrency of Core Primitives)**: Phase 1 (Pure Math Core & Bitwise Trie SSRF defense) and Phase 2 (Table-Driven DFA ANSI parsing) were deployed concurrently. Pure algorithmic math modules in `cyguide/common/` have zero external dependencies, allowing them to harden the security perimeter (`ActionGateway`) while simultaneously eliminating catastrophic backtracking from high-velocity stdout streams (`TerminalStreamPane`) without regressions.
   - **Graph Intelligence Cadence (Lazy On-Demand Execution)**: Graph analytics (Brandes' betweenness centrality, Tarjan's SCC, attack paths, and transitive closure) are evaluated **lazily on demand** when requested via `PowerWorkspaceFacade.get_graph_analytics(session_id)` or UI graph views, rather than eagerly on every finding batch upsert. This completely shields the high-throughput ingestion pipeline (~27,500 findings/sec) from $O(V \cdot E)$ CPU spikes during active scanning while executing in sub-10ms latency when viewed by an operator.
@@ -644,7 +662,7 @@ To prevent directory pollution and support multi-user and multi-tenant environme
 
 ## 13. Resilient Multi-Provider AI Fallback Engine
 
-Learning Mode and AI explainers feature a multi-tiered fallback architecture managed by `ExplanationTutor` in [`cyguide/engine/explainer.py`](../../cyguide/engine/explainer.py):
+Learning Mode and AI explainers feature a multi-tiered fallback architecture managed by `ExplanationTutor` in [`cyguide/pedagogy/explainer.py`](../../cyguide/pedagogy/explainer.py):
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -704,10 +722,10 @@ CyGuide implements strict defense-in-depth controls across process execution, ne
 
 ### 16.1. Subprocess Isolation & Secret Scrubbing
 * **Non-Shell Execution**: All security tools are spawned directly via `asyncio.create_subprocess_exec` argument vectors rather than shell string interpolation (`shell=True`), preventing arbitrary command injection.
-* **Environment Sanitization**: [`sanitize_subprocess_env()`](../../cyguide/engine/executor.py) scrubs all sensitive API keys (`CYGUIDE_*`, `OPENAI_*`, `ANTHROPIC_*`, `GROQ_*`, `DEEPSEEK_*`, `PERPLEXITY_*`, `HUGGINGFACE_*`, etc.) and system credentials (`AWS_*`, `GITHUB_*`, `VAULT_TOKEN`, `SSH_PRIVATE_KEY`) so child processes never inherit operator secrets.
+* **Environment Sanitization**: `sanitize_subprocess_env()` (`ether.core.executor`) scrubs all sensitive API keys (`CYGUIDE_*`, `OPENAI_*`, `ANTHROPIC_*`, `GROQ_*`, `DEEPSEEK_*`, `PERPLEXITY_*`, `HUGGINGFACE_*`, etc.) and system credentials (`AWS_*`, `GITHUB_*`, `VAULT_TOKEN`, `SSH_PRIVATE_KEY`) so child processes never inherit operator secrets.
 
 ### 16.2. Link-Local & Cloud Metadata SSRF Gating
-* **Destination Policy**: [`ActionGateway`](../../cyguide/engine/gateway.py) validates all target entities and raw CLI flags against `BLOCKED_TARGETS`.
+* **Destination Policy**: `ActionGateway` (`ether.gateway.gate`) validates all target entities and raw CLI flags against `BLOCKED_TARGETS`.
 * **Covered Metadata Endpoints**: Enforces comprehensive blocking across:
   - IPv4 Link-Local subnet (`169.254.0.0/16`) covering AWS, Azure (`169.254.169.250`), GCP, DigitalOcean, and Oracle Cloud metadata.
   - AWS IMDSv2 IPv6 Link-Local (`fd00:ec2::254`).
@@ -719,7 +737,7 @@ CyGuide implements strict defense-in-depth controls across process execution, ne
 * **Engagement Boundaries**: In addition to blocking cloud metadata, `ActionGateway` allows operators and automated workflows to define strict allowed scope networks (`allowed_cidrs`).
 * **Multi-Target Invariant Validation**: Before dispatching commands, the gateway inspects:
   - Selected target entity nodes and their Primary Identity Keys (IPs, URLs, hostnames).
-  - Explicit raw CLI arguments and flags (`raw_flags`) for IP candidates.
+  - Explicit CLI argument tokens (`flags`) for IP candidates.
   - Target findings resolved from context variables.
 * Any target resolving outside the configured CIDR boundary raises `ScopeViolationError` with clear diagnostic feedback, preventing accidental scope escapes.
 
@@ -741,6 +759,6 @@ CyGuide implements strict defense-in-depth controls across process execution, ne
 
 * **[Database Architecture & Storage Specification (`docs/developer/DATABASE.md`)](DATABASE.md)**: Full DDL schemas, ER diagrams, PIK formulas, auto-wiring mechanics, and query recipes.
 * **[Schema Registry (`docs/developer/SCHEMA_REGISTRY.md`)](SCHEMA_REGISTRY.md)**: The standard finding schema vocabulary and PIK declarations.
-* **[Project Roadmap & Progress Tracker (`docs/developer/ROADMAP.md`)](ROADMAP.md)**: Feature checklist, implementation phases, and development history.
+* **[Project Roadmap (`docs/developer/ROADMAP.md`)](ROADMAP.md)**: Strategic outcomes and historical planning context.
 * **[User Manual (`docs/user/USER_MANUAL.md`)](../user/USER_MANUAL.md)**: Operating instructions, hotkeys, and CLI reference.
 * **[Contributing Guide (`docs/user/CONTRIBUTING.md`)](../user/CONTRIBUTING.md)**: Plugin contract, implementation patterns, tiered protection rules, and test verification.

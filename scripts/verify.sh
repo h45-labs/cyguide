@@ -21,8 +21,7 @@ $PYTEST_BIN -m tier0 -q
 echo -e "\n--- 2. Running Complete Test Suite (pytest) ---"
 $PYTEST_BIN
 
-echo -e "\n--- 3. Validating & Generating Schema Registry ---"
-$PYTHON_BIN scripts/generate_schema_registry.py
+echo -e "\n--- 3. Checking Schema Registry ---"
 $PYTHON_BIN scripts/generate_schema_registry.py --check
 
 if command -v ruff &> /dev/null; then
