@@ -14,7 +14,7 @@ Use a single GitHub roadmap issue to link actionable work, prerequisites and ver
 
 ## Migration and release criteria
 
-**Compatibility before integration.** [Ether #204](https://github.com/h45-labs/ether/issues/204) established the SDK contract. Recheck the [invocation tests](#invocation-tests) after changing either mode. Use [#48](https://github.com/h45-labs/cyguide/issues/48) to isolate version-sensitive calls and supply a candidate for [Ether #205](https://github.com/h45-labs/ether/issues/205). Verify that candidate against the built wheel before closing the migration. Unrelated Ether milestones can proceed independently.
+**Compatibility before integration.** [Ether #204](https://github.com/h45-labs/ether/issues/204) established the SDK contract. Recheck the [invocation tests](#invocation-tests) after changing either mode. Use the [#48 candidate](#ether-wheel-handoff) for [Ether #205](https://github.com/h45-labs/ether/issues/205). Verify the same candidate before closing the migration. Unrelated Ether milestones can proceed independently.
 
 1. **Integrate the engine split.** Preserve the existing refactor. Reconcile upstream workflows, verify a clean wheel install and prove argument handling across both modes. Test missing learning metadata explicitly. See [#47](https://github.com/h45-labs/cyguide/issues/47) and [#41](https://github.com/h45-labs/cyguide/issues/41).
 2. **Separate courses from the registry.** Demonstrate two providers and a tool-free lesson. Establish the evidence policy before collecting examination data. See [#42](https://github.com/h45-labs/cyguide/issues/42) and [#43](https://github.com/h45-labs/cyguide/issues/43).
@@ -24,9 +24,35 @@ Preserve existing workbench behavior. Revisit PTY support after upstream verific
 
 ### Invocation tests
 
-For [#41](https://github.com/h45-labs/cyguide/issues/41), run `.venv/bin/python -m pytest -q tests/integration/test_invocation_contract.py` from CyGuide with the candidate Ether wheel installed. The [fixture](../../tests/integration/test_invocation_contract.py) registers a synthetic formatter and intercepts process creation. It checks repeated flags, quoted whitespace, Unicode and rejection of a manifest without an adapter in Learning and Power modes.
+For [#41](https://github.com/h45-labs/cyguide/issues/41), run `.venv/bin/python -m pytest -q tests/integration/test_invocation_contract.py` from CyGuide with the candidate Ether wheel installed. The [fixture](../../tests/integration/conftest.py) registers a synthetic formatter and intercepts process creation. It checks repeated flags, quoted whitespace, Unicode and rejection of a manifest without an adapter in Learning and Power modes.
 
 The migration branch passed these tests on Python 3.12.12 with `ether-core` 0.1.5 built from [Ether dev at 2cf3bfe](https://github.com/h45-labs/ether/commit/2cf3bfeb101def1d4a27280608e0710ced79ec2f) (wheel SHA-256 `504bde5fff1cd45cfe8df1ba06b7770eef2c1f92901fd81007c00ebe73365d86`). The locked 0.1.4 dependency also passed using quoted text because that release flattens argument lists. Retest with the exact wheel for [Ether #205](https://github.com/h45-labs/ether/issues/205). These checks cover registered tool submissions. Examination policy and clean installation remain separate checks under [#43](https://github.com/h45-labs/cyguide/issues/43) and [#47](https://github.com/h45-labs/cyguide/issues/47).
+
+### Ether wheel handoff
+
+For [#48](https://github.com/h45-labs/cyguide/issues/48), use CyGuide revision `dadbe9a6a4aa814977842d5ea3507010a9f7d968` on `refactor/rebase-on-ether-core` and the Ether revision above. See the [integration boundary](ARCHITECTURE.md#ether-integration-boundary) for import exceptions and the [recovery fixture](../../tests/integration/test_evidence_recovery.py) for session checks. The local CyGuide 1.11.0 candidate wheel had SHA-256 `3dff03500f78b4c6305c66f1eddd4bf8209894ac5be86be22c4ffb9f595b8ac8`. All 55 packaged Python files matched the candidate. Record new digests when rebuilding.
+
+From the candidate checkout, set `ETHER_WHEEL` to the absolute path of the verified 0.1.5 wheel. The following commands copy only the fixtures into an isolated test directory.
+
+```sh
+mkdir -p .scratch
+proof=$(mktemp -d "$PWD/.scratch/ether205.XXXXXX")
+uv build --wheel --out-dir "$proof/dist"
+uv venv --python 3.12 "$proof/env"
+uv pip install --python "$proof/env/bin/python" "$ETHER_WHEEL" "$proof"/dist/*.whl pytest==9.2.0 pytest-asyncio==1.5.0
+mkdir "$proof/fixtures" "$proof/home"
+cp tests/integration/conftest.py tests/integration/test_invocation_contract.py \
+   tests/integration/test_evidence_recovery.py tests/unit/coordination/test_discovery.py "$proof/fixtures/"
+cd "$proof/fixtures"
+printf '[pytest]\nasyncio_default_fixture_loop_scope = function\nmarkers = fast\n' > pytest.ini
+export HOME="$proof/home" CYGUIDE_DATA_DIR="$proof/home/.cyguide"
+"$proof/env/bin/python" -I -c 'import cyguide, ether; print(cyguide.__file__, ether.__file__); assert hasattr(ether.Ether, "recover_action_evidence")'
+"$proof/env/bin/python" -I -m pytest -q
+```
+
+The tested wheel produced 19 passes and zero skips. Both packages loaded from the isolated environment. The fixtures intercept process creation and exercise preflight refusal, authorization, cancellation, exact arguments, output capture and recovery in a fresh process. Capture is opt-in. The locked 0.1.4 package lacks the required SDK features and skips eight checks. Older builds marked 0.1.5 may also lack recovery.
+
+The migration suite still has 17 baseline failures in preflight, Learning and catalog tests. Track these and workflow reconciliation under [#47](https://github.com/h45-labs/cyguide/issues/47). [Ether #205](https://github.com/h45-labs/ether/issues/205) owns integrated wheel verification. The local candidate does not establish published package support or examination policy.
 
 ## Historical planning snapshot
 
