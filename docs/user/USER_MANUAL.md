@@ -233,6 +233,40 @@ The prompt supports dual execution modes:
 
 ## 3. Learning Mode: Guided Curriculum
 
+### Provider courses
+
+Open one or more local provider files with `cyg courses FILE...`. From a source checkout, try the following command.
+
+```bash
+uv run cyg courses examples/courses/atlas.json examples/courses/birch.json
+```
+
+Providers can share a plain UTF-8 JSON file with learners. Try the [Atlas College](../../examples/courses/atlas.json) and [Birch Institute](../../examples/courses/birch.json) examples. They use the same course title and IDs, but each teaches the lessons in a different order.
+
+Use **P** to switch provider and **C** to switch course. Move through lessons with **←** and **→**. **Esc** closes the reader. Switching back restores your last lesson in each course while the reader is open. Positions are private to this reader session and disappear when you close it.
+
+A provider file can contain a single lesson.
+
+```json
+{
+  "id": "library",
+  "name": "Library workshop",
+  "courses": [{
+    "id": "records",
+    "title": "Reading records",
+    "lessons": [{
+      "id": "timestamps",
+      "title": "Compare two times",
+      "body": "Two records show 09:00 and 10:00. What must you know before you can say which came first?"
+    }]
+  }]
+}
+```
+
+Use unique provider IDs across files, unique course IDs within a provider, and unique lesson IDs within a course. Start IDs with an ASCII letter or digit. Further characters may also include dots, underscores and hyphens. The order of the arrays determines the reading order. Each lesson can list optional tool names, for example `"tools": ["formatter"]`. They appear as references only. Lessons stay readable without tools or recipes. The reader displays plain text and never runs commands, submits work or assigns grades.
+
+### Local tool catalog
+
 Press `Ctrl+L` from the Dashboard to switch to Learning Mode.
 
 <p align="center">

@@ -1,0 +1,22 @@
+{
+  "id": "birch",
+  "name": "Birch Institute",
+  "courses": [
+    {
+      "id": "foundations",
+      "title": "Reading event logs",
+      "lessons": [
+        {
+          "id": "compare",
+          "title": "Compare time zones",
+          "body": "One log records an event at 08:00 UTC. A second shows 10:00 UTC+02:00. Convert both timestamps to UTC. What can you conclude about their order?"
+        },
+        {
+          "id": "observe",
+          "title": "Notice missing context",
+          "body": "A third log shows only 10:00. List the information you need before adding it to the timeline."
+        }
+      ]
+    }
+  ]
+}
