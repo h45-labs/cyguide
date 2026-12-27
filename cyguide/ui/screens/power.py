@@ -29,6 +29,7 @@ from textual.widgets import (
 from cyguide.common import CTF_FLAG_RE
 from cyguide.common.preferences import PreferencesStore
 from cyguide.coordination.power_facade import send_desktop_notification
+from cyguide.coordination.session import action_flags, display_command
 from cyguide.paths import get_default_exports_dir, get_default_reports_dir
 from cyguide.ui.dialogs import RenameDialog
 from cyguide.ui.widgets.markdown import render_markdown
@@ -512,14 +513,7 @@ class PowerModeScreen(Screen):
             job_log = self.query_one(f"#log_{tab_id}", RichLog)
 
             params = action.get("params", {})
-            raw_flags = (params.get("raw_flags") or "").strip()
-
-            if raw_flags.startswith(tool_name):
-                cmd_display = raw_flags
-            elif raw_flags:
-                cmd_display = f"{tool_name} {raw_flags}"
-            else:
-                cmd_display = tool_name
+            cmd_display = display_command(tool_name, params)
 
             job_log.write(
                 Text.from_markup(f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(cmd_display)}[/]\n")
@@ -563,13 +557,7 @@ class PowerModeScreen(Screen):
 
             if action:
                 params = action.params or {}
-                raw_flags = (params.get("raw_flags") or "").strip()
-                if raw_flags.startswith(tool_name):
-                    cmd_display = raw_flags
-                elif raw_flags:
-                    cmd_display = f"{tool_name} {raw_flags}"
-                else:
-                    cmd_display = tool_name
+                cmd_display = display_command(tool_name, params)
             else:
                 cmd_display = tool_name
 
@@ -808,13 +796,7 @@ class PowerModeScreen(Screen):
 
             if action:
                 params = action.params or {}
-                raw_flags = (params.get("raw_flags") or "").strip()
-                if raw_flags.startswith(tool_name):
-                    cmd_display = raw_flags
-                elif raw_flags:
-                    cmd_display = f"{tool_name} {raw_flags}"
-                else:
-                    cmd_display = tool_name
+                cmd_display = display_command(tool_name, params)
             else:
                 cmd_display = tool_name
 
@@ -901,17 +883,22 @@ class PowerModeScreen(Screen):
             )
             return
 
-        palette = self.query_one("#command_palette", CommandPalette)
         tool_name = event.tool_name
         expanded_params = event.expanded_params
 
+        explicit_shell = event.is_manual_shell
         action = ActionRequest(
             session_id=UUID(self.active_session_id),
             tool_name=tool_name,
             target_entity_id=self.selected_node_id,
-            params={"raw_flags": " ".join(expanded_params)},
+            params={
+                "flags": " ".join(expanded_params)
+                if explicit_shell
+                else action_flags(expanded_params)
+            },
+            caller=getattr(self.app, "local_caller", None),
             triggered_by=ActionSource.USER,
-            is_explicit_shell=event.is_manual_shell or palette.shell_locked,
+            is_explicit_shell=explicit_shell,
         )
 
         is_builtin = tool_name in ["cd", "clear", "?", "help"]
@@ -1009,8 +996,7 @@ class PowerModeScreen(Screen):
         job_obj = self.app.power_facade.get_job(action.action_id)
         if job_obj:
             job_obj.tab_id = active_tab_id
-        params_str = " ".join(p for p in expanded_params if p).strip()
-        cmd_display = f"{tool_name} {params_str}".strip() if params_str else tool_name
+        cmd_display = display_command(tool_name, action.params)
         job_log.write(
             Text.from_markup(f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(cmd_display)}[/]\n")
         )

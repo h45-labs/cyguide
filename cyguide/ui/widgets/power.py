@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+import shlex
 from datetime import UTC, datetime
 from typing import Any, Dict, List
 
@@ -730,6 +731,12 @@ class CommandPalette(Vertical):
         tool_name = parts[0]
         params_str = clean_cmd[len(tool_name) :].strip()
 
+        try:
+            params = [params_str] if is_manual_shell else shlex.split(params_str)
+        except ValueError as exc:
+            self.notify(f"Invalid arguments: {exc}", severity="error")
+            return
+
         # Clear input and restore the active prefix (sticky mode)
         event.input.value = "! " if is_manual_shell and not self.shell_locked else "> "
         if self.shell_locked:
@@ -740,7 +747,7 @@ class CommandPalette(Vertical):
             self.Submitted(
                 clean_cmd,
                 tool_name,
-                [params_str],
+                params,
                 event.input,
                 is_manual_shell,
                 new_tab=self._force_new_tab,

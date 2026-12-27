@@ -184,6 +184,7 @@ from ether.registry.registry import ToolRegistry
 
 from cyguide.common.preferences import PreferencesStore
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
+from cyguide.coordination.session import local_caller
 from cyguide.paths import (
     get_default_checkpoints_dir,
     get_default_data_dir,
@@ -653,6 +654,7 @@ class CyGuideApp(App):
         # Setup Explainer
         self.reload_explainer()
 
+        self.local_caller = local_caller()
         self.power_facade = PowerWorkspaceFacade(self.store, self.executor, self.registry)
         self.power_facade.user_env = self.user_env
         self.power_facade.user_shell = self.user_shell
@@ -665,6 +667,7 @@ class CyGuideApp(App):
             store=self.store,
             registry=self.registry,
             execution=self.power_facade.execution,
+            caller=self.local_caller,
             explainer=getattr(self, "explainer", None),
             session_id=UUID(self.learning_session_id) if self.learning_session_id else None,
             workspace_id=UUID(self.learning_ws_id) if self.learning_ws_id else None,

@@ -20,6 +20,7 @@ from cyguide.cli.formatters import (
     print_table,
 )
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
+from cyguide.coordination.session import local_caller
 from cyguide.paths import get_default_checkpoints_dir
 from cyguide.pedagogy.lab_server import LabMockServer
 from cyguide.pedagogy.learning import LearningSession
@@ -34,6 +35,7 @@ def _create_learning_session(store, context: CliContext, ws_id, sess_id) -> Lear
         store=store,
         registry=registry,
         execution=facade.execution,
+        caller=local_caller(),
         session_id=sess_id,
         workspace_id=ws_id,
     )

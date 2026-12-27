@@ -254,3 +254,13 @@ async def test_reporter_backtick_command_escaping():
     report = await SessionReportService(store).generate_markdown_report(sess_id)
     assert "`` !echo `whoami` ``" in report
     await store.close()
+
+
+@pytest.mark.parametrize("flags", [[], ["--label", "192.0.2.10"]])
+def test_learning_report_retains_target_and_exact_arguments(flags):
+    action = {"tool_name": "formatter", "params": {"target": "192.0.2.10", "flags": flags}}
+    event = {"schema_type": "system.event", "action_payload": json.dumps(action)}
+    report = SessionReportService().render_markdown({"events": [event]})
+    assert "- **Target**: `192.0.2.10`" in report
+    expected = "formatter --label 192.0.2.10" if flags else "formatter"
+    assert f"- **Command**: `{expected}`" in report

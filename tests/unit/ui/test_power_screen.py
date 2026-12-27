@@ -552,8 +552,11 @@ async def test_handle_submission_validation_error_on_guide_tab():
             expanded_params=["-sV", "127.0.0.1"],
             input=MagicMock(),
         )
+        # A later mode change must never turn a queued tool request into a shell command.
+        screen.query_one(CommandPalette).shell_locked = True
         with patch.object(screen, "notify") as mock_notify:
             await screen._handle_submission(event)
+            assert not facade.validate_action.await_args.args[0].is_explicit_shell
             await pilot.pause()
 
             # Should create a new terminal tab for the error without throwing NoMatches
