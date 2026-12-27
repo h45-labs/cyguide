@@ -9,13 +9,14 @@ from ether.schemas.network import NetworkHost, NetworkService
 from ether.schemas.power import ActionRequest, ActionSource
 from ether.schemas.web import WebEndpoint
 
+from cyguide.coordination.ether.execution import local_caller
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
 from cyguide.coordination.reporter import SessionReportService
 from tests.fixtures.mock_tools import MockNmapAdapter
 
 
 @pytest.mark.asyncio
-async def test_full_session_lifecycle_and_portability(tmp_path):
+async def test_full_session_lifecycle_and_portability(tmp_path, formatter):
     """
     Integration test:
     1. Initialize Workspace & Session via PowerWorkspaceFacade.
@@ -24,6 +25,9 @@ async def test_full_session_lifecycle_and_portability(tmp_path):
     4. Validate Markdown structure (Mermaid diagrams, finding counts).
     5. Import into a fresh, isolated database and verify 100% graph restoration.
     """
+    _, launch = formatter
+    launch.return_value.stdout.read.side_effect = [b"service: 80/tcp open http\n", b""]
+
     # 1. Source System Setup
     src_db_path = tmp_path / "source_env.db"
     src_store = GraphStore(str(src_db_path))
@@ -76,10 +80,11 @@ async def test_full_session_lifecycle_and_portability(tmp_path):
     # 4. Execute Action through Facade with background completion wait
     target_node_id = src_store.generate_node_id(target_host.schema_type, target_host.pik)
     action = ActionRequest(
+        caller=local_caller(),
         session_id=session_id,
         tool_name="mock_nmap",
         target_entity_id=target_node_id,
-        params={"raw_flags": "-sV -p 80"},
+        params={"flags": []},
         triggered_by=ActionSource.USER,
     )
 
@@ -96,6 +101,7 @@ async def test_full_session_lifecycle_and_portability(tmp_path):
     await facade.submit_action(action, on_output=on_output, on_complete=on_complete)
     await asyncio.wait_for(done_event.wait(), timeout=5.0)
     assert len(output_lines) > 0
+    launch.assert_awaited_once()
 
     # 5. Export to .db and Markdown
     export_db_file = tmp_path / "recon_export.db"

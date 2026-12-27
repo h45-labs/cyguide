@@ -178,13 +178,11 @@ class CyGuideCommandPalette(CommandPalette):
 import subprocess
 from typing import Any, Dict, List, Optional
 
-from ether.core.executor import Executor
-from ether.graph.store import GraphStore
-from ether.registry.registry import ToolRegistry
-
 from cyguide.common.preferences import PreferencesStore
+from cyguide.coordination.ether.discovery import load_registry, tool_names
+from cyguide.coordination.ether.execution import local_caller
+from cyguide.coordination.ether.persistence import initialized_store, learning_sandbox
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
-from cyguide.coordination.session import local_caller
 from cyguide.paths import (
     get_default_checkpoints_dir,
     get_default_data_dir,
@@ -630,8 +628,7 @@ class CyGuideApp(App):
 
         self.learning_mode_tool = "nmap"  # Default
         # 1. Initialize Engines
-        self.registry = ToolRegistry(tools_dir=self.tools_dir)
-        self.registry.load_tools()
+        self.registry = load_registry(self.tools_dir)
 
         # Initial tool health check and start real-time periodic watcher (2s interval)
         self.check_and_update_tool_health()
@@ -640,22 +637,20 @@ class CyGuideApp(App):
                 2.0, self.check_and_update_tool_health, name="tool_health_watcher"
             )
 
-        self.store = GraphStore(self.db_path)
-        await self.store.initialize()
+        self.store = await initialized_store(self.db_path)
 
         # Ensure singleton Learning Sandbox exists
         (
             self.learning_ws_id,
             self.learning_session_id,
-        ) = await self.store.get_or_create_learning_sandbox()
-
-        self.executor = Executor(self.store)
+        ) = await learning_sandbox(self.store)
 
         # Setup Explainer
         self.reload_explainer()
 
         self.local_caller = local_caller()
-        self.power_facade = PowerWorkspaceFacade(self.store, self.executor, self.registry)
+        self.power_facade = PowerWorkspaceFacade.for_store(self.store, self.registry)
+        self.executor = self.power_facade.executor
         self.power_facade.user_env = self.user_env
         self.power_facade.user_shell = self.user_shell
         self.workspace_repo = self.power_facade.workspaces
@@ -681,7 +676,7 @@ class CyGuideApp(App):
             "workbench",
             "Workbench UI mounted and ready",
             db=str(self.db_path),
-            tools_count=len(getattr(self.registry, "tools", {})),
+            tools_count=len(tool_names(self.registry)),
         )
         if not self.animations_enabled:
             self.add_class("no-animations")
@@ -748,12 +743,11 @@ class CyGuideApp(App):
 
     def reload_registry(self) -> None:
         """Reload the tool registry if tools_dir changed."""
-        self.registry = ToolRegistry(tools_dir=self.tools_dir)
-        self.registry.load_tools()
+        self.registry = load_registry(self.tools_dir)
         if hasattr(self, "power_facade") and self.power_facade is not None:
-            self.power_facade.registry = self.registry
+            self.power_facade.replace_registry(self.registry)
         if hasattr(self, "learning_session") and self.learning_session is not None:
-            self.learning_session.registry = self.registry
+            self.learning_session.replace_registry(self.registry)
         self._async_refresh_tool_health_cache()
 
     async def on_unmount(self) -> None:
@@ -832,47 +826,41 @@ class CyGuideApp(App):
         ):
             return
 
-        old_path = getattr(self, "db_path", None)
-        old_store = getattr(self, "store", None)
+        if new_db_path != ":memory:":
+            os.makedirs(os.path.dirname(os.path.abspath(new_db_path)), mode=0o700, exist_ok=True)
 
+        from cyguide.pedagogy.learning import LearningSession
+
+        new_store = await initialized_store(new_db_path)
         try:
-            if new_db_path != ":memory:":
-                db_dir = os.path.dirname(os.path.abspath(new_db_path))
-                if db_dir:
-                    os.makedirs(db_dir, exist_ok=True)
+            workspace, session = await learning_sandbox(new_store)
+            power = PowerWorkspaceFacade.for_store(new_store, self.registry)
+            learning = LearningSession(
+                new_store,
+                self.registry,
+                power.execution,
+                explainer=self.explainer,
+                session_id=UUID(session),
+                workspace_id=UUID(workspace),
+                caller=self.local_caller,
+            )
+            if self.learning_session.scan_in_progress or self.power_facade.get_active_jobs_count():
+                raise RuntimeError("Finish active jobs before switching databases.")
+        except BaseException:
+            await new_store.close()
+            raise
 
-            new_store = GraphStore(new_db_path)
-            await new_store.initialize()
-            new_ws_id, new_session_id = await new_store.get_or_create_learning_sandbox()
-
-            if old_store:
-                try:
-                    await old_store.close()
-                except Exception:
-                    pass
-
-            self.db_path = new_db_path
-            self.store = new_store
-            self.learning_ws_id = new_ws_id
-            self.learning_session_id = new_session_id
-
-            if hasattr(self, "executor") and self.executor:
-                self.executor.store = self.store
-
-            if hasattr(self, "power_facade") and self.power_facade:
-                self.power_facade.store = self.store
-
-            if hasattr(self, "learning_session") and self.learning_session:
-                self.learning_session.store = self.store
-                self.learning_session.session_id = UUID(new_session_id)
-                self.learning_session.workspace_id = UUID(new_ws_id)
-
-            self.save_settings({"db_path": new_db_path})
-        except Exception as e:
-            if old_store:
-                self.store = old_store
-                self.db_path = old_path
-            raise e
+        old_store, old_power = self.store, self.power_facade
+        self.db_path, self.store = new_db_path, new_store
+        self.learning_ws_id, self.learning_session_id = workspace, session
+        self.learning_session = learning
+        self.power_facade, self.executor = power, power.executor
+        self.workspace_repo = self.workspaces = power.workspaces
+        self.selected_session_id = self.selected_workspace_id = None
+        self.save_settings({"db_path": new_db_path})
+        await old_power.shutdown()
+        await old_power.executor.shutdown()
+        await old_store.close()
 
     def action_show_config_palette(self) -> None:
         """Open the Configuration modal dialog directly."""

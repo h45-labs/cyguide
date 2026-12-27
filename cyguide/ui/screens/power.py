@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 from uuid import UUID
 
-from ether.schemas.power import ActionRequest, ActionSource, JobStatus, JobStatusEnum
+from ether.schemas.power import JobStatus, JobStatusEnum
 from rich.markup import escape
 from rich.text import Text
 from textual import events, work
@@ -28,8 +28,9 @@ from textual.widgets import (
 
 from cyguide.common import CTF_FLAG_RE
 from cyguide.common.preferences import PreferencesStore
+from cyguide.coordination.ether.execution import power_action
 from cyguide.coordination.power_facade import send_desktop_notification
-from cyguide.coordination.session import action_flags, display_command
+from cyguide.coordination.session import display_command
 from cyguide.paths import get_default_exports_dir, get_default_reports_dir
 from cyguide.ui.dialogs import RenameDialog
 from cyguide.ui.widgets.markdown import render_markdown
@@ -884,24 +885,14 @@ class PowerModeScreen(Screen):
             return
 
         tool_name = event.tool_name
-        expanded_params = event.expanded_params
-
-        explicit_shell = event.is_manual_shell
-        action = ActionRequest(
-            session_id=UUID(self.active_session_id),
-            tool_name=tool_name,
-            target_entity_id=self.selected_node_id,
-            params={
-                "flags": " ".join(expanded_params)
-                if explicit_shell
-                else action_flags(expanded_params)
-            },
+        action = power_action(
+            session_id=self.active_session_id,
+            tool=tool_name,
+            entity_id=self.selected_node_id,
+            tokens=event.expanded_params,
             caller=getattr(self.app, "local_caller", None),
-            triggered_by=ActionSource.USER,
-            is_explicit_shell=explicit_shell,
+            explicit_shell=event.is_manual_shell,
         )
-
-        is_builtin = tool_name in ["cd", "clear", "?", "help"]
 
         if tool_name in ["?", "help"]:
             self.action_show_shortcuts()

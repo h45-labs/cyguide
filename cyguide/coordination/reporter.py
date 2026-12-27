@@ -7,7 +7,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
-from ether.graph.store import GraphStore
+from ether import GraphStore
 
 from cyguide.coordination.session import display_command
 

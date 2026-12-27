@@ -1,26 +1,21 @@
 import asyncio
-import shutil
 from typing import Dict, List, Optional
 
-from ether.registry.manifest import Manifest
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Input, Label, ListItem, ListView, Static
 
-from cyguide.pedagogy.learning import get_learning_recipes
+from cyguide.coordination.ether.discovery import (
+    Manifest,
+    get_learning_recipes,
+    is_installed,
+    learning_tools,
+)
 from cyguide.ui.widgets.markdown import CyGuideMarkdown, render_markdown
 
 _THEORY_MD_CACHE: Dict[str, CyGuideMarkdown] = {}
-_BINARY_PATH_CACHE: Dict[str, Optional[str]] = {}
-
-
-def _check_binary_available(binary_name: str) -> bool:
-    """Check binary availability with cached filesystem PATH resolution."""
-    if binary_name not in _BINARY_PATH_CACHE:
-        _BINARY_PATH_CACHE[binary_name] = shutil.which(binary_name)
-    return _BINARY_PATH_CACHE[binary_name] is not None
 
 
 def _get_tool_theory_markdown(manifest: Manifest) -> CyGuideMarkdown:
@@ -183,7 +178,7 @@ class ToolInspectorPane(Vertical):
             self.active_tool = name
             self.active_manifest = manifest
 
-            bin_ready = _check_binary_available(manifest.meta.binary)
+            bin_ready = is_installed(self.app.registry, name)
             status_text = "● Ready" if bin_ready else "○ Not in PATH"
             status_cls = "status_ready" if bin_ready else "status_missing"
 
@@ -388,48 +383,11 @@ class ToolBrowserScreen(Screen):
             categories: Dict[str, List[Dict]] = {}
             total_count = 0
 
-            for name in registry.list_tools():
-                tool_data = registry.get_tool(name)
-                manifest = tool_data["manifest"]
-
-                modes = getattr(manifest, "modes", None)
-                if modes is not None and not modes.get("learning"):
-                    continue
-
-                # Search filtering
-                match = (
-                    filter_text.lower() in name.lower()
-                    or filter_text.lower() in manifest.meta.one_line_summary.lower()
-                    or filter_text.lower() in manifest.meta.category.lower()
+            for name, manifest in learning_tools(registry, filter_text):
+                categories.setdefault(manifest.meta.category, []).append(
+                    {"name": name, "manifest": manifest}
                 )
-
-                # Also check recipes and flags
-                learning = getattr(manifest, "learning", None)
-                if not match and learning:
-                    for r in learning.recipes:
-                        flags_joined = (
-                            " ".join(r.flags).lower() if getattr(r, "flags", None) else ""
-                        )
-                        if (
-                            filter_text.lower() in r.name.lower()
-                            or filter_text.lower() in (r.description or "").lower()
-                            or filter_text.lower() in flags_joined
-                        ):
-                            match = True
-                            break
-                    if not match:
-                        for f in learning.flags:
-                            if (
-                                filter_text.lower() in f.get("flag", "").lower()
-                                or filter_text.lower() in f.get("explanation", "").lower()
-                            ):
-                                match = True
-                                break
-
-                if match:
-                    cat = manifest.meta.category
-                    categories.setdefault(cat, []).append({"name": name, "manifest": manifest})
-                    total_count += 1
+                total_count += 1
 
             self.query_one("#browser_stats_badge", Label).update(
                 f"{total_count} {'Tool' if total_count == 1 else 'Tools'} Available"

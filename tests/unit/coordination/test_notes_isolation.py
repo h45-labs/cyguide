@@ -69,7 +69,12 @@ async def test_learning_session_reset_never_touches_power_notes():
 
     # Learning notes must be empty
     assert await learning_session.get_notes() == ""
-    assert await store.get_notes("learning", str(learning_sess_id)) == ""
+    assert str(learning_session.session_id) != str(learning_sess_id)
+    assert await store.get_notes("learning", str(learning_session.session_id)) == ""
+    assert (
+        await store.get_notes("learning", str(learning_sess_id))
+        == "Student notes: Nmap timing templates -T0 to -T5."
+    )
 
     # Power Mode notes MUST remain completely intact
     assert (

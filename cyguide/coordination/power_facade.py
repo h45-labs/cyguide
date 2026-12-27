@@ -6,20 +6,23 @@ import shutil
 from typing import Any, Callable, Coroutine, Dict, List, Optional, Tuple
 from uuid import UUID
 
-from ether.core.executor import Executor, sanitize_subprocess_env
+from ether import (
+    ActionGateway,
+    ExecutionSession,
+    Executor,
+    GraphAnalyticsEngine,
+    GraphStore,
+    ToolRegistry,
+    sanitize_subprocess_env,
+)
 from ether.core.session import (
     CommandRunner,
-    ExecutionSession,
     TerminalSuspendContext,
 )
-from ether.gateway.gate import ActionGateway
 from ether.gateway.network import get_lhost_info
-from ether.gateway.preflight import PreflightReport, PreflightVerifier
-from ether.graph.analytics import GraphAnalyticsEngine
-from ether.graph.store import GraphStore
-from ether.registry.registry import ToolRegistry
 from ether.schemas.power import ActionRequest, JobStatus, JobStatusEnum, WorkspaceContext
 
+from cyguide.coordination.ether.discovery import Preflight, PreflightReport
 from cyguide.coordination.workspace_repository import WorkspaceRepository
 from cyguide.paths import get_action_log_path
 from cyguide.pedagogy.context_builder import WorkspaceContextBuilder
@@ -51,6 +54,16 @@ class PowerWorkspaceFacade:
     This is the primary API for the TUI and future agents. It orchestrates
     sessions, validates actions, manages tool execution, and builds workspace context.
     """
+
+    @classmethod
+    def for_store(cls, store: GraphStore, registry: ToolRegistry):
+        """Create a fresh supervisor bound to this store for its full lifetime."""
+        return cls(store, Executor(store), registry)
+
+    def replace_registry(self, registry: ToolRegistry) -> None:
+        """Keep discovery, validation and dispatch on the same set of registrations."""
+        self.registry = self.gateway.registry = self.execution.registry = registry
+        self.preflight_verifier = Preflight(registry)
 
     @staticmethod
     async def send_desktop_notification(title: str, message: str) -> None:
@@ -93,7 +106,7 @@ class PowerWorkspaceFacade:
         self.session_id: Optional[UUID] = None
         self.workspace_id: Optional[UUID] = None
         self.explainer: Optional[Any] = None
-        self.preflight_verifier = PreflightVerifier(registry=self.registry)
+        self.preflight_verifier = Preflight(registry=self.registry)
 
     def verify_preflight(
         self,
@@ -129,18 +142,6 @@ class PowerWorkspaceFacade:
     @property
     def store(self) -> GraphStore:
         return self._store
-
-    @store.setter
-    def store(self, new_store: GraphStore) -> None:
-        self._store = new_store
-        if hasattr(self, "workspaces"):
-            self.workspaces.store = new_store
-        if hasattr(self, "execution"):
-            self.execution.store = new_store
-        if hasattr(self, "gateway"):
-            self.gateway.store = new_store
-        if hasattr(self, "context_builder"):
-            self.context_builder.store = new_store
 
     def mark_job_closed(self, job_id: Any) -> None:
         """Mark a job as closed."""
@@ -365,7 +366,7 @@ class PowerWorkspaceFacade:
             except Exception:
                 pass
 
-    def get_active_jobs_count(self, session_id: str) -> int:
+    def get_active_jobs_count(self, session_id: Optional[str] = None) -> int:
         """Get count of active (running/queued) jobs for a session."""
         return self.execution.get_active_jobs_count(session_id)
 
@@ -398,7 +399,7 @@ class PowerWorkspaceFacade:
 
     async def stop_job(self, job_id: str) -> None:
         """Terminate a running job task via executor."""
-        await self.execution.runner.stop(str(job_id))
+        await self.kill_job(UUID(str(job_id)))
 
     def get_job_action(self, job_id: UUID) -> Optional[ActionRequest]:
         """Get the original ActionRequest for a job."""

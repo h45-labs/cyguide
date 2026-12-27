@@ -6,12 +6,12 @@ import re
 import shlex
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from ether.gateway.preflight import PreflightVerifier
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.widgets import Input, Label, Static
 
+from cyguide.coordination.ether.discovery import Preflight
 from cyguide.pedagogy.learning import RecipeBinding, ResolvedInvocation
 
 
@@ -74,7 +74,7 @@ class FlagEditor(Vertical):
 
         try:
             warning = self.query_one("#sudo_warning", Label)
-            quick_warn = PreflightVerifier.quick_check(self.tool_name, target, flags)
+            quick_warn = Preflight.quick_check(self.tool_name, target, flags)
             if quick_warn:
                 warning.update(quick_warn)
                 warning.styles.color = (

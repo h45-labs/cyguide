@@ -6,6 +6,7 @@ from ether.graph.store import GraphStore
 from ether.schemas.network import NetworkHost
 from ether.schemas.power import ActionRequest, ActionSource
 
+from cyguide.coordination.ether.execution import local_caller
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
 
 
@@ -35,14 +36,25 @@ async def test_facade_get_context_resolution():
     await store.close()
 
 
+def _empty_runner():
+    executor = MagicMock(spec=["run", "get_exit_code"])
+
+    async def fake_run(*args, **kwargs):
+        for item in ():
+            yield item
+
+    executor.run = fake_run
+    executor.get_exit_code.return_value = 0
+    return executor
+
+
 @pytest.mark.asyncio
 async def test_facade_submit_shell_action():
     from uuid import UUID
 
     store = GraphStore(":memory:")
     await store.initialize()
-    executor = MagicMock()
-    executor.run_tool = MagicMock()
+    executor = _empty_runner()
     registry = MagicMock()
     registry.get_tool.return_value = None
 
@@ -51,9 +63,10 @@ async def test_facade_submit_shell_action():
     sess_id = await facade.workspaces.create_session(ws_id, "ShellSess")
 
     action = ActionRequest(
+        caller=local_caller(),
         session_id=UUID(sess_id),
         tool_name="ls",
-        params={"raw_flags": "-la"},
+        params={"flags": ["-la"]},
         triggered_by=ActionSource.USER,
         is_explicit_shell=True,
     )
@@ -62,6 +75,8 @@ async def test_facade_submit_shell_action():
     assert job_id == action.action_id
     assert facade.get_job(job_id) is not None
     assert facade.get_job(job_id).tool_name == "ls"
+    if task := facade.get_running_task(job_id):
+        await task
     await store.close()
 
 
@@ -69,14 +84,14 @@ async def test_facade_submit_shell_action():
 async def test_facade_submit_action_validation():
     store = GraphStore(":memory:")
     await store.initialize()
-    executor = MagicMock()
-    registry = MagicMock()
+    from tests.fixtures.mock_tools import MockSimpleAdapter
 
-    # Mock registry to return a tool that accepts network.host
+    executor = _empty_runner()
+    registry = MagicMock()
     manifest = MagicMock()
-    manifest.meta.name = "nmap"
+    manifest.meta.name = "formatter"
     manifest.input.get.return_value = ["network.host"]
-    registry.get_tool.return_value = {"adapter": MagicMock(), "manifest": manifest}
+    registry.get_tool.return_value = {"adapter": MockSimpleAdapter(), "manifest": manifest}
 
     facade = PowerWorkspaceFacade(store, executor, registry)
 
@@ -86,8 +101,9 @@ async def test_facade_submit_action_validation():
     node_id = await store.upsert_finding(sess_id, host)
 
     action = ActionRequest(
+        caller=local_caller(),
         session_id=sess_id,
-        tool_name="nmap",
+        tool_name="formatter",
         target_entity_id=node_id,
         triggered_by=ActionSource.USER,
     )
@@ -97,6 +113,8 @@ async def test_facade_submit_action_validation():
     assert job_id == action.action_id
     assert facade.get_job(job_id) is not None
 
+    if task := facade.get_running_task(job_id):
+        await task
     await store.close()
 
 
@@ -147,7 +165,7 @@ async def test_facade_uniqueness():
 async def test_facade_deletion_cleanup():
     store = GraphStore(":memory:")
     await store.initialize()
-    executor = AsyncMock()  # Use AsyncMock to mock stop_task
+    executor = AsyncMock()
     registry = MagicMock()
     facade = PowerWorkspaceFacade(store, executor, registry)
 
@@ -175,8 +193,7 @@ async def test_facade_deletion_cleanup():
     # Delete session
     await facade.workspaces.delete_session(sess_id)
 
-    # Verify executor.stop_task called and facade tracking cleaned up
-    executor.stop_task.assert_called_once_with(str(job_uuid))
+    executor.stop.assert_awaited_once_with(str(job_uuid))
     assert facade.get_job(job_uuid) is None
     assert facade.is_job_closed(job_uuid) is False
 
@@ -292,6 +309,8 @@ async def test_facade_shutdown_graceful_drain():
     executor = MagicMock()
     registry = MagicMock()
     facade = PowerWorkspaceFacade(store, executor, registry)
+
+    executor.shutdown = AsyncMock()
 
     # Simulate running task
     stop_event = asyncio.Event()

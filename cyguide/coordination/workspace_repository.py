@@ -3,8 +3,7 @@
 import logging
 from typing import Any, Dict, List, Optional
 
-from ether.core.session import ExecutionSession
-from ether.graph.store import GraphStore
+from ether import ExecutionSession, GraphStore
 
 logger = logging.getLogger(__name__)
 

@@ -12,10 +12,12 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 import httpx
 
 if TYPE_CHECKING:
-    from ether.registry.registry import ToolRegistry
+    from ether import ToolRegistry
 
-from ether.graph.store import GraphStore
+from ether import GraphStore
 
+from cyguide.coordination.ether.discovery import load_registry, lookup_tool
+from cyguide.coordination.ether.discovery import tool_names as registered_names
 from cyguide.paths import get_default_db_path
 
 INSTALLATION_HINTS: Dict[str, str] = {
@@ -255,19 +257,15 @@ class DiagnosticEngine:
 
     def _check_tools(self, report: DiagnosticReport) -> None:
         """Inspect all registered security tool adapters and executable PATH binaries."""
-        from ether.registry.registry import ToolRegistry
-
-        registry = ToolRegistry(tools_dir=self.tools_dir)
-        registry.load_tools()
-        tool_names = registry.list_tools()
+        registry = load_registry(self.tools_dir)
+        tool_names = registered_names(registry)
 
         installed_count = 0
         total_tools = len(tool_names)
 
         for name in tool_names:
-            tool_data = registry.get_tool(name)
+            tool_data = lookup_tool(registry, name)
             adapter = tool_data.get("adapter") if tool_data else None
-            manifest = tool_data.get("manifest") if tool_data else None
             manifest = tool_data.get("manifest") if tool_data else None
             description = manifest.meta.description if manifest else ""
 
@@ -464,10 +462,10 @@ class DiagnosticEngine:
             }
 
         # 2. Check registered tools
-        for name in registry.list_tools():
+        for name in registered_names(registry):
             if name in health:
                 continue
-            tool_data = registry.get_tool(name)
+            tool_data = lookup_tool(registry, name)
             adapter = tool_data.get("adapter") if tool_data else None
             manifest = tool_data.get("manifest") if tool_data else None
 

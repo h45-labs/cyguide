@@ -142,13 +142,26 @@ graph TB
 
 ---
 
+### Ether integration boundary
+
+[CyGuide #48](https://github.com/h45-labs/cyguide/issues/48) keeps SDK changes in [coordination/ether](../../cyguide/coordination/ether/) and the existing [PowerWorkspaceFacade](../../cyguide/coordination/power_facade.py). The [import test](../../tests/unit/test_ether_boundary.py) lists every allowed direct import by file and symbol. Run it when moving an SDK dependency.
+
+| Owner | Responsibility and exceptions |
+| --- | --- |
+| [Discovery](../../cyguide/coordination/ether/discovery.py) | Registry loading, search, installation checks, optional lesson metadata, asset expansion and preflight. The registry and preflight submodules supply legacy recipes, target guidance, editor checks and interactive remedies that SDK summaries omit. Discovery grants no authority. |
+| [Execution](../../cyguide/coordination/ether/execution.py) | Local app and CLI entry points bind the caller. Learning passes token lists and a separate target to the supervised service. It queues output, cancels the owning operation and checks the terminal result before emitting completion. Power submissions retain their original input mode. |
+| PowerWorkspaceFacade | Owns the interactive gateway, job IDs, subscriptions, cancellation and session lifetime. The SDK run method cannot provide live tab callbacks, task registration or terminal suspension. The facade imports runner and suspension protocols, network display information and Power schemas for these features. |
+| [Persistence](../../cyguide/coordination/ether/persistence.py) | Initializes stores, selects a workspace-scoped Learning attempt and imports or exports checkpoint graphs. Reset creates a fresh attempt. CyGuide owns the checkpoint metadata table. WorkspaceRepository, diagnostics, reports, the session protocol and pedagogy retain public store, session and registry types for trusted in-process work. |
+| [Evidence](../../cyguide/coordination/ether/evidence.py) | Call `recover_evidence` with the authorized, reopened SDK and the original session and action IDs. Capture must have been enabled for the original action. Only SDK-verified complete or incomplete records carry a manifest. Missing and invalid records remain distinct. Permission failures propagate. |
+| Shared types and utilities | The Power screen and widget use only `JobStatus` and `JobStatusEnum`. The context builder uses `BaseFinding`, `WorkspaceContext` and the gateway's variable resolver. Learning uses `CallerIdentity` for typing. The common module retains Ether's pure algorithms. The app and CLI have no direct SDK imports. |
+
 ## 4. The Layered Execution Pipeline (Power Mode)
 
 To enable future autonomous AI agents without compromising safety, Power Mode implements a strict 5-stage layered execution pipeline. This cleanly isolates user intent from process management:
 
 ```text
 [ 1. User Interface / Agent Layer ]
-       │ Submits ActionRequest(tool="nmap", params={"raw_flags": "-sV $TARGET"}, target="node_123")
+       │ Submits tool name, argument tokens, selected entity and caller via power_action
        ▼
 [ 2. PowerWorkspaceFacade & ContextBuilder ] ─── Resolves $TARGET to "192.168.1.10", validates scope
        │ Passes resolved ActionRequest
@@ -275,7 +288,7 @@ Learning Mode provides an isolated, curriculum-driven execution environment back
        │ Conforms to InvestigationSession seam
        ├─► RecipeBinding: Resolves {target}, {url}, and {wordlist:...} macros
        ├─► Database Sweep: Queries GraphStore nodes (network.host, dns.record, web.endpoint)
-       ├─► ExecutionSession: Dispatches subprocesses via sanitizing Async Executor
+       ├─► run_learning: Streams output and checks the supervised execution result
        ├─► SessionReportService: Auto-extracts discovered findings into structured tables
        └─► ExplanationTutor: Streams real-time AI briefings (TutorStreamChunk)
 ```
@@ -724,7 +737,7 @@ CyGuide implements strict defense-in-depth controls across process execution, ne
 * **Engagement Boundaries**: In addition to blocking cloud metadata, `ActionGateway` allows operators and automated workflows to define strict allowed scope networks (`allowed_cidrs`).
 * **Multi-Target Invariant Validation**: Before dispatching commands, the gateway inspects:
   - Selected target entity nodes and their Primary Identity Keys (IPs, URLs, hostnames).
-  - Explicit raw CLI arguments and flags (`raw_flags`) for IP candidates.
+  - Explicit CLI argument tokens (`flags`) for IP candidates.
   - Target findings resolved from context variables.
 * Any target resolving outside the configured CIDR boundary raises `ScopeViolationError` with clear diagnostic feedback, preventing accidental scope escapes.
 
