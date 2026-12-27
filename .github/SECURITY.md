@@ -19,7 +19,7 @@ The CyGuide team takes security seriously. If you discover a vulnerability, pote
 
 ### Preferred Reporting Channel
 
-* **GitHub Private Vulnerability Reporting**: Navigate to the [CyGuide Security Advisory tab](https://github.com/h45sh/cyguide/security/advisories/new) and submit a private report.
+* **GitHub Private Vulnerability Reporting**: Navigate to the [CyGuide Security Advisory tab](https://github.com/h45-labs/cyguide/security/advisories/new) and submit a private report.
 * **Direct Maintainer Contact**: If the advisory portal is unavailable, contact the project maintainer directly at `harshwardhan@h45sh.com` with the subject line `[SECURITY] CyGuide Vulnerability Report`.
 
 ### What to Include

@@ -1,5 +1,5 @@
 import asyncio
-import shutil
+from functools import lru_cache
 from typing import Dict, List, Optional
 
 from textual import events
@@ -8,36 +8,24 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Input, Label, ListItem, ListView, Static
 
-from cyguide.engine.manifest import Manifest
+from cyguide.coordination.ether.discovery import (
+    Manifest,
+    get_learning_recipes,
+    is_installed,
+    learning_tools,
+)
 from cyguide.ui.widgets.markdown import CyGuideMarkdown, render_markdown
 
-_THEORY_MD_CACHE: Dict[str, CyGuideMarkdown] = {}
-_BINARY_PATH_CACHE: Dict[str, Optional[str]] = {}
 
-
-def _check_binary_available(binary_name: str) -> bool:
-    """Check binary availability with cached filesystem PATH resolution."""
-    if binary_name not in _BINARY_PATH_CACHE:
-        _BINARY_PATH_CACHE[binary_name] = shutil.which(binary_name)
-    return _BINARY_PATH_CACHE[binary_name] is not None
-
-
-def _get_tool_theory_markdown(manifest: Manifest) -> CyGuideMarkdown:
-    """Pre-parse and memoize lightweight Rich Markdown for instant sub-millisecond tool switching."""
-    cache_key = manifest.meta.name
-    if cache_key in _THEORY_MD_CACHE:
-        return _THEORY_MD_CACHE[cache_key]
-
-    desc = (manifest.meta.description or manifest.meta.one_line_summary or "").strip()
-    theory = (manifest.meta.theory or "").strip()
+@lru_cache(maxsize=128)
+def _get_tool_theory_markdown(desc: str, theory: str) -> CyGuideMarkdown:
+    """Cache the displayed content so a registry reload can replace a lesson."""
     if theory:
         full_md = f"**{desc}**\n\n{theory}" if desc else theory
     else:
         full_md = desc or "No theoretical overview available for this tool."
 
-    parsed = render_markdown(full_md, code_theme="monokai")
-    _THEORY_MD_CACHE[cache_key] = parsed
-    return parsed
+    return render_markdown(full_md, code_theme="monokai")
 
 
 CANONICAL_CATEGORIES = [
@@ -48,7 +36,7 @@ CANONICAL_CATEGORIES = [
 
 CANONICAL_TOOL_ORDER = {
     "Network Reconnaissance": ["nmap", "whois", "subfinder", "dnspython", "netexec"],
-    "Web Enumeration": ["gobuster", "ffuf"],
+    "Web Enumeration": ["gobuster", "ffuf", "http_probe"],
     "Vulnerability Assessment": ["nikto", "searchsploit", "nuclei", "sqlmap"],
 }
 
@@ -182,7 +170,7 @@ class ToolInspectorPane(Vertical):
             self.active_tool = name
             self.active_manifest = manifest
 
-            bin_ready = _check_binary_available(manifest.meta.binary)
+            bin_ready = is_installed(self.app.registry, name)
             status_text = "● Ready" if bin_ready else "○ Not in PATH"
             status_cls = "status_ready" if bin_ready else "status_missing"
 
@@ -214,7 +202,10 @@ class ToolInspectorPane(Vertical):
                 pass
 
             # Update Description Card with ultra-fast textbook Markdown
-            theory_renderable = _get_tool_theory_markdown(manifest)
+            theory_renderable = _get_tool_theory_markdown(
+                (manifest.meta.description or manifest.meta.one_line_summary or "").strip(),
+                (manifest.meta.theory or "").strip(),
+            )
             self.query_one("#inspector_desc_text", Static).update(theory_renderable)
             self.query_one("#inspector_desc_card").display = True
             try:
@@ -223,7 +214,7 @@ class ToolInspectorPane(Vertical):
                 pass
 
             # Update Recipes Card
-            recipes = manifest.learning.recipes if manifest.learning else []
+            recipes = get_learning_recipes(manifest)
             self.query_one("#inspector_recipes_card_title", Label).update(
                 f"CURRICULUM RECIPES ({len(recipes)})"
             )
@@ -387,46 +378,11 @@ class ToolBrowserScreen(Screen):
             categories: Dict[str, List[Dict]] = {}
             total_count = 0
 
-            for name in registry.list_tools():
-                tool_data = registry.get_tool(name)
-                manifest = tool_data["manifest"]
-
-                if not manifest.modes.get("learning"):
-                    continue
-
-                # Search filtering
-                match = (
-                    filter_text.lower() in name.lower()
-                    or filter_text.lower() in manifest.meta.one_line_summary.lower()
-                    or filter_text.lower() in manifest.meta.category.lower()
+            for name, manifest in learning_tools(registry, filter_text):
+                categories.setdefault(manifest.meta.category, []).append(
+                    {"name": name, "manifest": manifest}
                 )
-
-                # Also check recipes and flags
-                if not match and manifest.learning:
-                    for r in manifest.learning.recipes:
-                        flags_joined = (
-                            " ".join(r.flags).lower() if getattr(r, "flags", None) else ""
-                        )
-                        if (
-                            filter_text.lower() in r.name.lower()
-                            or filter_text.lower() in (r.description or "").lower()
-                            or filter_text.lower() in flags_joined
-                        ):
-                            match = True
-                            break
-                    if not match:
-                        for f in manifest.learning.flags:
-                            if (
-                                filter_text.lower() in f.get("flag", "").lower()
-                                or filter_text.lower() in f.get("explanation", "").lower()
-                            ):
-                                match = True
-                                break
-
-                if match:
-                    cat = manifest.meta.category
-                    categories.setdefault(cat, []).append({"name": name, "manifest": manifest})
-                    total_count += 1
+                total_count += 1
 
             self.query_one("#browser_stats_badge", Label).update(
                 f"{total_count} {'Tool' if total_count == 1 else 'Tools'} Available"
@@ -445,11 +401,7 @@ class ToolBrowserScreen(Screen):
                 item_index += 1
                 sorted_tools = sorted(categories[cat], key=lambda t: _tool_sort_key(cat, t["name"]))
                 for t in sorted_tools:
-                    recipes_list = (
-                        [r.name for r in t["manifest"].learning.recipes]
-                        if t["manifest"].learning
-                        else []
-                    )
+                    recipes_list = [r.name for r in get_learning_recipes(t["manifest"])]
                     item = ToolListItem(
                         t["name"],
                         t["manifest"].meta.one_line_summary,

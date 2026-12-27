@@ -3,8 +3,8 @@ FROM python:3.11-slim-bookworm
 
 LABEL org.opencontainers.image.title="CyGuide" \
       org.opencontainers.image.description="TUI-Based Guided Cybersecurity Learning and Terminal Tool Orchestration Platform" \
-      org.opencontainers.image.url="https://github.com/h45sh/cyguide" \
-      org.opencontainers.image.source="https://github.com/h45sh/cyguide"
+      org.opencontainers.image.url="https://github.com/h45-labs/cyguide" \
+      org.opencontainers.image.source="https://github.com/h45-labs/cyguide"
 
 # Prevent interactive prompts during apt installs
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -69,10 +69,8 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 WORKDIR /app
 
 # Copy packaging manifests, source code, and bundled assets
-COPY pyproject.toml requirements.txt ./
+COPY pyproject.toml README.md LICENSE ./
 COPY cyguide/ cyguide/
-COPY tools/ tools/
-COPY README.md LICENSE ./
 
 # Install CyGuide in the container
 RUN pip install --no-cache-dir --upgrade pip && \

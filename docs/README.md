@@ -32,17 +32,17 @@ Our documentation is structured according to the **[Diátaxis Framework](https:/
 Step-by-step lessons designed to take you through your first successful investigation:
 
 * **[Quickstart & First Reconnaissance](user/USER_MANUAL.md#1-getting-started--the-dashboard)**: Launch CyGuide, initialize a workspace, and discover your first target host and open services.
-* **[Guided Learning Mode](user/USER_MANUAL.md#3-learning-mode-guided-cybersecurity-curriculum)**: Work through curated security tool recipes, inspect flag breakdowns, receive real-time AI tutor explanations, save multi-tool lab checkpoints (`.cyglab`), and export lab notes to Markdown.
+* **[Guided Learning Mode](user/USER_MANUAL.md#3-learning-mode-guided-curriculum)**: Work through curated security tool recipes, inspect flag breakdowns, receive real-time AI tutor explanations, save multi-tool lab checkpoints (`.cyglab`), and export lab notes to Markdown.
 
 ---
 
 ### 2. How-To Guides (Task-Oriented)
 Practical recipes for accomplishing specific operational goals:
 
-* **[Multi-Distribution Installation](README.md#installing-security-tools--dependencies)**: Automated and native package manager installation across Debian/Ubuntu, Kali, Arch, Fedora/RHEL, openSUSE, Alpine, Void, and macOS.
-* **[Configuring Local AI with Ollama](user/USER_MANUAL.md#the-command-palette-ctrlp--in-app-configuration)**: Connect CyGuide to local, privacy-preserving LLMs (e.g., Llama 3, Gemma, Mistral).
-* **[Multi-Provider Cloud AI Setup](user/USER_MANUAL.md#the-command-palette-ctrlp--in-app-configuration)**: Configure OpenAI, Anthropic, Gemini, DeepSeek, or Groq with automatic failover.
-* **[Exporting & Importing Investigations](user/USER_MANUAL.md#session-portability--reporting)**: Archive standalone `.db` graphs for CTF assignment submissions or peer reviews.
+* **[Multi-Distribution Installation](user/USER_MANUAL.md#installing-security-tools--dependencies)**: Automated and native package manager installation across Debian/Ubuntu, Kali, Arch, Fedora/RHEL, openSUSE, Alpine, Void, and macOS.
+* **[Configuring Local AI with Ollama](user/USER_MANUAL.md#4-configuration--the-command-palette-ctrlp)**: Connect CyGuide to local, privacy-preserving LLMs (e.g., Llama 3, Gemma, Mistral).
+* **[Multi-Provider Cloud AI Setup](user/USER_MANUAL.md#4-configuration--the-command-palette-ctrlp)**: Configure OpenAI, Anthropic, Gemini, DeepSeek, or Groq with automatic failover.
+* **[Exporting & Importing Investigations](user/USER_MANUAL.md#5-session-portability--reporting)**: Archive standalone `.db` graphs for CTF assignment submissions or peer reviews.
 * **[Academic & Classroom Lab Guide](user/ACADEMIC_LAB_GUIDE.md)**: Verifiable methodology grading, student assignment workflows, and privacy-preserving local AI tutoring for university professors.
 * **[Writing a Custom Security Tool Adapter](user/CONTRIBUTING.md#2-anatomy-of-a-tool-plugin)**: Create a new pluggable adapter using the Smart Adapter / Stupid Framework pattern.
 * **[Developer Standards & Pre-Commit Setup](user/CONTRIBUTING.md#7-code-standards--developer-ergonomics)**: Ruff linting, pre-commit git hooks, and Conventional Commits workflow.
@@ -53,7 +53,7 @@ Practical recipes for accomplishing specific operational goals:
 Authoritative technical specifications and catalogues:
 
 * **[Architecture & Domain Glossary](GLOSSARY.md)**: Comprehensive definitions of core platform terms (PIK, Smart Adapter, Entity Graph, Action Gateway, Forensic Archiving).
-* **[Master Keyboard Shortcuts & Hotkeys](user/USER_MANUAL.md#master-keyboard-shortcuts--hotkeys-quick-reference)**: Comprehensive lookup table for all global, dashboard, learning mode, and operator hotkeys.
+* **[Master Keyboard Shortcuts & Hotkeys](user/USER_MANUAL.md#7-master-keyboard-shortcuts-reference)**: Comprehensive lookup table for all global, dashboard, learning mode, and operator hotkeys.
 * **[CLI Commands & Diagnostics](user/USER_MANUAL.md#6-cli-commands--diagnostics)**: Complete reference for `cyg doctor`, `cyg logs`, `cyg session`, `cyg workspace`, `cyg tool`, and `cyg lab`.
 * **[Standard Schema Registry](developer/SCHEMA_REGISTRY.md)**: Specifications for the standardized finding schemas (hosts, services, endpoints, credentials, vulnerabilities) and Primary Identity Keys (PIKs).
 * **[Database Architecture & Relational DDL](developer/DATABASE.md)**: Full SQLite schema, index specifications, ER diagrams, and portability mechanisms.
@@ -68,7 +68,8 @@ In-depth discussions of system architecture, design decisions, and threat models
 
 * **[System Architecture Blueprint](developer/ARCHITECTURE.md)**: Architectural Decision Records (ADRs), decoupled subsystem design, and dataflow pipelines.
 * **[Database Architecture & Relational DDL](developer/DATABASE.md)**: Full SQLite schema, index specifications, ER diagrams, and portability mechanisms.
-* **[Master Project Roadmap & Milestones](developer/ROADMAP.md)**: Architectural progression, deliverable capabilities, and future autonomous agent roadmap.
+* **[Project Roadmap](developer/ROADMAP.md)**: Strategic outcomes and historical planning context.
+* [Decision map](developer/planning-decisions.md) covers provider responsibilities, examinations and evidence delivery.
 
 ---
 
@@ -81,7 +82,7 @@ In-depth discussions of system architecture, design decisions, and threat models
 4. Export your session using `cyg session export <session_id> session.db -r report.md` (or save multi-tool lab checkpoint `cyg lab save <name>`) to submit your challenge writeup.
 
 ### For Instructors & Evaluators
-1. Install CyGuide via Docker or package manager ([Installation Guide](README.md#installing-security-tools--dependencies)).
+1. Install CyGuide via Docker or package manager ([Installation Guide](user/USER_MANUAL.md#installing-security-tools--dependencies)).
 2. Have students submit standalone `.db` archives generated via `cyg session export` or `.cyglab` checkpoints.
 3. Use `cyg session import <archive.db>` or `cyg lab load <file.cyglab>` to import student submissions into your local CyGuide instance.
 4. Review the student's exact chronological execution timeline, discovered findings, and command history in the TUI.
@@ -104,6 +105,6 @@ In-depth discussions of system architecture, design decisions, and threat models
 
 **CyGuide** is an open-source cybersecurity platform created, architected, and maintained by **Harshwardhan Patil ([@h45sh](https://github.com/h45sh))**.
 
-* **Website**: [h45sh.com/portfolio/cyguide](https://h45sh.com/portfolio/cyguide/)
-* **Maintainer Inquiries**: [harshwardhan@h45sh.com](mailto:harshwardhan@h45sh.com)
+* **Website**: [h45sh.com/products/cyguide](https://h45sh.com/products/cyguide)
+* **Support Inquiries**: [support@h45sh.com](mailto:support@h45sh.com)
 

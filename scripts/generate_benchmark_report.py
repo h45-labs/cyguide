@@ -65,8 +65,8 @@ def bench_imports(python_bin: str) -> Dict[str, Any]:
         ("httpx", "import httpx"),
         ("dnspython", "import dns.resolver"),
         ("cyguide.paths", "from cyguide.paths import get_default_data_dir"),
-        ("cyguide.schemas", "from cyguide.schemas.network import NetworkHost"),
-        ("cyguide.engine.store", "from cyguide.engine.store import GraphStore"),
+        ("ether.schemas.network", "from ether.schemas.network import NetworkHost"),
+        ("ether.graph.store", "from ether.graph.store import GraphStore"),
         ("cyguide.ui.widgets.power", "from cyguide.ui.widgets.power import EntityBrowser"),
         ("cyguide.app (FULL APP)", "from cyguide.app import CyGuideApp"),
     ]
@@ -138,8 +138,8 @@ def bench_streaming() -> List[Dict[str, Any]]:
 
 
 async def bench_graphstore() -> Dict[str, Any]:
-    from cyguide.engine.store import GraphStore
-    from cyguide.schemas.network import NetworkHost, NetworkService
+    from ether.graph.store import GraphStore
+    from ether.schemas.network import NetworkHost, NetworkService
 
     scales = [1000, 5000, 10000]
     scale_results = []
@@ -253,8 +253,8 @@ async def bench_graphstore() -> Dict[str, Any]:
 def bench_schemas_and_parsing() -> Dict[str, Any]:
     import re
 
-    from cyguide.schemas.network import NetworkHost
-    from cyguide.schemas.web import WebEndpoint
+    from ether.schemas.network import NetworkHost
+    from ether.schemas.web import WebEndpoint
 
     results = {}
     for n in [10_000, 50_000]:
@@ -490,9 +490,9 @@ def render_markdown(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     md.append("")
 
     if "branch_records" in data and data["branch_records"]:
-        md.append("## 8. Comprehensive Branch Execution Matrix (77 Operation Profiles)\n")
+        md.append(f"## 8. Branch Execution Matrix ({len(data['branch_records'])} operations)\n")
         md.append(
-            "Systematic microsecond-level timing and throughput across all application branches:\n"
+            "Systematic microsecond-level timing and throughput across the measured client operations:\n"
         )
         md.append("| # | Category | Operation | Branch / Condition | Latency | Throughput |")
         md.append("| :---: | :--- | :--- | :--- | :---: | :---: |")
@@ -581,7 +581,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
             f"<td><span class='badge badge-emerald'>Capped (201 nodes)</span></td></tr>"
         )
 
-    # Table rows for 77-Branch Matrix
+    # Table rows for Branch Matrix
     branch_rows = []
     if "branch_records" in data and data["branch_records"]:
         for rec in data["branch_records"]:
@@ -1225,7 +1225,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     <button class="tab-btn" onclick="switchTab('tab-streaming', this)">Terminal Streaming</button>
     <button class="tab-btn" onclick="switchTab('tab-graphstore', this)">SQLite GraphStore</button>
     <button class="tab-btn" onclick="switchTab('tab-schemas', this)">Schema & DOM Search</button>
-    <button class="tab-btn" onclick="switchTab('tab-branches', this)">77-Branch Matrix</button>
+    <button class="tab-btn" onclick="switchTab('tab-branches', this)">Branch Matrix</button>
     <button class="tab-btn" onclick="switchTab('tab-methodology', this)">Environment & Reproduction</button>
   </div>
 
@@ -1407,11 +1407,11 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     </div>
   </div>
 
-  <!-- TAB 6: 77-BRANCH EXECUTION MATRIX -->
+  <!-- TAB 6: BRANCH EXECUTION MATRIX -->
   <div id="tab-branches" class="tab-pane">
     <div class="section-card">
-      <div class="section-title">Comprehensive Branch Execution Matrix (77 Operations)</div>
-      <div class="section-desc">Granular microsecond-level timing and throughput profiling across all internal execution paths.</div>
+      <div class="section-title">Branch Execution Matrix ({len(branch_rows)} operations)</div>
+      <div class="section-desc">Granular microsecond-level timing and throughput profiling across the measured client operations.</div>
 
       <div class="table-controls">
         <input type="text" class="search-input" placeholder="Search operation, category, or branch..." onkeyup="filterTable(this, 'branches-table')">
@@ -1476,7 +1476,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
 
   <!-- Footer -->
   <footer>
-    <div>CyGuide Limits & Performance Engine • Created by <a href="https://h45sh.com" target="_blank">Harshwardhan Patil (@h45sh)</a> • <a href="https://github.com/h45sh/cyguide" target="_blank">GitHub Repository</a></div>
+    <div>CyGuide Limits & Performance Engine • Created by <a href="https://h45sh.com" target="_blank">Harshwardhan Patil (@h45sh)</a> • <a href="https://github.com/h45-labs/cyguide" target="_blank">GitHub Repository</a></div>
     <div>Zero Telemetry • Self-Contained Artifact</div>
   </footer>
 
@@ -1603,7 +1603,7 @@ async def async_main():
     parser.add_argument(
         "--skip-branches",
         action="store_true",
-        help="Skip granular 77-branch execution profiling and run only scale limits",
+        help="Skip granular branch execution profiling and run only scale limits",
     )
     parser.add_argument(
         "--out-dir",
@@ -1638,7 +1638,7 @@ async def async_main():
 
     branch_records = []
     if not args.skip_branches:
-        print("[*] Benchmarking All Execution Branches (77 operations)...")
+        print("[*] Benchmarking Execution Branches...")
         from scripts.benchmark_all_branches import run_all_branch_benchmarks
 
         records = await run_all_branch_benchmarks()

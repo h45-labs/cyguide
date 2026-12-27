@@ -8,7 +8,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Label, ListItem, Static
 
-from cyguide.engine.learning import ToolLearningContext
+from cyguide.pedagogy.learning import ToolLearningContext
 
 
 class RecipeActionButton(Button):

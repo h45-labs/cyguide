@@ -52,3 +52,11 @@ A self-contained SQLite archive created in Learning Mode (`Ctrl+S` / `⤓ SAVE`)
 
 ### Wordlist Subsystem
 A centralized asset repository located at `~/.cyguide/wordlists/` (or `$CYGUIDE_DATA_DIR/wordlists`). It bundles high-signal starter wordlists and dynamically expands named macros (`{wordlist:common_dirs}`) inside tool recipes.
+
+## Examination delivery
+
+- **Provider** — organization or service supplying course content and activities to CyGuide.
+- **Attempt** — one learner's work on one assigned activity, distinct from the wider workspace session.
+- **Evidence policy** — institutional rules for the permitted data, visibility, delivery and retention of an attempt.
+- **Submission** — answers, artifacts and permitted evidence delivered for institutional evaluation.
+- **Registered tool** — an Ether integration with a manifest and adapter. Registration alone does not authorize execution or guarantee structured findings.
