@@ -1,198 +1,57 @@
-# Contributing to CyGuide: Developer & Plugin Guide
+# Contributing to CyGuide
 
-Thank you for your interest in contributing to CyGuide! This guide covers our architectural model, the plugin specification for adding new security tools, our headless-first testing workflow, and code governance policies.
+Start with the [live roadmap](https://github.com/h45-labs/cyguide/issues/40) and [decision map](../developer/planning-decisions.md). The [glossary](../../GLOSSARY.md) defines terms shared across the two modes.
 
----
+## 1. Choose the owning project
 
-## 1. Architectural Philosophy: Smart Adapter / Stupid Framework
+CyGuide owns the terminal interface, coordination, and pedagogy. [Ether](https://github.com/h45-labs/ether) (`ether-core`, pinned at `0.1.5` in `pyproject.toml`) owns the engine, finding schemas, and tool adapters. Follow the [current integration boundary](../developer/ARCHITECTURE.md#ether-integration-boundary) and [`tests/unit/test_ether_boundary.py`](../../tests/unit/test_ether_boundary.py) for CyGuide changes.
 
-CyGuide owns the terminal interface, coordination and pedagogy. [Ether](https://github.com/h45-labs/ether) owns the engine, schemas and tool plugins. For changes to those components use Ether's contributor instructions. Sections 2–5 below describe the legacy bundled layout for historical reference. Follow the [current integration boundary](../developer/ARCHITECTURE.md#ether-integration-boundary) for CyGuide changes.
+## 2. Tool Plugins & Finding Schemas (Upstream in Ether)
 
-## 2. Anatomy of a Tool Plugin
-
-Every security tool plugin lives in its own subdirectory under `tools/<tool_name>/` and requires two files:
-
-```text
-tools/<tool_name>/
-├── __init__.py
-├── manifest.toml    # Metadata, execution constraints, and learning recipes
-└── adapter.py       # Command generation and stdout parsing logic
-```
+Security tool plugins (`manifest.toml`, `adapter.py`) and Pydantic `BaseFinding` schemas live upstream in [Ether](https://github.com/h45-labs/ether). CyGuide discovers and invokes registered Ether tools through [`cyguide/coordination/ether/discovery.py`](../../cyguide/coordination/ether/discovery.py) and [`cyguide/coordination/ether/execution.py`](../../cyguide/coordination/ether/execution.py), and syncs [`docs/developer/SCHEMA_REGISTRY.md`](../developer/SCHEMA_REGISTRY.md) from the installed `ether.schemas` package via `scripts/generate_schema_registry.py`.
 
 > [!TIP]
-> **Automated Scaffolding & Validation**: You can automatically bootstrap a new adapter and validate existing plugins using the official **[CyGuide DevKit & Agent Skill (`cyguide-devkit`)](https://github.com/h45-labs/cyguide-devkit)**:
-> ```bash
-> pip install cyguide-devkit
-> cyguide-devkit new mytool --target-dir . --category "Web Application Analysis"
-> cyguide-devkit validate tools/mytool
-> ```
+> Consult [`docs/developer/SCHEMA_REGISTRY.md`](../developer/SCHEMA_REGISTRY.md) for the complete reference of active finding schemas and Primary Identity Keys (PIKs).
 
-### A. The Declarative Manifest (`manifest.toml`)
+## 3. Headless-First Development Workflow
 
-The manifest informs CyGuide's registry about tool capabilities, inputs, and outputs:
+Before testing UI changes inside the Textual TUI, verify coordination and pedagogy behavior in headless isolation using `ether.GraphStore(":memory:")`, `FakeCommandRunner`, `FastMockExplainer`, and `isolate_cyguide_data_dir` (see [`tests/conftest.py`](../../tests/conftest.py) and [`tests/integration/conftest.py`](../../tests/integration/conftest.py)). Keep tests independent of installed scanner binaries, `~/.cyguide`, and live network calls.
 
-```toml
-[meta]
-name = "mytool"
-description = "Fast web directory and virtual host scanner"
-one_line_summary = "Enumerate endpoints and paths on web targets"
-category = "Web Reconnaissance"
-categories = ["web", "enumeration"]
-binary = "mytool"
+## 4. Code Governance & Tiered Protection Policy
 
-[modes]
-learning = true
-power = true
+To protect architectural boundaries and stability, CyGuide follows a tiered governance model (enforced via [`.github/CODEOWNERS`](../../.github/CODEOWNERS) and [`AGENTS.md`](../../AGENTS.md)):
 
-[input]
-accepts = ["network.service", "web.endpoint"]
+### Upstream Engine (`ether-core`)
+* `ether.*` and `tools/*` live in [Ether](https://github.com/h45-labs/ether). Extend them upstream; never duplicate engine modules or adapters inside `cyguide/`.
 
-[output]
-produces = ["web.endpoint", "web.vulnerability"]
-
-[learning]
-enabled = true
-
-[[learning.recipes]]
-name = "Quick Path Discovery"
-description = "Scan standard paths on target web server"
-flags = ["-u", "$TARGET", "-w", "/usr/share/wordlists/dirb/common.txt"]
-```
-
-### B. The Tool Adapter (`adapter.py`)
-
-Adapters inherit from `ToolAdapter` in `cyguide.engine.adapter` and implement three core methods:
-
-```python
-import shlex
-import shutil
-from typing import Any, AsyncIterator, Dict, List
-from cyguide.engine.adapter import ToolAdapter
-from cyguide.schemas.base import BaseFinding
-from cyguide.schemas.web import WebEndpoint
-
-
-class MyToolAdapter(ToolAdapter):
-    def validate_install(self) -> bool:
-        """Check if the external CLI binary is available on PATH."""
-        return shutil.which("mytool") is not None
-
-    def build_command(self, target: BaseFinding, params: Dict[str, Any]) -> List[str]:
-        """Construct the CLI arguments safely as an argument list (preventing shell injection)."""
-        raw_flags = params.get("raw_flags", "")
-        flag_args = shlex.split(raw_flags) if raw_flags else []
-        url = self.extract_url(target) or ""
-        return ["mytool", "-u", url] + flag_args
-
-    async def parse_output(
-        self, raw_stdout: str, target: BaseFinding, context: Dict[str, Any] = None
-    ) -> AsyncIterator[BaseFinding]:
-        """Parse raw stdout into validated BaseFinding schemas."""
-        for line in raw_stdout.splitlines():
-            cleaned = self.strip_ansi(line).strip()
-            if "200 OK" in cleaned:
-                path = cleaned.split()[0]
-                yield WebEndpoint.create(
-                    url=path,
-                    host_ip=self.extract_host(target),
-                    status_code=200,
-                )
-```
-
----
-
-## 3. Standard Finding Schemas & Primary Identity Keys (PIKs)
-
-To enable tool chaining (e.g. `nmap` discovering a port, triggering `gobuster` or `ffuf` on that port), all findings inherit from `BaseFinding` and declare a deterministic **Primary Identity Key (PIK)**.
-
-| Schema Type | Finding Class | PIK Identifying Fields |
-| :--- | :--- | :--- |
-| `network.host` | `NetworkHost` | `{"ip": "<ip_address>"}` |
-| `network.service` | `NetworkService` | `{"host_ip": "<ip>", "port": <port>, "protocol": "<proto>"}` |
-| `web.endpoint` | `WebEndpoint` | `{"url": "<url>"}` |
-| `dns.record` | `DnsRecord` | `{"domain": "<domain>", "type": "<type>", "value": "<val>"}` |
-| `vulnerability.found` | `VulnerabilityFound` | `{"host_ip": "<ip>", "vuln_id": "<cve_or_id>"}` |
-
-> [!TIP]
-> Consult [`docs/developer/SCHEMA_REGISTRY.md`](../developer/SCHEMA_REGISTRY.md) for the complete reference of all 18 active schemas.
-
----
-
-## 4. Headless-First Development Workflow
-
-Before testing your adapter inside the Textual TUI, verify the **Executor → Adapter → GraphStore** pipeline in headless isolation using an in-memory SQLite database:
-
-```python
-# scripts/test_mytool_headless.py
-import asyncio
-from cyguide.engine.store import GraphStore
-from cyguide.engine.executor import Executor
-from cyguide.schemas.web import WebEndpoint
-from tools.mytool.adapter import MyToolAdapter
-
-
-async def test_run():
-    store = GraphStore(":memory:")
-    await store.initialize()
-
-    adapter = MyToolAdapter()
-    executor = Executor(store)
-
-    # Run against a mock target or local test server
-    target = WebEndpoint.create(url="http://127.0.0.1:8000")
-    cmd = adapter.build_command(target, {})
-    print(f"Executing: {' '.join(cmd)}")
-
-    await store.close()
-
-
-if __name__ == "__main__":
-    asyncio.run(test_run())
-```
-
----
-
-## 5. Code Governance & Tiered Protection Policy
-
-To protect system determinism and database stability, CyGuide follows a three-tiered change governance model:
-
-### Tier 1: Core Foundation (Strict Review Required)
-> [!IMPORTANT]
-> These files define core engine contracts. Breaking changes here can silently corrupt the entity graph or break all registered adapters. Modifications require full test validation and consensus.
-* `cyguide/schemas/base.py`: The `BaseFinding` and `Relation` models.
-* `cyguide/engine/store.py`: Upsert logic, PIK SHA-256 calculation, and database schemas.
-* `cyguide/common/canonicalize.py`: Value and schema normalization rules.
-* `cyguide/engine/registry.py`: Dynamic tool discovery and manifest loader.
+### CODEOWNERS Protected (`@h45sh` Review Required)
 * `cyguide/paths.py`: Centralized application data path resolution.
+* `cyguide/coordination/`: `power_facade.py`, `session.py`, `workspace_repository.py`, `diagnostics.py`, `migrations.py`, `reporter.py`, and `ether/` integration bridges.
+* `cyguide/pedagogy/`: `learning.py`, `explainer.py`, `context_builder.py`, `lab_server.py`, and `llm_provider.py`.
+* `.github/workflows/`, `.github/SECURITY.md`, `.github/CODEOWNERS`, `Dockerfile`, and `pyproject.toml`.
 
-### Tier 2: Adapter & Executor Pipeline (Review Recommended)
-* `cyguide/engine/executor.py`: Subprocess streams, timeouts, and process group management.
-* `cyguide/engine/gateway.py`: Action validation and CIDR scope policies.
-* Individual tool adapters under `tools/*/adapter.py`.
-* Database migration routines in `store.py`.
-
-### Tier 3: Presentation, Content & Documentation (Fast Track)
+### Presentation, CLI, Docs & Tooling
 * `cyguide/ui/`: Textual CSS styling (`style.css`), layouts, screens, and widgets.
-* `docs/`: User and developer documentation.
-* `scripts/`: Development and maintenance helper scripts.
-* Learning mode recipes in `tools/*/manifest.toml`.
+* `cyguide/cli/`: CLI router, context, formatters, and subcommands.
+* `docs/`, `scripts/`, and `tests/`.
 
----
+## 5. Running Verification & Continuous Integration
 
-## 6. Running Verification & Continuous Integration
-
-From the checkout, install the development environment and run the full suite. The pinned source provides Ether 0.1.5 with retained evidence recovery.
+From the checkout, install the development environment (which pulls the pinned Ether 0.1.5 source from `pyproject.toml`) and run the verification suite:
 
 ```bash
 uv sync --extra dev
 source .venv/bin/activate
+ruff check .
 ruff format --check .
 ./scripts/verify.sh
 ```
 
-Use [the wheel checks](../developer/ROADMAP.md#integration-and-rollback) for dependency or packaging changes. The headless workflows in [test_tui_workflow_proof.py](../../tests/integration/test_tui_workflow_proof.py) exercise startup and navigation. Keep synthetic fixtures independent of installed binaries and optional learning metadata.
+`./scripts/verify.sh` runs `pytest -m tier0 -q`, the full `pytest` suite, `scripts/generate_schema_registry.py --check`, `ruff check .`, `pip-audit`, and `python3 -m cyguide doctor --json`.
 
-## 7. Code Standards & Developer Ergonomics
+Use [the wheel checks](../developer/ROADMAP.md#integration-and-rollback) (`python -I scripts/verify_wheel.py`) for dependency or packaging changes. The headless workflows in [`test_tui_workflow_proof.py`](../../tests/integration/test_tui_workflow_proof.py) exercise startup and navigation. Keep synthetic fixtures independent of installed binaries and optional learning metadata.
+
+## 6. Code Standards & Developer Ergonomics
 
 ### A. Linting and Formatting (Ruff)
 
@@ -228,7 +87,7 @@ pre-commit install
 pre-commit run --all-files
 ```
 
-Pre-commit runs Ruff linting, Ruff formatting, YAML/TOML syntax checks, and verifies that `docs/developer/SCHEMA_REGISTRY.md` matches your schema models.
+Pre-commit runs Ruff linting, Ruff formatting, YAML/TOML syntax checks, and verifies that `docs/developer/SCHEMA_REGISTRY.md` matches the installed `ether.schemas` models.
 
 ### C. Type Annotations & Static Safety
 
@@ -237,7 +96,7 @@ Pre-commit runs Ruff linting, Ruff formatting, YAML/TOML syntax checks, and veri
 
 ---
 
-## 8. Pull Request & Commit Standards
+## 7. Pull Request & Commit Standards
 
 ### A. Conventional Commits
 
@@ -246,12 +105,11 @@ We follow the [Conventional Commits](https://www.conventionalcommits.org/) speci
 | Prefix | Description | Example |
 | :--- | :--- | :--- |
 | `feat:` | A new user-facing capability or command (triggers minor release) | `feat: add workspace export encryption` |
-| `tool:` | A new or updated security tool adapter | `tool: add ffuf web fuzzer adapter` |
 | `fix:` | A bug fix (triggers patch release) | `fix: resolve aiosqlite race in event bus` |
 | `docs(user):` | User-facing documentation changes | `docs(user): add Diataxis how-to guide for AI setup` |
 | `docs(internal):` | Internal developer documentation / architecture updates | `docs(internal): refine engine seam boundaries` |
 | `refactor:` | Code restructuring without behavior changes | `refactor: extract subnet parsing into utils` |
-| `test:` | Adding or improving tests | `test: add unit tests for nmap parser` |
+| `test:` | Adding or improving tests | `test: verify tool selection without learning metadata` |
 | `ci:` | Changes to CI workflows or build scripts | `ci: add CodeQL security analysis workflow` |
 | `chore:` | Maintenance, dependencies, or internal tooling | `chore: update dev dependencies` |
 
@@ -260,10 +118,10 @@ We follow the [Conventional Commits](https://www.conventionalcommits.org/) speci
 
 ### B. Pull Request & Documentation Guidelines
 
-1. **Use the PR Template**: Fill out all sections of [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md), noting the architectural tier of your changes.
+1. **Use the PR Template**: Fill out all sections of [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md), noting the architectural ownership of your changes.
 2. **One Feature per PR**: Keep changes focused and atomic to simplify review and rollbacks.
 3. **No Decorative Emojis**: Documentation and code comments must remain clean and readable in standard terminal displays without decorative emojis.
 4. **No Ephemeral Metrics in Documentation**: Avoid hardcoding transient metrics (such as exact test counts or temporary task numbers) in permanent documentation. Describe architectural invariants, capabilities, and system contracts instead to avoid documentation rot.
-5. **Code Ownership Approval**: Any modifications touching Tier 1 pedagogical/facade files automatically assign `@h45sh` as a required reviewer via [`.github/CODEOWNERS`](../../.github/CODEOWNERS).
+5. **Code Ownership Approval**: Any modifications touching CODEOWNERS-protected paths (`cyguide/paths.py`, `cyguide/coordination/`, `cyguide/pedagogy/`, CI/packaging files) automatically assign `@h45sh` as a required reviewer via [`.github/CODEOWNERS`](../../.github/CODEOWNERS).
 
 
