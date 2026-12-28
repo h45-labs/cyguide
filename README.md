@@ -1,6 +1,6 @@
 <p align="center">
   <h1 align="center">CyGuide</h1>
-  <p align="center"><b>The deterministic terminal workstation & pedagogical lab for cybersecurity tools.</b></p>
+  <p align="center"><b>Terminal-first cybersecurity learning powered by Ether.</b></p>
   <p align="center">by <a href="https://h45sh.com">h45 Labs</a></p>
   <p align="center">
     <a href="https://pypi.org/project/cyguide/">PyPI</a> ·
@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT"></a>
 </p>
 
-CyGuide transforms penetration testing and security learning from disorganized terminal tabs into an integrated, stateful terminal workstation. It orchestrates industry-standard security tools (`nmap`, `gobuster`, `nikto`, `whois`, `subfinder`, `dnspython`, `searchsploit`, `ffuf`, `nuclei`, `sqlmap`, `netexec`), normalizes their outputs into a live entity graph, resolves contextual target variables dynamically, and provides real-time explanations through local (Ollama) or cloud AI models—backed by strict subprocess isolation, SSRF gating, and token spend guardrails.
+CyGuide is an open-source, terminal-first cybersecurity learning application powered by Ether. Explore registered tools in Learning Mode, practice independently in Power Mode and optionally ask an AI tutor for explanations. Personal use requires no account or AI subscription.
 
 <p align="center">
   <a href="assets/demo.mp4">

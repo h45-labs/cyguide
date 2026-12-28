@@ -5,12 +5,15 @@ Inherits the Workspace Baseline ([`~/workspace/AGENTS.md`](file:///home/harsh/wo
 ## 1. Context & Discovery
 - **What next?** Read [roadmap #40](https://github.com/h45-labs/cyguide/issues/40) and its live child issues. Prioritize urgent regressions, then follow the index order. Check dependencies, comments, assignees, linked changes and local migration edits. Recommend one open, unblocked task with its link, rationale, first action and completion evidence. If blocked, name the prerequisite. If GitHub is inaccessible, say what remains unverified. Never assign work from historical checkboxes alone.
 - **Migration handoff.** Check [#47](https://github.com/h45-labs/cyguide/issues/47) and cross-repository blockers in [#40](https://github.com/h45-labs/cyguide/issues/40). Report the next upstream prerequisite alongside independent local work. A candidate can be tested before the migration merges.
-- **Issue work:** Use the [decision map](docs/developer/planning-decisions.md) for scope. Link integrated evidence on completion and keep the roadmap issue current.
+- **Issue work:** Use the [roadmap](docs/developer/ROADMAP.md) for scope. Link integrated evidence on completion and keep the roadmap issue current.
 - **Disclosed Knowledge Pointers:**
   - *For UI virtualization, Textual workers, and CSS dialect rules:* read `.agents/knowledge/ui.md`.
   - *For SSRF, prompt-injection tags, and subprocess scrubbing:* read `.agents/knowledge/security.md`.
   - *For hermetic fixtures and headless pilot patterns:* read `.agents/knowledge/testing.md`.
   - *For `ether-core` engine contracts and known anti-patterns:* read `.agents/knowledge/engine.md` and `.agents/knowledge/anti-patterns.md`.
+
+- Preserve both modes and CLI compatibility. Keep general execution and investigation changes upstream in Ether.
+- Test interruption and AI-free operation through the learner interface. Inspect logs, history, caches and exports for secrets. Preserve dependency and import checks. Use Blacksmith runners only.
 
 ## 2. Layer DAG & Seams
 Dependencies flow strictly downward:

@@ -1,13 +1,45 @@
 # CyGuide roadmap
 
-See [roadmap #40](https://github.com/h45-labs/cyguide/issues/40) for current priorities.
+[Decision map](planning-decisions.md) · [Architecture](ARCHITECTURE.md) · [GitHub issues](https://github.com/h45-labs/cyguide/issues)
+
+## Personal learning
+
+Build a complete standalone application for independent cybersecurity learners. Learners can choose a tool, follow a recipe, practise in a workspace and return to their work without an account or AI. Ether supplies execution. CyGuide owns the learning experience.
+
+## Delivery
+
+[Roadmap #40](https://github.com/h45-labs/cyguide/issues/40) tracks priorities and integrated evidence. The order below guides development. Each stage needs a real learner workflow before it earns space on Home.
+
+| Order | Focus | How to verify it |
+| --- | --- | --- |
+| 1 | Personal dashboard · [#52](https://github.com/h45-labs/cyguide/issues/52) | Launch `cyg` with empty and populated local data. Home offers useful first actions and shows only available destinations. |
+| 2 | Navigation and session continuity · [#52](https://github.com/h45-labs/cyguide/issues/52) | Enter Learn or Practice, back out with Esc, restart and reopen a recent tool or active session. Skip unavailable items and never replay a command. |
+| 3 | Learning Mode · [#64](https://github.com/h45-labs/cyguide/issues/64) | Find a tool and understand its available recipes, requirements and next steps, including when a recipe is missing. |
+| 4 | Practice and Power Mode · [#65](https://github.com/h45-labs/cyguide/issues/65) | Select a workspace, open a session, handle an interruption and return to Home with the existing keyboard controls. |
+| 5 | Personal courses and recipes · [#64](https://github.com/h45-labs/cyguide/issues/64) | Build on [local course reading](ARCHITECTURE.md#fictional-course-preview) from [#42](https://github.com/h45-labs/cyguide/issues/42). Verify ordered lessons, tool-free reading and optional recipes. Revisit [#51](https://github.com/h45-labs/cyguide/issues/51) when a concrete activity requires it. |
+| 6 | Bookmarks and learning progress | Define what learners can save and what counts as completion. Verify local persistence and recovery before showing progress on Home. |
+| 7 | Settings and onboarding · [#63](https://github.com/h45-labs/cyguide/issues/63) | Start without an account, discover both modes, change a preference and confirm it survives restart. |
+
+**Review in the application.** Agree on the learner’s goal and keyboard path, then review the real screen at narrow and wide sizes. Exercise empty, returning and unavailable states with isolated local data. Keep synthetic scenarios in tests. Preserve CLI compatibility, personal shortcuts, AI-free operation and Blacksmith CI.
+
+## Historical reconciliation
+
+Reviewed against dev at [9bf4879](https://github.com/h45-labs/cyguide/commit/9bf4879) for [#46](https://github.com/h45-labs/cyguide/issues/46). Historical release headings and checkboxes do not schedule work.
+
+| Earlier proposal | Disposition and owner |
+| --- | --- |
+| Engine split, invocation and installed candidate | Integrated via [#41](https://github.com/h45-labs/cyguide/issues/41), [#48](https://github.com/h45-labs/cyguide/issues/48) and [#47](https://github.com/h45-labs/cyguide/issues/47). Ether owns adapters, execution, graph and process safety. The published dependency gate remains below. |
+| Workbench, CLI, diagnostics, layout, preflight and checkpoints | Preserve personal behaviour. CyGuide owns navigation compatibility in [#52](https://github.com/h45-labs/cyguide/issues/52). |
+| Course tracks | Reuse ordered lessons and local fixtures in [#42](https://github.com/h45-labs/cyguide/issues/42) and [#51](https://github.com/h45-labs/cyguide/issues/51). |
+| PTY, interactive terminals and background performance | Defer PTY pending upstream support. Keep current CI and benchmarks. Revisit profiling and concurrency when a measured learner workflow needs them. |
+| Syntax highlighting, certificate views, screenshots, search, diffs, Git history, scripting and report exports | Defer education-specific views. General investigation improvements belong upstream. No implicit shell fallback. |
+| Autonomous cockpit, agents, cross-session approvals, advisors, journals, group collaboration and graph rollups | Outside the client roadmap. Preserve isolation. Defer model evaluation datasets. |
+| Import isolation and input safety | Retain architecture and Ether import tests. Extend with [#51](https://github.com/h45-labs/cyguide/issues/51). |
+| Linux binary, profile bundling, distribution packages, promotion and launch | Revisit distribution when the personal release is ready. Preserve existing channels. |
 
 ## Migration and release criteria
 
-**Compatibility before integration.** [Ether #204](https://github.com/h45-labs/ether/issues/204) established the SDK contract. Recheck the [invocation tests](#invocation-tests) after changing either mode. [Ether #205](https://github.com/h45-labs/ether/issues/205#issuecomment-8117572475) verified the [#48 candidate](#ether-wheel-handoff). Repeat affected checks on the integrated revision. Unrelated Ether milestones can proceed independently.
-
-1. **Integrate the engine split.** Preserve the existing refactor. Reconcile upstream workflows, verify a clean wheel install and prove argument handling across both modes. Test missing learning metadata explicitly. See [#47](https://github.com/h45-labs/cyguide/issues/47) and [#41](https://github.com/h45-labs/cyguide/issues/41).
-2. **Separate courses from the registry.** Demonstrate two providers and a tool-free lesson. See [#42](https://github.com/h45-labs/cyguide/issues/42).
+**Compatibility before release.** [Ether #204](https://github.com/h45-labs/ether/issues/204) established the SDK contract. Recheck the [invocation tests](#invocation-tests) after changing either mode. [Ether #205](https://github.com/h45-labs/ether/issues/205#issuecomment-8117572475) verified the [#48 candidate](#ether-wheel-handoff). Repeat affected checks on the integrated revision. Unrelated Ether milestones can proceed independently.
 
 ### Integration and rollback
 
@@ -63,7 +95,7 @@ Track the baseline comparison and workflow reconciliation under [#47](https://gi
 
 ## Historical planning snapshot
 
-The following material preserves the earlier plan and in-progress migration notes. Its checkboxes, dates and priorities are historical. The [decision map](planning-decisions.md) supersedes conflicting proposals. Legacy workbench ideas require separate review before scheduling.
+The following material preserves the earlier plan and in-progress migration notes. Its checkboxes, dates and priorities are historical. The [decision map](planning-decisions.md) supersedes conflicting proposals, including built-in grading, quiz accuracy analytics and curriculum tied to tool manifests. See [historical reconciliation](#historical-reconciliation) for dispositions.
 
 ## Architectural Notice: Engine Decoupling into Ether
 

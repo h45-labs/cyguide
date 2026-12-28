@@ -1,6 +1,6 @@
 # CyGuide System Architecture & Engineering Blueprint
 
-This guide describes the migration target. Verify release status in [#47](https://github.com/h45-labs/cyguide/issues/47) before assuming the split has shipped.
+The Ether split was integrated on dev in [#47](https://github.com/h45-labs/cyguide/issues/47). Published wheel verification remains a release gate. Earlier workstation diagrams document implementation history where they differ.
 
 CyGuide owns the terminal interface, workspace coordination and learning features. The `ether-core` dependency provides the execution engine, tool adapters and finding schemas. In the diagrams, `tools/` refers to the upstream adapter tree. Links pinned to v1.11.0 show the source as it existed before the split.
 
@@ -8,9 +8,9 @@ CyGuide owns the terminal interface, workspace coordination and learning feature
 
 ## 1. Core Philosophy: The Smart-Adapter Platform
 
-CyGuide is a modular cybersecurity investigation and learning platform built for the terminal. It is engineered to solve a pervasive industry problem: **tool fragmentation and cognitive overload**. In traditional workflows, security practitioners run disparate CLI tools (`nmap`, `gobuster`, `nikto`, `whois`, `subfinder`, `dnspython`, `searchsploit`, `ffuf`, `nuclei`, `sqlmap`, `netexec`) that emit incompatible text, XML, and JSON outputs, requiring tedious manual correlation.
+CyGuide presents cybersecurity learning and independent practice in the terminal. Ether owns general investigation, tool adapters, parsing and supervised execution. The original workstation design addressed fragmented command output through the adapter model below.
 
-CyGuide solves this through a **"Smart Adapter / Stupid Framework"** architecture:
+The original implementation used a **"Smart Adapter / Stupid Framework"** architecture:
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -618,32 +618,7 @@ In addition to the CLI command (`cyg doctor`), the active TUI surfaces a live in
 
 ## 11. Codebase Governance & Tiered Protection
 
-To maintain codebase stability for university evaluation and production deployment, CyGuide enforces a strict tiered file protection policy:
-
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        TIER 1: FROZEN CORE                             │
-│   • cyguide/schemas/base.py       • cyguide/engine/store.py            │
-│   • cyguide/common/canonicalize.py • cyguide/engine/registry.py       │
-│   • cyguide/paths.py                                                   │
-│   Governance: Core infrastructure. Changes require deep review and      │
-│   team agreement.                                                      │
-├────────────────────────────────────────────────────────────────────────┤
-│                        TIER 2: REVIEW REQUIRED                         │
-│   • tools/*/adapter.py            • cyguide/engine/executor.py         │
-│   • cyguide/schemas/*.py          • cyguide/engine/power_facade.py     │
-│   • cyguide/engine/explainer.py   • cyguide/engine/gateway.py          │
-│   Governance: Architectural components. Changes require unit tests.    │
-├────────────────────────────────────────────────────────────────────────┤
-│                        TIER 3: FREE TO CHANGE                          │
-│   • cyguide/ui/ (Screens/Widgets) • cyguide/schemas/                   │
-│   • docs/ and scripts/            • tests/                             │
-│   Governance: Layouts, styles, utility helpers, and documentation.     │
-
-└────────────────────────────────────────────────────────────────────────┘
-```
-
----
+Follow the [repository protection tiers](../../AGENTS.md#file-protection-tiers). Engine and adapter changes belong in Ether. Review changes to coordination and pedagogy through their public interfaces. Maintain UI and documentation checks when workflows change.
 
 ## 12. Centralized Application Paths & Storage Isolation
 
@@ -662,7 +637,7 @@ To prevent directory pollution and support multi-user and multi-tenant environme
 
 ## 13. Resilient Multi-Provider AI Fallback Engine
 
-Learning Mode and AI explainers feature a multi-tiered fallback architecture managed by `ExplanationTutor` in [`cyguide/pedagogy/explainer.py`](../../cyguide/pedagogy/explainer.py):
+Personal Learning Mode and AI explainers feature a multi-tiered fallback architecture managed by `ExplanationTutor` in [`cyguide/pedagogy/explainer.py`](../../cyguide/pedagogy/explainer.py):
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
