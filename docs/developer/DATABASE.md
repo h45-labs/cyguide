@@ -1,73 +1,74 @@
 # CyGuide Database Architecture & Storage Specification
 
-Welcome to the internal developer database specification for CyGuide. This document provides an exhaustive, authoritative guide to CyGuide's storage engine, relational schema, deterministic entity graph, Primary Identity Key (PIK) system, lifecycle workflows, and cross-database portability mechanics.
+This document specifies CyGuide's local persistence, `.cyglab` checkpoint schema, and how CyGuide integrates with upstream `ether-core` (`ether.graph.store.GraphStore`).
+
+> [!NOTE]
+> The pinned development checkout uses `ether-core==0.1.5`. This page covers **personal storage**. Keep secrets out of session databases, logs, caches and exports.
 
 ---
 
-## 1. Architectural Overview & Design Philosophies
+## 1. Architectural Overview & Ownership Boundaries
 
-CyGuide’s storage architecture is engineered to solve a core challenge in cybersecurity operations and education: **tool fragmentation, stateful correlation, and investigation reproducibility**.
+CyGuide delegates investigation graph and event-log storage to upstream `ether-core`, while owning application paths, user preferences, `.cyglab` learning checkpoints, and repository-level lifecycle rules.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                             CyGuide Runtime                              │
 ├───────────────────────┬──────────────────────────────────────────────────┤
-│ Tool Adapters         │ Yield standardized BaseFinding objects           │
-│ Repository Layer      │ WorkspaceRepository & ActionTimelineRepository   │
-│ GraphStore Engine     │ Enforces PIKs, hashes IDs, auto-wires relations  │
-│ SQLite Storage Layer  │ Stores relational entities, graphs & event logs  │
-│ Portability Subsystem │ ATTACH/DETACH zero-copy session export/import    │
+│ Local App Persistence │ paths.py, PreferencesStore (settings/scratchpad) │
+│ Repository & Pedagogy │ WorkspaceRepository, persistence.py, Learning    │
+│ Checkpoint Migrations │ migrate_checkpoint_schema() (.cyglab archives)   │
+├───────────────────────┴──────────────────────────────────────────────────┤
+│                        Upstream Ether (ether-core)                       │
+├───────────────────────┬──────────────────────────────────────────────────┤
+│ GraphStore & Timeline │ ether.graph.store.GraphStore, .timeline          │
+│ Finding Schemas       │ ether.schemas (23 BaseFinding models + PIKs)     │
+│ SQLite Storage Layer  │ WAL-mode SQLite via aiosqlite + WriteQueue       │
+│ Portability Subsystem │ ATTACH/DETACH session export/import              │
 └───────────────────────┴──────────────────────────────────────────────────┘
 ```
 
-### Core Design Tenets:
+### Core Storage Principles
 
-1. **Embedded & Zero-Configuration**: Powered by **SQLite 3** via asynchronous [`aiosqlite`](https://aiosqlite.omnilib.dev/). No external database servers, connection strings, or background daemons are required.
-2. **Deterministic Entity Graph**: Security findings from disparate tools (`nmap`, `gobuster`, `nikto`, `whois`) are normalized and merged into a unified node graph using deterministic **Primary Identity Keys (PIKs)** and SHA-256 hashing.
-3. **Idempotent Upsert & Non-Destructive Merging**: Subsequent scans against the same target update existing nodes rather than creating duplicate records, intelligently merging payload properties.
-4. **Append-Only Event Sourcing**: Every tool execution, shell command, and finding is permanently recorded in an immutable `event_log` table, providing a complete audit trail and full session replayability.
-5. **Session & Workspace Scoping**: Data is strictly isolated within hierarchical Workspaces and Sessions, with full support for global workspace rollups (`ctrl+g`).
-6. **Zero-Copy Session Portability**: Sessions can be atomically exported into self-contained `.db` archives and imported across analyst machines using SQLite's native `ATTACH DATABASE` engine.
+1. **Embedded & Zero-Configuration**: Backed by **SQLite 3** via asynchronous `aiosqlite` (`GraphStore`). No external database servers or daemons are required.
+2. **Upstream Schema Ownership**: The investigation database schema (`workspaces`, `sessions`, `nodes`, `edges`, `event_log`, `notes`, `node_beliefs`) and finding schemas (`ether.schemas`) are owned by `ether-core`. See [SCHEMA_REGISTRY.md](SCHEMA_REGISTRY.md) for the auto-generated 23-schema reference.
+3. **Deterministic Entity Graph**: Findings are normalized and merged into a unified node graph using deterministic **Primary Identity Keys (PIKs)** and SHA-256 node IDs.
+4. **Append-Only Event Sourcing**: Tool executions, system lifecycle events, and findings are recorded in `event_log`, supporting timeline queries, replay, and bounded compaction.
+5. **Zero-Copy Session Portability**: Sessions can be exported to standalone `.db` archives (with optional credential redaction) and imported across machines using SQLite `ATTACH DATABASE`.
 
 ---
 
 ## 2. Storage Topology & Runtime Locations
 
-CyGuide manages database files across distinct locations depending on operational mode:
+Local paths are centralized in [`cyguide/paths.py`](../../cyguide/paths.py) and [`cyguide/common/preferences.py`](../../cyguide/common/preferences.py):
 
-```
+```text
 ~/.cyguide/ (or $CYGUIDE_DATA_DIR, mode 0700)
-├── cyguide.db               # Default global workspace & session database
-├── settings.json            # Persistent user configuration
-├── scratchpad.md            # Operator note-taking scratchpad
-├── exports/
-│   └── archive_<name>.db    # Standalone portable session archives (Export/Import)
-└── reports/
-    └── report_<name>.md     # Structured Markdown investigation reports
+├── cyguide.db               # Default GraphStore SQLite database (mode 0600)
+├── settings.json            # Persistent user configuration (PreferencesStore, mode 0600)
+├── scratchpad.md            # Operator note-taking scratchpad (PreferencesStore)
+├── checkpoints/             # Learning Mode .cyglab archives (mode 0700 dir, 0600 files)
+├── exports/                 # Session .db archives and exported notes (mode 0700 dir)
+├── reports/                 # Structured Markdown investigation reports (mode 0700 dir)
+├── logs/                    # cyguide.log and <action_id>.log execution logs (mode 0700 dir)
+└── wordlists/               # User wordlists directory (mode 0700 dir)
 ```
 
-* **Uniform Runtime Database (`~/.cyguide/cyguide.db`)**: Created automatically on first launch in the user's unified application directory (mode `0o600`), regardless of which directory CyGuide is launched from.
-* **Custom Data Directory (`cyg --data-dir <path>`)**: Configures an alternate unified data directory or via `CYGUIDE_DATA_DIR` environment variable.
-* **Custom Database Override (`cyg --db <path>`)**: Allows operators to bind CyGuide to a specific database file for engagement isolation.
-* **Transient Testing (`sqlite:///:memory:`)**: All unit and integration test suites run against isolated in-memory databases with sub-millisecond setup and teardown.
-* **Connection Lifecycle & Integrity Pragmas**:
-  Connection management is encapsulated via `GraphStore.connection()`. Every active connection enforces security, concurrency, and durability pragmas:
-  ```sql
-  PRAGMA foreign_keys = ON;
-  PRAGMA trusted_schema = OFF;
-  PRAGMA busy_timeout = 5000;
-  PRAGMA journal_mode = WAL;
-  PRAGMA synchronous = NORMAL;
-  ```
-  Foreign key enforcement is strictly enabled on every connection to maintain relational integrity and trigger cascading deletes.
+* **Uniform Runtime Database (`~/.cyguide/cyguide.db`)**: Created automatically on first launch in `$CYGUIDE_DATA_DIR` or `~/.cyguide` (directory `0o700`, database file `0o600`).
+* **CLI Overrides ([`cyguide/cli/router.py`](../../cyguide/cli/router.py))**:
+  * `cyg --data-dir <path>` overrides the unified data directory.
+  * `cyg --db <path>` binds CyGuide to a specific SQLite database path (including `:memory:` for transient runs). When `--db` points outside the default data directory, `PreferencesStore` resolves `settings.json` and `scratchpad.md` alongside that database file (or in-memory for `:memory:`).
+* **Connection Lifecycle & Integrity Pragmas (`ether.graph.store.GraphStore`)**:
+  * **Writer connection (`_get_conn()`)**: Enforces `PRAGMA foreign_keys = ON`, `PRAGMA trusted_schema = OFF`, `PRAGMA busy_timeout = 5000`; for file-backed databases, also sets `PRAGMA journal_mode = WAL`, `PRAGMA synchronous = NORMAL`, and `PRAGMA cache_size = -16384`.
+  * **Reader pool (`get_read_conn()` / `read_snapshot()`)**: Enforces `PRAGMA query_only = ON` and `PRAGMA busy_timeout = 5000` (falling back to the primary connection for `:memory:`).
 
 ---
 
-## 3. Entity-Relationship (ER) Architecture
+## 3. Upstream Relational Schema (`ether-core`)
 
-The relational schema is composed of five core tables organized into two domains: **Container Hierarchy** (`workspaces`, `sessions`) and **Investigation Graph & Audit Trail** (`nodes`, `edges`, `event_log`).
+`GraphStore.initialize()` executes `SCHEMA_DDL`, creating **seven core relational tables** (plus `idx_nodes_decay`, `FtsIndex` full-text search tables, and optional `vec_findings` virtual table when `sqlite-vec` is available).
 
-### Relational Schema Diagram (Mermaid ERD)
+### Entity-Relationship Overview
 
 ```mermaid
 erDiagram
@@ -75,12 +76,13 @@ erDiagram
     sessions ||--o{ nodes : "owns (1:N)"
     sessions ||--o{ edges : "scopes (1:N)"
     sessions ||--o{ event_log : "records (1:N)"
-    nodes ||--o{ edges : "source_node"
-    nodes ||--o{ edges : "target_node"
+    nodes ||--o{ edges : "source_id"
+    nodes ||--o{ edges : "target_id"
+    nodes ||--o| node_beliefs : "belief state (1:0..1)"
 
     workspaces {
         TEXT id PK "UUID string"
-        TEXT name "Unique workspace name"
+        TEXT name "Workspace display name"
         TEXT status "ACTIVE | CLOSED | SYSTEM"
         TIMESTAMP closed_at "Archival timestamp"
         TIMESTAMP created_at "Creation timestamp"
@@ -99,10 +101,17 @@ erDiagram
         TEXT session_id PK,FK "References sessions(id) ON DELETE CASCADE"
         TEXT id PK "SHA-256(schema_type + sorted_pik)"
         TEXT schema_type "E.g. network.host, network.service"
-        TEXT pik_json "Serialized JSON of Primary Identity Key"
-        TEXT data_json "Serialized JSON of merged finding payload"
-        TEXT status "confirmed | proposed"
-        TIMESTAMP updated_at "Last modification timestamp"
+        TEXT pik_json "Serialized Primary Identity Key JSON"
+        TEXT data_json "Serialized merged finding payload JSON"
+        TEXT status "confirmed | proposed | stale"
+        TEXT action_id "Latest action ID"
+        TEXT created_action_id "Originating action ID"
+        INTEGER observation_count "Observation counter (default 1)"
+        INTEGER ttl_seconds "Decay TTL in seconds (default 3600)"
+        TEXT anchor_hash "Invariant cryptographic identity anchor"
+        TIMESTAMP last_seen_at "Most recent observation"
+        TIMESTAMP created_at "First observation"
+        TIMESTAMP updated_at "Last modification"
     }
 
     edges {
@@ -110,457 +119,119 @@ erDiagram
         TEXT source_id PK,FK "References nodes(session_id, id) ON DELETE CASCADE"
         TEXT target_id PK,FK "References nodes(session_id, id) ON DELETE CASCADE"
         TEXT relation_type PK "parent | resolves_to | whois_data_for | etc."
+        TEXT action_id "Originating action ID"
+        TIMESTAMP created_at "Creation timestamp"
+        TIMESTAMP updated_at "Last modification"
     }
 
     event_log {
-        INTEGER id PK "Auto-incrementing sequence"
+        INTEGER id PK "AUTOINCREMENT sequence"
         TEXT session_id FK "References sessions(id) ON DELETE CASCADE"
         TIMESTAMP timestamp "Execution timestamp"
-        TEXT action_payload "JSON ActionRequest (tool, args, target)"
-        TEXT result_payload "JSON execution metrics and return status"
+        TEXT action_payload "ActionRequest JSON"
+        TEXT result_payload "Execution metrics/status JSON"
         TEXT human_readable "Formatted UI log line"
-        TEXT schema_type "Finding schema type or system.event"
-        TEXT finding_json "Full BaseFinding JSON payload"
-        INTEGER closed "0 = Active/Open tab, 1 = Closed tab"
+        TEXT schema_type "Finding schema type or system.* event"
+        TEXT finding_json "Serialized BaseFinding JSON"
+        INTEGER closed "0 = Open/Active tab, 1 = Closed tab"
+    }
+
+    notes {
+        TEXT scope_type PK "session | learning | cyguide.learning.active | workspace"
+        TEXT scope_id PK "Session or workspace ID"
+        TEXT content "Note text or active session pointer"
+        TIMESTAMP updated_at "Last modification"
+    }
+
+    node_beliefs {
+        TEXT session_id PK,FK "References nodes(session_id, id) ON DELETE CASCADE"
+        TEXT node_id PK,FK "References nodes(session_id, id) ON DELETE CASCADE"
+        REAL confidence "Belief confidence (default 1.0)"
+        INTEGER is_honeypot "0/1 flag"
+        INTEGER is_tarpit "0/1 flag"
+        TEXT indicators "JSON array of indicator strings"
+        TIMESTAMP updated_at "Last modification"
     }
 ```
 
----
+### Indexes and timeline retention
 
-## 4. Comprehensive Table Specifications
-
-### 4.1. `workspaces` Table
-The top-level operational boundary representing an organization, project, or lab engagement.
+Ether manages indexes for session filtering, event time, node identity, decay and edge traversal. Inspect the initialized database in a read-only connection to see the definitions for the installed build.
 
 ```sql
-CREATE TABLE IF NOT EXISTS workspaces (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    status TEXT DEFAULT 'ACTIVE',
-    closed_at TIMESTAMP,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+SELECT name, tbl_name, sql FROM sqlite_schema
+WHERE type = 'index' AND sql IS NOT NULL
+ORDER BY tbl_name, name;
 ```
 
-| Column | Type | Constraints | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `TEXT` | `PRIMARY KEY` | Standard UUIDv4 string. |
-| `name` | `TEXT` | `NOT NULL` | Display name of the workspace. Name uniqueness is validated case-insensitively in the facade layer. |
-| `status` | `TEXT` | `DEFAULT 'ACTIVE'` | Status flag. Set to `'ACTIVE'` for standard user workspaces, `'CLOSED'` for archived workspaces, or `'SYSTEM'` for the singleton Learning Sandbox. |
-| `closed_at` | `TIMESTAMP` | `NULLABLE` | UTC timestamp when the workspace was marked archived/closed. |
-| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | UTC timestamp when the workspace was created. |
+Ether's `ActionTimelineRepository.compact_timeline` can prune older closed events. A saved session is a useful record of practice, but it cannot guarantee a complete transcript.
 
----
+## 4. Primary Identity Keys (PIK) & Finding Schemas
 
-### 4.2. `sessions` Table
-A focused thread of investigation within a workspace.
+All finding schemas live upstream in `ether.schemas` (23 `BaseFinding` models in `ether-core==0.1.5`). Regenerate the [schema registry](SCHEMA_REGISTRY.md) after upgrading Ether. The second command verifies that the committed file matches the installed models.
 
-```sql
-CREATE TABLE IF NOT EXISTS sessions (
-    id TEXT PRIMARY KEY,
-    workspace_id TEXT NOT NULL,
-    name TEXT NOT NULL,
-    status TEXT DEFAULT 'ACTIVE',
-    closed_at TIMESTAMP,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
-);
+```bash
+.venv/bin/python scripts/generate_schema_registry.py
+.venv/bin/python scripts/generate_schema_registry.py --check
 ```
 
-| Column | Type | Constraints | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `TEXT` | `PRIMARY KEY` | Standard UUIDv4 string. |
-| `workspace_id` | `TEXT` | `NOT NULL, FK` | References `workspaces(id)` with `ON DELETE CASCADE`. Deleting a workspace purges all its sessions. |
-| `name` | `TEXT` | `NOT NULL` | Human-readable session name. |
-| `status` | `TEXT` | `DEFAULT 'ACTIVE'` | `'ACTIVE'`, `'CLOSED'`, or `'SYSTEM'`. |
-| `closed_at` | `TIMESTAMP` | `NULLABLE` | UTC timestamp when the session was concluded/archived. |
-| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | UTC creation timestamp. |
+### Deterministic Node ID Hashing
 
----
-
-### 4.3. `nodes` Table (The Entity Graph)
-Stores de-duplicated, stateful findings. Each row represents a discovered entity within a target network or system.
-
-```sql
-CREATE TABLE IF NOT EXISTS nodes (
-    session_id TEXT NOT NULL,
-    id TEXT NOT NULL,
-    schema_type TEXT NOT NULL,
-    pik_json TEXT NOT NULL,
-    data_json TEXT NOT NULL,
-    status TEXT DEFAULT 'confirmed',
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (session_id, id),
-    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-);
-```
-
-| Column | Type | Constraints | Description |
-| :--- | :--- | :--- | :--- |
-| `session_id` | `TEXT` | `PK, FK` | References `sessions(id)` with `ON DELETE CASCADE`. |
-| `id` | `TEXT` | `PK` | Deterministic 64-character hex SHA-256 hash calculated from `schema_type` and sorted `pik_json`. |
-| `schema_type` | `TEXT` | `NOT NULL` | Standard schema identifier (e.g., `network.host`, `network.service`, `web.endpoint`). |
-| `pik_json` | `TEXT` | `NOT NULL` | Serialized JSON dictionary of the Primary Identity Key fields. |
-| `data_json` | `TEXT` | `NOT NULL` | Serialized JSON dictionary of entity attributes. Merged non-destructively on subsequent upserts. |
-| `status` | `TEXT` | `DEFAULT 'confirmed'` | Verification state: `'confirmed'` for verified findings, or `'proposed'` for AI recommendations. |
-| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Timestamp of the most recent upsert or property merge. |
-
----
-
-### 4.4. `edges` Table (Relationships & Topology)
-Stores directed relationships connecting nodes within an entity graph.
-
-```sql
-CREATE TABLE IF NOT EXISTS edges (
-    session_id TEXT NOT NULL,
-    source_id TEXT NOT NULL,
-    target_id TEXT NOT NULL,
-    relation_type TEXT NOT NULL,
-    PRIMARY KEY (session_id, source_id, target_id, relation_type),
-    FOREIGN KEY (session_id, source_id) REFERENCES nodes(session_id, id) ON DELETE CASCADE,
-    FOREIGN KEY (session_id, target_id) REFERENCES nodes(session_id, id) ON DELETE CASCADE
-);
-```
-
-| Column | Type | Constraints | Description |
-| :--- | :--- | :--- | :--- |
-| `session_id` | `TEXT` | `PK, FK` | References `sessions(id)` on delete cascade. |
-| `source_id` | `TEXT` | `PK, FK` | References origin `nodes(session_id, id)` on delete cascade. |
-| `target_id` | `TEXT` | `PK, FK` | References destination `nodes(session_id, id)` on delete cascade. |
-| `relation_type` | `TEXT` | `PK` | Edge classification (e.g., `parent`, `resolves_to`, `whois_data_for`). |
-
----
-
-### 4.5. `event_log` Table (The Audit Trail & Schedulers)
-An append-only log capturing every command execution, tool output, and generated finding.
-
-```sql
-CREATE TABLE IF NOT EXISTS event_log (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT NOT NULL,
-    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    action_payload TEXT,
-    result_payload TEXT,
-    human_readable TEXT,
-    schema_type TEXT,
-    finding_json TEXT,
-    closed INTEGER DEFAULT 0,
-    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-);
-```
-
-| Column | Type | Constraints | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Monotonically increasing sequence number. |
-| `session_id` | `TEXT` | `NOT NULL, FK` | References `sessions(id)` with `ON DELETE CASCADE`. |
-| `timestamp` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Execution start timestamp. |
-| `action_payload` | `TEXT` | `NULLABLE` | Full JSON serialization of the `ActionRequest` model (command, tool name, raw parameters, triggered source). |
-| `result_payload` | `TEXT` | `NULLABLE` | Full JSON serialization of process execution metadata (exit code, duration, return status). |
-| `human_readable` | `TEXT` | `NULLABLE` | Formatted summary line used in UI recent activity panes and logs. |
-| `schema_type` | `TEXT` | `NULLABLE` | Finding type emitted by this event or `'system.event'`. |
-| `finding_json` | `TEXT` | `NULLABLE` | Full JSON representation of the `BaseFinding` emitted during execution. |
-| `closed` | `INTEGER` | `DEFAULT 0` | UI tab lifecycle tracker: `0` indicates an open/active workbench tab; `1` indicates a closed tab (hidden from workbench restoration). |
-
-#### Timeline Compaction & Lifecycle Management
-To prevent unbounded database file growth during high-throughput fuzzing or protracted engagements, `ActionTimelineRepository.compact_timeline(session_id, keep_closed_events=500)` allows pruning closed event logs. The operation is fully parameterized, querying recent closed IDs and executing a bounded delete without SQL string interpolation:
-```sql
-DELETE FROM event_log WHERE session_id = ? AND closed = 1 AND id < ?
-```
-
----
-
-### 4.6. High-Performance Compound Indexes
-
-To maintain sub-millisecond query performance during large-scale penetration tests with thousands of discovered nodes and deep edge topologies, `GraphStore` automatically initializes compound indexes via an atomic DDL execution script:
-
-```sql
-CREATE INDEX IF NOT EXISTS idx_nodes_session_schema ON nodes(session_id, schema_type);
-CREATE INDEX IF NOT EXISTS idx_nodes_session_updated ON nodes(session_id, updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_edges_session ON edges(session_id);
-CREATE INDEX IF NOT EXISTS idx_edges_source ON edges(session_id, source_id);
-CREATE INDEX IF NOT EXISTS idx_edges_target ON edges(session_id, target_id);
-CREATE INDEX IF NOT EXISTS idx_event_log_session_time ON event_log(session_id, timestamp DESC);
-CREATE INDEX IF NOT EXISTS idx_sessions_ws_status ON sessions(workspace_id, status);
-CREATE INDEX IF NOT EXISTS idx_workspaces_status ON workspaces(status);
-CREATE INDEX IF NOT EXISTS idx_notes_scope ON notes(scope_type, scope_id);
-```
-
-| Index Name | Target Table | Columns | Optimized Access Pattern |
-| :--- | :--- | :--- | :--- |
-| `idx_nodes_session_schema` | `nodes` | `(session_id, schema_type)` | Accelerates typed finding lookups (`store.query("network.service", session_id)`). |
-| `idx_nodes_session_updated` | `nodes` | `(session_id, updated_at DESC)` | Eliminates in-memory B-Tree sorts on `store.get_all_nodes()` during UI entity refreshes. |
-| `idx_edges_session` | `edges` | `(session_id)` | Accelerates session-level edge tree reconstruction. |
-| `idx_edges_source` | `edges` | `(session_id, source_id)` | Fast lookup of outbound parent-to-child entity connections. |
-| `idx_edges_target` | `edges` | `(session_id, target_id)` | Fast reverse lookup of inbound relationships and associations. |
-| `idx_event_log_session_time` | `event_log` | `(session_id, timestamp DESC)` | Instant rendering of reverse-chronological activity feeds and session history. |
-| `idx_sessions_ws_status` | `sessions` | `(workspace_id, status)` | Instant lookup of active sessions per workspace without full table scans. |
-| `idx_workspaces_status` | `workspaces` | `(status)` | Fast dashboard queries filtering active vs archived workspaces. |
-| `idx_notes_scope` | `notes` | `(scope_type, scope_id)` | Fast retrieval of session and workspace operator investigation notes. |
-
----
-
-## 5. Primary Identity Keys (PIK) & Deterministic Hashing
-
-### 5.1. The Hashing Algorithm
-To enable distributed, multi-tool findings to correlate without relying on centralized auto-increment locks, CyGuide calculates deterministic Node IDs:
+`GraphStore` calculates deterministic 64-character hex SHA-256 node IDs from `schema_type` and sorted PIK fields (`ether.graph.store._cached_node_id`):
 
 $$\text{Node ID} = \text{SHA-256}\left(\text{schema\_type} + \text{":"} + \text{JSON}_{\text{sorted\_keys}}(\text{PIK})\right)$$
 
-```python
-def _generate_node_id(self, schema_type: str, pik: Dict[str, Any]) -> str:
-    import hashlib
-    import json
-
-    pik_str = json.dumps(pik, sort_keys=True)
-    return hashlib.sha256(f"{schema_type}:{pik_str}".encode()).hexdigest()
-```
-
-### 5.2. Standard Schema PIK Reference Table
-The 18 official schemas implemented in `cyguide/schemas/` define strict Primary Identity Keys:
-
-| Schema Type | Description | PIK Fields (`pik_fields`) | Deterministic Node ID Input |
-| :--- | :--- | :--- | :--- |
-| `network.host` | Discovered IP address | `ip` | `network.host:{"ip":"192.168.1.10"}` |
-| `network.service` | Listening port on host | `host_ip`, `port`, `protocol` | `network.service:{"host_ip":"192.168.1.10","port":80,"protocol":"tcp"}` |
-| `network.netblock` | IP network range/CIDR | `cidr` | `network.netblock:{"cidr":"192.168.1.0/24"}` |
-| `web.endpoint` | HTTP/HTTPS URL path | `url` | `web.endpoint:{"url":"http://192.168.1.10/admin"}` |
-| `web.resource` | Web asset (JS/CSS/Image) | `url`, `resource_path` | `web.resource:{"resource_path":"/login.js","url":"http://..."}` |
-| `web.technology` | Detected technology/framework | `url`, `technology_name` | `web.technology:{"technology_name":"Apache","url":"http://192.168.1.10"}` |
-| `web.vulnerability` | Web flaw (XSS, SQLi, etc.) | `url`, `vuln_type`, `parameter` | `web.vulnerability:{"parameter":"id","url":"...","vuln_type":"sqli"}` |
-| `vulnerability.found` | Host/Service vulnerability | `host_ip`, `vuln_id` | `vulnerability.found:{"host_ip":"192.168.1.10","vuln_id":"CVE-2023-1234"}` |
-| `exploit.reference` | Exploit/PoC reference | `exploit_id` | `exploit.reference:{"exploit_id":"EDB-ID-50123"}` |
-| `audit.misconfig` | Security misconfiguration | `target`, `check_id` | `audit.misconfig:{"check_id":"ssl-weak-cipher","target":"https://192.168.1.10"}` |
-| `dns.record` | DNS mapping entry | `domain`, `type`, `value` | `dns.record:{"domain":"example.com","type":"A","value":"93.184.216.34"}` |
-| `domain.info` | WHOIS domain data | `domain` | `domain.info:{"domain":"example.com"}` |
-| `tls.certificate` | TLS/SSL certificate | `fingerprint` | `tls.certificate:{"fingerprint":"sha256:abcd..."}` |
-| `credential.found` | Discovered credential/token | `context`, `username` | `credential.found:{"context":"ssh://192.168.1.10","username":"root"}` |
-| `entity.alias` | Identity mapping link | `source_id`, `target_id` | `entity.alias:{"source_id":"host:A","target_id":"host:B"}` |
-| `file.system_object` | Discovered file or path | `host_ip`, `path` | `file.system_object:{"host_ip":"192.168.1.10","path":"/etc/shadow"}` |
-| `process.running` | Discovered running process | `host_ip`, `pid` | `process.running:{"host_ip":"192.168.1.10","pid":1337}` |
-| `software.package` | Installed OS package | `host_ip`, `package_name` | `software.package:{"host_ip":"192.168.1.10","package_name":"openssl"}` |
+* **Parent & Association Auto-Wiring**: On finding upsert, `GraphStore` ensures parent and association target nodes exist (inserting stub nodes with `INSERT OR IGNORE` if needed) and wires directed edges in `edges`.
+* **Batch Ingestion (`upsert_findings_batch`)**: Uses an in-memory `BloomFilter` per session to skip `SELECT ... WHERE id IN (...)` lookups for novel IDs, merges existing `data_json` dictionaries in Python (preserving `null` keys), and performs bulk `INSERT ... ON CONFLICT(session_id, id) DO UPDATE` alongside batched stub, edge, and `event_log` writes through `WriteQueue`.
 
 ---
 
-## 6. Entity Graph Topology & Auto-Wiring
+## 5. CyGuide Local Persistence & Learning Checkpoints
 
-Nodes are interconnected into a directed graph using two primary relation models: **Parent Relations** (hierarchical tree structure) and **Association Relations** (semantic links).
+### 5.1. `WorkspaceRepository` & `cyguide/coordination/ether/persistence.py`
 
-### 6.1. Multi-Tier Target Graph (Mermaid Topology)
+* **Workspace & Session Validation ([`WorkspaceRepository`](../../cyguide/coordination/workspace_repository.py))**: Enforces case-insensitive workspace/session name uniqueness, blocks custom session creation inside the protected `"Learning Sandbox"` (`status = 'SYSTEM'`), evicts active execution jobs before deletes, and logs `session_closed`/`session_reopened` audit events.
+* **Notes Scoping**:
+  * Practice/investigation session notes use `notes` with `scope_type = 'session'` and `scope_id = <session_id>`.
+  * Learning Mode notes use `scope_type = 'learning'` and `scope_id = <session_id>`.
+  * The active Learning Mode attempt pointer is stored in `notes` with `scope_type = 'cyguide.learning.active'` and `scope_id = <workspace_id>`.
 
-```mermaid
-graph TD
-    classDef confirmed fill:#1e3a2f,stroke:#2ecc71,stroke-width:2px,color:#fff;
-    classDef proposed fill:#3d341e,stroke:#f39c12,stroke-width:2px,stroke-dasharray: 5 5,color:#fff;
-    classDef assoc fill:#1e2d42,stroke:#3498db,stroke-width:2px,color:#fff;
+### 5.2. Session Export & Import
 
-    NB["network.netblock<br><b>192.168.1.0/24</b>"]:::confirmed
-    H["network.host<br><b>192.168.1.10</b>"]:::confirmed
-    S80["network.service<br><b>80/tcp (http)</b>"]:::confirmed
-    S22["network.service<br><b>22/tcp (ssh)</b>"]:::confirmed
-    EP["web.endpoint<br><b>/api/v1/login</b>"]:::confirmed
-    VULN["web.vulnerability<br><b>SQLi in ?user=</b>"]:::confirmed
-    TLS["tls.certificate<br><b>Fingerprint: 7f8a...</b>"]:::confirmed
-    DNS["dns.record<br><b>api.target.com -> 192.168.1.10</b>"]:::assoc
-    WHOIS["domain.info<br><b>target.com (Registrar: MarkMonitor)</b>"]:::assoc
-    EP2["web.endpoint<br><b>/admin</b>"]:::confirmed
+`GraphStore.export_session()` and `GraphStore.import_session()` use SQLite `ATTACH DATABASE` to copy `workspaces`, `sessions`, `nodes`, `edges`, `event_log`, and `notes` for a single session into or out of a standalone `.db` file. On import, colliding session IDs are replaced cleanly and colliding session names in the target workspace are disambiguated.
 
-    NB -->|contains| H
-    H -->|parent| S80
-    H -->|parent| S22
-    S80 -->|parent| EP
-    S80 -->|parent| EP2
-    EP -->|parent| VULN
-    S80 -->|has_cert| TLS
-    DNS -.->|resolves_to| H
-    WHOIS -.->|whois_data_for| DNS
-```
+### 5.3. Learning Mode `.cyglab` Checkpoints
 
-### 6.2. Auto-Wiring Mechanics in `GraphStore.upsert_finding()`
-When a finding is submitted, `GraphStore` automatically ensures all relational dependencies exist:
+Learning Mode checkpoints (`.cyglab`) extend `GraphStore.export_session(..., redact_credentials=True)` with CyGuide's `learning_state` table, managed by [`cyguide/pedagogy/learning.py`](../../cyguide/pedagogy/learning.py) and [`cyguide/coordination/migrations.py`](../../cyguide/coordination/migrations.py):
 
-```python
-# 1. Handle Parent Relation (Auto-wires directed parent edge)
-if finding.parent:
-    p = finding.parent
-    parent_id = self._generate_node_id(p.target_type, p.target_pik)
-    # Ensure parent stub exists
-    await db.execute(
-        "INSERT OR IGNORE INTO nodes (session_id, id, schema_type, pik_json, data_json) VALUES (?, ?, ?, ?, ?)",
-        (session_id, parent_id, p.target_type, json.dumps(p.target_pik), "{}"),
-    )
-    # Insert edge
-    await db.execute(
-        "INSERT OR IGNORE INTO edges (session_id, source_id, target_id, relation_type) VALUES (?, ?, ?, ?)",
-        (session_id, parent_id, node_id, p.via),
-    )
-
-# 2. Handle Associations (Auto-wires semantic cross-entity edges)
-for assoc in finding.associations:
-    assoc_id = self._generate_node_id(assoc.target_type, assoc.target_pik)
-    await db.execute(
-        "INSERT OR IGNORE INTO nodes (session_id, id, schema_type, pik_json, data_json) VALUES (?, ?, ?, ?, ?)",
-        (session_id, assoc_id, assoc.target_type, json.dumps(assoc.target_pik), "{}"),
-    )
-    await db.execute(
-        "INSERT OR IGNORE INTO edges (session_id, source_id, target_id, relation_type) VALUES (?, ?, ?, ?)",
-        (session_id, node_id, assoc_id, assoc.via),
-    )
-```
-
----
-
-## 7. The Finding Ingestion & Upsert Lifecycle
-
-Every finding processed by CyGuide undergoes a multi-step verification, logging, merging, and reactive notification cycle.
-
-### 7.1. Single Finding Upsert Lifecycle (`upsert_finding`)
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Adapter as Tool Adapter (e.g. Nmap)
-    participant Store as GraphStore
-    participant DB as SQLite Engine
-    participant UI as Textual TUI
-
-    Adapter->>Store: upsert_finding(session_id, finding)
-    Store->>Store: Calculate Node ID (SHA-256)
-
-    rect rgb(30, 45, 35)
-        Note over Store,DB: Step 1: Idempotent Node Upsert
-        Store->>DB: SELECT data_json FROM nodes WHERE session_id=? AND id=?
-        alt Node Exists
-            Store->>DB: UPDATE nodes SET data_json=merged_json, updated_at=CURRENT_TIMESTAMP
-        else Node is New
-            Store->>DB: INSERT INTO nodes (session_id, id, schema_type, pik_json, data_json, status)
-        end
-    end
-
-    rect rgb(45, 30, 45)
-        Note over Store,DB: Step 2: Wire Parent & Association Edges
-        Store->>DB: INSERT OR IGNORE INTO nodes (Parent/Assoc Stubs)
-        Store->>DB: INSERT OR IGNORE INTO edges (session_id, source, target, relation_type)
-        Store->>DB: COMMIT Transaction
-    end
-
-    rect rgb(45, 45, 30)
-        Note over Store,UI: Step 3: Reactive Event Callback
-        Store-)UI: Fire on_upsert callback -> Live Re-render
-    end
-```
-
-### 7.2. High-Throughput Batch Ingestion Pipeline (`upsert_findings_batch`)
-
-When high-velocity scanners (such as `ffuf`, `nuclei`, or large subnet `nmap` sweeps) emit thousands of findings per second, calling individual sequential `upsert_finding()` creates $O(N)$ database round-trips and transaction lock contention. 
-
-To achieve maximum throughput without sacrificing data integrity or reactive UI updates, `GraphStore` implements `upsert_findings_batch(session_id, findings)`:
-
-```text
-┌────────────────────────────────────────────────────────────────────────────┐
-│                    upsert_findings_batch Pipeline                          │
-├────────────────────────────────────────────────────────────────────────────┤
-│ 1. Deterministic Node ID Generation (SHA-256 for all findings in batch)    │
-│    │                                                                       │
-│ 2. Probabilistic Bloom Filter Pre-Filtering:                               │
-│    - Query session's in-memory BloomFilter (zero false negatives)          │
-│    - If candidate set is empty, bypass SQLite SELECT queries entirely      │
-│    - Otherwise: chunked SELECT id, data_json WHERE id IN (...) (500/ck)   │
-│    │                                                                       │
-│ 3. In-Memory Dictionary Merge (Python dict update, preserving nulls)       │
-│    │                                                                       │
-│ 4. Single executemany:                                                     │
-│    INSERT INTO nodes (...) VALUES (...)                                    │
-│    ON CONFLICT(session_id, id) DO UPDATE SET                               │
-│      data_json = excluded.data_json,                                       │
-│      updated_at = excluded.updated_at                                      │
-│    │                                                                       │
-│ 5. Batched Stubs & Edges:                                                  │
-│    - Deduplicate parent & association nodes/edges in memory                │
-│    - executemany INSERT OR IGNORE INTO nodes ...                           │
-│    - executemany INSERT OR IGNORE INTO edges ...                           │
-│    │                                                                       │
-│ 6. Batched Audit Trail:                                                    │
-│    - executemany INSERT INTO event_log (...)                               │
-│    │                                                                       │
-│ 7. Bloom Filter State Synchronization (add upserted node IDs to filter)    │
-│    │                                                                       │
-│ 8. Single Batched Notification Event (on_upsert fired once per batch)      │
-└────────────────────────────────────────────────────────────────────────────┘
-```
-
-#### Key Implementation Details:
-1. **In-Memory Merging over SQL Patching**: Instead of relying on SQLite's `json_patch()` (which silently removes keys assigned `null`), existing node JSON dictionaries are retrieved in chunks of 500 candidate IDs and merged directly in Python (`existing_data.update(new_data)`), preserving field semantics identically to single-item upserts.
-2. **Bloom Filter Query Bypass**: High-volume finding streams with mostly novel entities (e.g. initial port scans or directory discovery) bypass the `SELECT ... WHERE id IN (...)` step completely due to the `BloomFilter` pre-filter, preventing table locking.
-3. **`INSERT ... ON CONFLICT DO UPDATE`**: Nodes are written via a single multi-row `executemany` statement, updating `data_json` and `updated_at` timestamps atomically.
-4. **Deduplicated Topological Wiring**: Parent stub nodes and association target nodes/edges are aggregated and deduplicated in memory before issuing batch `INSERT OR IGNORE` statements.
-5. **Benchmarked Throughput**: Elevates ingestion rates from ~3,200 findings/sec (sequential) to **27,555 findings/sec** (batch), delivering a **26x+ speedup** on high-volume sweeps.
-
----
-
-## 8. Session Portability: Export & Import Architecture
-
-CyGuide implements cross-machine session sharing using zero-copy SQLite database attachment.
-
-```text
-┌─────────────────────────┐                        ┌─────────────────────────┐
-│     Source Session      │                        │     Target Session      │
-│     (Host Analyst)      │                        │      (Team Member)      │
-│  ~/.cyguide/cyguide.db  │                        │  ~/.cyguide/cyguide.db  │
-└───────────┬─────────────┘                        └───────────▲─────────────┘
-            │                                                  │
-            │ cyg session export <id> exports/session.db       │ cyg session import exports/session.db
-            ▼                                                  │
- ┌─────────────────────────────────────────────────────────────┴┐
- │                 Standalone SQLite Export Archive             │
- │                     exports/session.db                       │
- │  - Copied workspace & session metadata                       │
- │  - Isolated entity nodes & topology edges                    │
- │  - Complete historical event_log & execution audit records   │
- └──────────────────────────────────────────────────────────────┘
-```
-
-### 8.1. Export Pipeline (`export_session`)
-1. Instantiates a clean target SQLite database at `dest_db_path`.
-2. Attaches the destination database using `ATTACH DATABASE ? AS dest`.
-3. Selectively copies all workspace, session, node, edge, and event log records scoped to `session_id` using atomic `INSERT INTO dest.* SELECT ... FROM src.*` statements.
-4. Detaches the database. The resulting `.db` file is completely standalone.
-
-### 8.2. Import Pipeline (`import_session`)
-1. Attaches the source export database using `ATTACH DATABASE ? AS src`.
-2. Resolves target workspace: matches by name, maps to an explicitly requested workspace ID, or creates a new workspace.
-3. Overwrite & Collision Management:
-   * **Re-import / Restoration**: If the imported session ID already exists in the store, existing session data is purged and restored cleanly.
-   * **Name Collisions**: If a different session already possesses the same name in the target workspace, the name is dynamically incremented (e.g. `Engagement Alpha (Imported 1)`).
-4. Re-inserts all imported nodes, edges, and event logs into the local database within a single transaction.
-
-### 8.3. Learning Mode Universal Checkpoints (`.cyglab`)
-Learning Mode checkpoints (`.cyglab`) extend the zero-copy SQLite export architecture to capture complete multi-tool student laboratory exercises. Each `.cyglab` file is an independent SQLite database containing:
-
-1. **Relational Graph & Audit Entities**: Cloned via `export_session()` (`workspaces`, `sessions`, `nodes`, `edges`, `event_log`).
-2. **Universal Laboratory State Table (`learning_state`)**:
-   ```sql
-   CREATE TABLE IF NOT EXISTS learning_state (
-       session_id TEXT PRIMARY KEY,
-       primary_target TEXT,
-       active_tool TEXT,
-       tools_used TEXT,              -- JSON array of all tools used in this lab
-       tool_configs TEXT,            -- JSON map of per-tool parameters (target, flags, recipe_idx)
-       stdout_log TEXT,              -- JSON array of terminal stdout lines
-       explanation_buffer TEXT,      -- Full AI tutor guidance markdown
-       notes TEXT,                   -- Student lab notes
-       model_name TEXT,              -- AI model employed
-       saved_at TEXT                 -- ISO 8601 UTC timestamp
-   );
-   ```
-3. **Security Invariant**: Checkpoint files are pre-created atomically with permission mode `0o600` (`-rw-------`, user read/write only) via `os.open(path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)` to eliminate TOCTOU exposure.
-
----
-
-## 9. Common Query Patterns & Developer Recipes
-
-### 9.1. Querying Hierarchical Entity Graph for a Session
 ```sql
--- Retrieve all verified services under their respective hosts
+CREATE TABLE IF NOT EXISTS learning_state (
+    session_id TEXT PRIMARY KEY,
+    primary_target TEXT,
+    active_tool TEXT,
+    tools_used TEXT,              -- JSON array of tools used in this lab
+    tool_configs TEXT,            -- JSON map of per-tool target, flags, recipe_idx
+    stdout_log TEXT,              -- JSON array of terminal stdout lines
+    explanation_buffer TEXT,      -- AI tutor guidance markdown
+    notes TEXT,                   -- Student lab notes
+    model_name TEXT,              -- AI model employed
+    saved_at TEXT,                -- ISO 8601 UTC timestamp
+    nodes_count INTEGER           -- Cached graph node count (NULL on metadata-only saves)
+);
+```
+
+#### Checkpoint Invariants & Migrations
+
+1. **Atomic Creation (`0o600`)**: Checkpoints are staged in a `TemporaryDirectory` inside the destination directory with `0o600` permissions and moved into place via `os.replace()`.
+2. **Hardened Connections**: Both save and load paths execute `PRAGMA trusted_schema = OFF` and `PRAGMA foreign_keys = ON`.
+3. **Forward-Only Schema Migrations (`migrate_checkpoint_schema`)**: Inspects `PRAGMA user_version` (migrating to `user_version = 2` for `primary_target`, `active_tool`, `tools_used`, `tool_configs`) and independently checks `PRAGMA table_info(learning_state)` for `nodes_count` so Ether-exported databases with their own `user_version` still receive the column cleanly.
+
+---
+
+## 6. Common Query Patterns
+
+### 6.1. Hierarchical Host-to-Service Graph
+```sql
 SELECT
     h.pik_json AS host_pik,
     h.data_json AS host_data,
@@ -572,14 +243,13 @@ JOIN nodes s ON e.target_id = s.id AND e.session_id = s.session_id
 WHERE h.session_id = :session_id
   AND h.schema_type = 'network.host'
   AND s.schema_type = 'network.service'
-  AND e.relation_type = 'parent'
+  AND e.relation_type = 'has_service'
   AND h.status = 'confirmed'
   AND s.status = 'confirmed';
 ```
 
-### 9.2. Extracting Finding Statistics Across an Entire Workspace
+### 6.2. Workspace-Wide Finding Counts
 ```sql
--- Workspace-wide node count grouped by schema type
 SELECT
     n.schema_type,
     COUNT(*) AS total_count
@@ -591,9 +261,8 @@ GROUP BY n.schema_type
 ORDER BY total_count DESC;
 ```
 
-### 9.3. Reconstructing Session Command History & Active Tabs
+### 6.3. Open Workbench Event Log Entries
 ```sql
--- Fetch open workbench jobs and execution logs
 SELECT
     id,
     timestamp,
@@ -603,27 +272,12 @@ SELECT
 FROM event_log
 WHERE session_id = :session_id
   AND (closed IS NULL OR closed = 0)
-ORDER BY timestamp ASC;
-```
-
-### 9.4. Querying Proposed Findings (Autonomous Agent / TargetAdvisor)
-```sql
--- Extract proposed findings awaiting operator approval (reserved for Phase 4 TargetAdvisor)
-SELECT
-    id,
-    schema_type,
-    pik_json,
-    data_json
-FROM nodes
-WHERE session_id = :session_id
-  AND status = 'proposed'
-ORDER BY updated_at DESC;
+ORDER BY timestamp ASC, id ASC;
 ```
 
 ---
 
-## 10. Data Governance & Maintenance Policies
+## 7. Data Governance & Maintenance
 
-1. **Upstream Frozen Core**: GraphStore and entity schemas are provided by upstream [`ether-core`](https://github.com/h45-labs/ether) (`ether.graph.store`). Any schema alterations, column additions, or modifications to `_generate_node_id()` must be made in `ether-core`.
-2. **Centralized Data Storage**: All database assets are stored uniformly under `~/.cyguide/cyguide.db` (or user-specified `--data-dir`/`--db`).
-3. **Database File Cleanup**: When purging or resetting a local test environment, delete `~/.cyguide/cyguide.db`. The application will reconstruct a clean schema on next startup.
+1. **Upstream Changes**: Alterations to `GraphStore` tables, indexes, or `ether.schemas` must be made in `ether-core`, followed by regenerating [SCHEMA_REGISTRY.md](SCHEMA_REGISTRY.md) with `python3 scripts/generate_schema_registry.py`.
+2. **Testing with clean state** — Use a fresh directory with `cyg --data-dir PATH`. Stop CyGuide and back up the existing directory before migration. Keep the original database, SQLite sidecars and personal checkpoints together.

@@ -402,7 +402,7 @@ def render_markdown(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     md.append("| Specification | Value |")
     md.append("| :--- | :--- |")
     md.append(f"| **Report Date** | `{meta['timestamp']}` |")
-    md.append(f"| **Git Commit / Branch** | `{meta['git_commit']}` (`{meta['git_branch']}`) |")
+    md.append(f"| **Git Commit** | `{meta['git_commit']}` |")
     md.append(f"| **Platform / OS** | `{meta['os']}` (`{meta['platform']}`) |")
     md.append(f"| **CPU Architecture** | `{meta['cpu']}` |")
     md.append(
@@ -489,12 +489,12 @@ def render_markdown(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
         "Tests category capping (`MAX_DISPLAY_PER_CATEGORY=200`) and live search performance:\n"
     )
     md.append(
-        "| Graph Entities | Initial Tree Render | Filter Query (`10.0.1`) | Fast-Path (Identical Data) | Root Branches |"
+        "| Graph Entities | Initial Tree Render | Filter Query (`10.0.1`) | Fast-Path (Identical Data) | Root branches after filter |"
     )
     md.append("| :--- | :--- | :--- | :--- | :--- |")
     for b in data["browser"]:
         md.append(
-            f"| **{b['entities']:,}** | {b['build_ms']:.1f} ms | {b['filter_ms']:.1f} ms | {b['fast_ms']:.2f} ms | Capped (201 items) |"
+            f"| **{b['entities']:,}** | {b['build_ms']:.1f} ms | {b['filter_ms']:.1f} ms | {b['fast_ms']:.2f} ms | {b['dom_nodes']} |"
         )
     md.append("")
 
@@ -509,7 +509,7 @@ def render_markdown(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
             order = rec.get("order", 0)
             cat = rec.get("category", "")
             op = rec.get("operation", "")
-            branch = rec.get("branch", "")
+            branch = escape(rec.get("branch", ""))
             mean_ms = rec.get("mean_ms", 0.0)
             tp = rec.get("throughput", 0.0)
             lat_str = f"{mean_ms:.3f} ms" if mean_ms < 1.0 else f"{mean_ms:.2f} ms"
@@ -589,7 +589,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
         browser_rows.append(
             f"<tr><td><strong>{b['entities']:,}</strong></td><td><strong>{b['build_ms']:.1f} ms</strong></td>"
             f"<td>{b['filter_ms']:.1f} ms</td><td>{b['fast_ms']:.2f} ms</td>"
-            f"<td><span class='badge badge-emerald'>Capped (201 nodes)</span></td></tr>"
+            f"<td><span class='badge badge-emerald'>{b['dom_nodes']}</span></td></tr>"
         )
 
     # Table rows for Branch Matrix
@@ -599,7 +599,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
             order = rec.get("order", 0)
             cat = rec.get("category", "")
             op = rec.get("operation", "")
-            branch = rec.get("branch", "")
+            branch = escape(rec.get("branch", ""))
             mean_ms = rec.get("mean_ms", 0.0)
             tp = rec.get("throughput", 0.0)
             lat_str = f"{mean_ms:.3f} ms" if mean_ms < 1.0 else f"{mean_ms:.2f} ms"
@@ -1266,7 +1266,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
       <div class="table-responsive">
         <table>
           <thead>
-            <tr><th>Stream Lines</th><th>Elapsed Time</th><th>Throughput Rate</th><th>Peak Traced RAM</th><th>Active Ring Buffer</th><th>Memory Guarantee</th></tr>
+            <tr><th>Stream Lines</th><th>Elapsed Time</th><th>Throughput Rate</th><th>Peak Traced RAM</th><th>Active Ring Buffer</th><th>Buffer policy</th></tr>
           </thead>
           <tbody>
             {"".join(stream_rows)}
@@ -1323,7 +1323,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
       <div class="table-responsive">
         <table>
           <thead>
-            <tr><th>Graph Entities</th><th>Initial Tree Render</th><th>Filter Query ('10.0.1')</th><th>Fast-Path Identical Re-Render</th><th>DOM Branch Cap</th></tr>
+            <tr><th>Graph Entities</th><th>Initial Tree Render</th><th>Filter Query ('10.0.1')</th><th>Fast-Path Identical Re-Render</th><th>Root branches after filter</th></tr>
           </thead>
           <tbody>
             {"".join(browser_rows)}
@@ -1369,8 +1369,8 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
           <div class="meta-item-val">{meta["timestamp"]}</div>
         </div>
         <div class="meta-item">
-          <div class="meta-item-label">Git Commit / Branch</div>
-          <div class="meta-item-val">{meta["git_commit"]} ({meta["git_branch"]})</div>
+          <div class="meta-item-label">Git Commit</div>
+          <div class="meta-item-val">{meta["git_commit"]}</div>
         </div>
         <div class="meta-item">
           <div class="meta-item-label">Platform / Kernel</div>

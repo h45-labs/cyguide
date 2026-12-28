@@ -1,25 +1,26 @@
 # Domain Knowledge: Security Boundaries & Attack Surface Defense (Tier 2)
 
 ## 1. Gateway & SSRF Immunization
-- **Deterministic Gateway Invariants**: All security commands dispatched by tools or operators must pass through `ActionGateway` (`cyguide/engine/gateway.py:L1`).
-- **Blocked Targets**: `ActionGateway.BLOCKED_TARGETS` must never weaken SSRF filtering against:
+- **Deterministic Gateway Invariants**: All security commands dispatched by tools or operators must pass through `ether.ActionGateway` (`ether-core`), coordinated via `cyguide/coordination/power_facade.py` and `cyguide/coordination/ether/execution.py`.
+- **Blocked Targets**: `ether.ActionGateway.BLOCKED_TARGETS` must never weaken SSRF filtering against:
   - IPv4 link-local ranges: `169.254.0.0/16`
   - AWS IMDSv2 metadata endpoints: `fd00:ec2::254`, `http://169.254.169.254`
   - Alibaba Cloud metadata endpoints: `100.100.100.200`
   - Decimal/Hex IP representations (`0x7f000001`, `2130706433`)
   - Cloud metadata DNS hostnames (`instance-data`, `metadata.google.internal`)
-- **Safe Target Validation**: Targets must resolve to allowed public/lab IP scopes or pass operator domain validation rules.
+- **Safe Target Validation**: Targets must resolve to allowed public/lab IP scopes or pass operator domain validation rules. Disallowed or unknown commands must not trigger an implicit shell fallback.
 
 ## 2. Process & Environment Isolation
-- **Subprocess Env Sanitization**: `sanitize_subprocess_env()` in `cyguide/engine/executor.py:L17` strips sensitive environment variables:
+- **Subprocess Env Sanitization**: `ether.sanitize_subprocess_env` (invoked in `cyguide/coordination/power_facade.py`) strips sensitive environment variables:
   - Repository / Provider keys: `CYGUIDE_*`, `OPENAI_*`, `ANTHROPIC_*`, `GEMINI_*`, `GROQ_*`
   - Cloud credentials: `AWS_*`, `GITHUB_*`, `GITLAB_*`
   - SSH authorization: `SSH_AUTH_SOCK`, `SSH_AGENT_PID`
 - **Shell Injection Immunity**: Never construct shell commands via string interpolation (`f"{tool} {flags} {target}"`) or pass `shell=True`. Commands are strictly executed as argument lists (`List[str]`).
-- **Untrusted Output Isolation**: Raw tool outputs can contain prompt injection payloads. Always wrap outputs in `<untrusted_scan_output>...</untrusted_scan_output>`.
+- **Untrusted Output Isolation**: Raw tool outputs can contain prompt injection payloads. `ExplainerBackend` (`cyguide/pedagogy/explainer.py`) redacts sensitive artifacts (`redact_sensitive_artifacts`) and wraps outputs in `<untrusted_scan_output tool="...">...</untrusted_scan_output>` with closing-tag escaping.
+- **Data sharing**. Keep credentials out of session history, logs and exports. Get explicit approval before sharing sensitive context with an AI provider.
 
 ## 3. Ephemeral Release Authentication & Packaging
-- **Tokenless OIDC Publishing**: Automated releases to PyPI and GHCR utilize short-lived GitHub Actions OIDC tokens (`id-token: write`). Long-lived API tokens in repository secrets are prohibited.
+- **Tokenless OIDC Publishing**: Automated releases to PyPI and GHCR utilize short-lived GitHub Actions OIDC tokens (`id-token: write`) in `.github/workflows/release.yml`. Long-lived API tokens in repository secrets are prohibited.
 - **Top-Level Workflow Rule**: PyPI OIDC verification strictly disallows nested or reusable workflows (`workflow_call`). Publish jobs must run directly inside top-level release workflows.
-- **Distribution Package Verification**: Always build and verify real distribution wheels (`python -m build --wheel && pip install dist/*.whl`) in CI instead of editable installs (`pip install -e .`), preventing packaging omission bugs.
-- **Atomic Private Permissions**: Sensitive files (`settings.json`, `scratchpad.md`, `cyguide.log`) must be created atomically with mode `0o600` via `os.open` with `O_CREAT | O_WRONLY | O_TRUNC` (or `O_APPEND`) to eliminate TOCTOU permission races. Application log formatters must scrub credentials, bearer tokens, URL passwords, and private keys via `SanitizingLogFormatter` (`cyguide/common/logging.py:L48`).
+- **Distribution Package Verification**: Always build and verify real distribution wheels (`python -m build --wheel && pip install dist/*.whl && python -I scripts/verify_wheel.py`) in CI instead of editable installs (`pip install -e .`), preventing packaging omission bugs.
+- **Atomic Private Permissions**: Sensitive files (`settings.json`, `scratchpad.md`, `cyguide.log`) must be created atomically with mode `0o600` via `os.open` with `O_CREAT | O_WRONLY | O_TRUNC` (or `O_APPEND`) to eliminate TOCTOU permission races. Application log formatters must scrub credentials, bearer tokens, URL passwords, and private keys via `SanitizingLogFormatter` (`cyguide/common/logging.py`).
