@@ -69,8 +69,8 @@ class DashboardScreen(Screen):
         Binding("f2", "rename_item", "Rename", show=False),
         Binding("space", "toggle_selection", "Select", show=False),
         Binding("escape", "cancel_mode", "Cancel", show=False),
-        Binding("q", "quit", "Quit"),
-        Binding("ctrl+q", "quit", "Quit", show=False),
+        Binding("q", "app.quit", "Quit"),
+        Binding("ctrl+q", "app.quit", "Quit", show=False),
     ]
 
     def __init__(self):
@@ -564,8 +564,15 @@ class DashboardScreen(Screen):
 
                 self.app.push_screen(RenameDialog("Rename Session", old_name), handle_sess_rename)
 
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "nav_learning" and getattr(self.app, "chooser_enabled", False):
+            return False
+        return super().check_action(action, parameters)
+
     async def action_cancel_mode(self) -> None:
         if self.mode == "NORMAL":
+            if getattr(self.app, "chooser_enabled", False):
+                self.app.switch_screen("home")
             return
         self.mode = "NORMAL"
         self.organize_step = 1
@@ -990,7 +997,23 @@ class DashboardScreen(Screen):
                     prefix = f"{status_icon}  "
                 return f"{prefix}{s['name']}{suffix}"
 
-            if current_sess_ids == expected_sess_ids:
+            if not display_sessions:
+                sess_list.index = None
+                placeholder = (
+                    "[dim #94a3b8]No archived sessions[/]"
+                    if self.session_filter == "HISTORY"
+                    else "[dim #94a3b8]No active sessions · [Ctrl+S][/]"
+                )
+                if current_sess_ids == ["empty_sess_placeholder"]:
+                    sess_list.children[0].query_one(Static).update(f"  {placeholder}")
+                else:
+                    await sess_list.clear()
+                    await sess_list.append(
+                        ListItem(
+                            Static(f"  {placeholder}"), id="empty_sess_placeholder", disabled=True
+                        )
+                    )
+            elif current_sess_ids == expected_sess_ids:
                 for i, s in enumerate(display_sessions):
                     try:
                         label = sess_list.children[i].query_one(Static)
@@ -1023,17 +1046,7 @@ class DashboardScreen(Screen):
                 await self.show_session_details(
                     display_sessions[target_idx]["id"], force=is_new_workspace
                 )
-            elif not display_sessions:
-                sess_list.index = None
-                await sess_list.remove_children()
-                placeholder = (
-                    "[dim #94a3b8]No archived sessions[/]"
-                    if self.session_filter == "HISTORY"
-                    else "[dim #94a3b8]No active sessions · [Ctrl+S][/]"
-                )
-                sess_list.append(
-                    ListItem(Static(f"  {placeholder}"), id="empty_sess_placeholder", disabled=True)
-                )
+            else:
                 self.selected_session_id = None
                 self.app.selected_session_id = None
                 details_area = self.query_one("#session_details_content", Vertical)
@@ -1615,6 +1628,8 @@ class DashboardScreen(Screen):
         self.app.action_show_hotkeys()
 
     def action_nav_learning(self) -> None:
+        if getattr(self.app, "chooser_enabled", False):
+            return
         self.app.switch_screen("tool_browser")
 
     async def action_new_workspace(self) -> None:

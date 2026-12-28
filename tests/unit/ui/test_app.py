@@ -682,7 +682,9 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
     app = CyGuideApp(db_path=db_path)
     async with app.run_test(size=(120, 45)) as pilot:
         dashboard = app.get_screen("dashboard")
-        ws1 = await app.workspaces.create_workspace("Workspace One")
+        # Populate the default project too. Workspace order can vary within one second.
+        (default_workspace,) = await app.workspaces.list_workspaces("ACTIVE")
+        ws1 = default_workspace["id"]
         await app.workspaces.create_session(ws1, "Session 1.1")
         await app.workspaces.create_session(ws1, "Session 1.2")
 

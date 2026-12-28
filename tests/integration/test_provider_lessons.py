@@ -1,15 +1,27 @@
 """Drive the same Learning Mode screens a learner uses, without external tools."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 from textual.widgets import Static
 
 from cyguide.app import CyGuideApp
+from cyguide.pedagogy.courses import Provider
 from cyguide.ui.screens.tool_browser import ToolBrowserScreen
-from examples.courses.preview import FictionalCourses
 
 pytestmark = [pytest.mark.proof, pytest.mark.asyncio]
+
+
+class FictionalCourses:
+    """Two local fixtures for course order and provider isolation checks."""
+
+    async def load(self) -> tuple[Provider, ...]:
+        directory = Path(__file__).resolve().parents[1] / "fixtures" / "courses"
+        return tuple(
+            Provider.model_validate_json((directory / name).read_bytes())
+            for name in ("atlas.json", "birch.json")
+        )
 
 
 async def test_read_provider_lessons_in_learning_mode(tmp_path):

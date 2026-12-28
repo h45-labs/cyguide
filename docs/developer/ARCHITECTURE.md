@@ -4,13 +4,14 @@
 
 ## Current application
 
-CyGuide is a terminal-first learning client. Learners can explore a tool in Learning Mode or practise independently in Power Mode. Both modes use the same Ether execution infrastructure. The [engine split](https://github.com/h45-labs/cyguide/issues/47#issuecomment-8118260820) is integrated on `dev`. A clean installation against a published Ether wheel is a separate release check.
+CyGuide is a terminal application for independent cybersecurity learners. Learners can explore a tool in Learning Mode or practise independently in Power Mode. Both modes use the same Ether execution infrastructure. The [engine split](https://github.com/h45-labs/cyguide/issues/47#issuecomment-8118260820) is integrated on `dev`. A clean installation against a published Ether wheel is a separate release check.
 
 The following map shows the current paths through the application.
 
 | Entry point | CyGuide responsibility | Downstream contract |
 | --- | --- | --- |
 | [Textual app](../../cyguide/app.py) and [CLI router](../../cyguide/cli/router.py) | Construct local context, select a workflow and present results | Use coordination and pedagogy interfaces for tool work |
+| [Personal Home](../../cyguide/ui/screens/learner_home.py) | Open Learn and Practice, show active destinations and resume without replay | [HomeHistory](../../cyguide/ui/home_history.py) resolves local references against the catalogue and workspace repository |
 | [LearningSession](../../cyguide/pedagogy/learning.py) | Prepare a recipe, review inputs, handle preflight, track a running exercise and manage notes | [Supervised execution](../../cyguide/coordination/ether/execution.py) with an explicit caller, target and argument tokens |
 | [PowerWorkspaceFacade](../../cyguide/coordination/power_facade.py) | Associate work with sessions and tabs, handle output, cancellation and interactive prompts | Ether gateway, execution and storage |
 | [WorkspaceRepository](../../cyguide/coordination/workspace_repository.py) | Group personal sessions and manage lifecycle | Ether GraphStore and [local checkpoint rules](DATABASE.md) |
@@ -24,19 +25,13 @@ The following map shows the current paths through the application.
 4. The interface displays streamed output and a terminal result. A successful operation can yield no structured findings. [Invocation tests](../../tests/integration/test_invocation_contract.py) cover both modes using synthetic tools.
 5. Personal practice may retain notes, events and graph data. Use a lab checkpoint to restore learning state or a session export to inspect stored observations.
 
-### Fictional course preview
+### Local courses
 
-The [development preview](../../examples/courses/preview.py) supplies a [CourseSource](../../cyguide/pedagogy/courses.py) to the ordinary application. From the checkout, run `uv run python -m examples.courses.preview`. This uses a temporary CyGuide data directory. Do not save personal work there.
+`CourseSource` ([`cyguide/pedagogy/courses.py`](../../cyguide/pedagogy/courses.py)) is an optional protocol passed to `CyGuideApp` and `LearningSession`. `LearningSession.open_courses()` loads `Provider`, `Course`, and plain-text `Lesson` models on demand into an in-memory `CourseBook`, retaining per-provider course and per-course lesson reading positions for the active session.
 
-1. From the dashboard press **Ctrl+L**, then **Ctrl+O** or choose **Courses** in the tool browser.
-2. Read the Atlas observation. Move with **←** and **→**. Press **P** to compare Birch's reversed lesson order. Press **C** to cycle courses within the selected provider.
-3. Press **Esc** to return to the tool browser. Reopen Courses to resume within the same learning session.
+[`CourseScreen`](../../cyguide/ui/screens/courses.py) renders lessons from the loaded `CourseBook` with keyboard navigation (**←/→** between lessons, **C** to cycle courses, **P** to cycle providers, **Esc** to return to the tool browser). Tool identifiers on lessons are informational. Reading works without recipes and never launches tools. Data loading stays outside widgets.
 
-`LearningSession.open_courses()` requests ordered providers on first use. The book keeps the selected course per provider and lesson per provider/course pair in memory. Tool identifiers are informational. Reading neither requires recipes nor launches tools. Data loading stays outside widgets.
-
-Only the preview reads the two fictional JSON files. They are development fixtures outside the wheel and do not define a public import format. A normal installation has no configured course source.
-
-Run `.venv/bin/python -m pytest -q tests/integration/test_provider_lessons.py` to reproduce the keyboard, isolation and missing-recipe checks.
+A normal installation has no configured `CourseSource`. Local JSON course fixtures under [tests](../../tests/fixtures/courses/) exercise [course navigation and isolation](../../tests/integration/test_provider_lessons.py). They stay outside the wheel and do not define a public import format.
 
 ### State and privacy
 
@@ -63,4 +58,4 @@ Keep new general-purpose adapters, execution features, schema definitions and gr
 
 ## Architectural decisions
 
-[ADR-01 through ADR-19 and original diagrams](https://github.com/h45-labs/cyguide/blob/b22bd204f7b71106237d8c41ae1df2c0c9827f5f/docs/developer/ARCHITECTURE.md#10-architectural-decision-records-adrs) preserve the original design rationale. Some refer to a bundled engine, older paths and proposed investigation features. The ownership table above takes precedence.
+[ADR-01 through ADR-19 and original diagrams](https://github.com/h45-labs/cyguide/blob/b22bd204f7b71106237d8c41ae1df2c0c9827f5f/docs/developer/ARCHITECTURE.md#10-architectural-decision-records-adrs) preserve the original design rationale. Some refer to a bundled engine, older paths and proposed investigation features. For current responsibilities, see [Current application](#current-application) and the [decision map](planning-decisions.md).

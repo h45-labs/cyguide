@@ -33,6 +33,7 @@ def run_workbench(context: CliContext) -> int:
         use_ollama=context.use_ollama,
         ollama_model=context.ollama_model,
         tools_dir=context.tools_dir,
+        chooser_enabled=True,
     )
     try:
         app.run()

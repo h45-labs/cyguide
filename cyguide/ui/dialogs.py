@@ -27,7 +27,14 @@ SHORTCUTS_MD = """
 * **`Esc`**: Dismiss Command Palette
 * **Quick Commands**: `Toggle Animations`, `Tool Health`, `Config`, `Hotkeys`
 
-## Dashboard (Engagement Management)
+## Home
+* **`L` / `P`**: Learn or Practice
+* **Arrow keys / Tab**: Move through lists and controls
+* **Enter**: Resume or open the selection
+* **`Ctrl+B`**: Toggle the sidebar at 110 columns or wider
+* **`S`**: Settings
+
+## Practice Dashboard
 * **`F1`**: Show Shortcuts / Help dialog
 * **`Ctrl+N`**: New Workspace
 * **`Ctrl+S`**: New Session
@@ -38,17 +45,16 @@ SHORTCUTS_MD = """
 * **`Ctrl+M`**: Toggle Organize (Move) Mode / Confirm Move
 * **`Space`**: Select/check item (in Delete/Organize modes)
 * **`Ctrl+B`**: Toggle Workspace Sidebar
-* **`Ctrl+L`**: Switch to Learning Mode
 * **`Enter`**: Open highlighted Session into Power Mode
 * **`Up` / `Down`**: Navigate items in list
-* **`Esc`**: Cancel Action / Clear selection mode
+* **`Esc`**: Cancel the current action or return to Home
 * **`Q`**: Quit Application
 
 ## Learning Mode Dashboard (Tool Catalog & Browser)
 * **`Up` / `Down`**: Navigate security tool list (focus starts directly in list)
 * **`Right (→)` / `Enter`**: Launch highlighted tool directly into Learning Mode session
 * **`Type directly (a-z, 0-9)`**: Instant type-to-search (automatically routes to search bar)
-* **`Esc`**: Single escape directly to Dashboard (preserves active tool highlight)
+* **`Esc`**: Return to Home (preserves active tool highlight)
 * **`F1`**: Show Shortcuts / Help dialog
 * **`Q` / `Ctrl+Q`**: Quit Application
 

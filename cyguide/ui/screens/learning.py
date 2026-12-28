@@ -1695,7 +1695,8 @@ class LearningModeScreen(Screen):
                 self.action_copy_explanation()
                 return
             if cmd_result.action == "exit":
-                self.app.switch_screen("dashboard")
+                target = "home" if getattr(self.app, "chooser_enabled", False) else "dashboard"
+                self.app.switch_screen(target)
                 return
             if cmd_result.action == "save_checkpoint":
                 await self.action_save_checkpoint()

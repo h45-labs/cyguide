@@ -296,8 +296,8 @@ class ToolBrowserScreen(Screen):
     BINDINGS = [
         ("f1", "show_shortcuts", "Help"),
         ("ctrl+o", "open_courses", "Courses"),
-        ("escape", "nav_dashboard", "Dashboard"),
-        ("ctrl+q", "quit", "Quit"),
+        ("escape", "nav_dashboard", "Back"),
+        ("ctrl+q", "app.quit", "Quit"),
     ]
     DEFAULT_CSS = """
     ToolBrowserScreen #open-courses {
@@ -323,6 +323,7 @@ class ToolBrowserScreen(Screen):
         super().__init__(**kwargs)
         self._refresh_lock = asyncio.Lock()
         self.last_selected_tool: Optional[str] = None
+        self.initial_category = ""
         self._highlight_debounce_task: Optional[asyncio.Task] = None
         self._search_debounce_task: Optional[asyncio.Task] = None
 
@@ -368,6 +369,7 @@ class ToolBrowserScreen(Screen):
         await self.reset_fresh_state()
 
     def on_screen_suspend(self) -> None:
+        self.initial_category = ""
         self.workers.cancel_group(self, "courses")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
@@ -383,10 +385,9 @@ class ToolBrowserScreen(Screen):
         """Reset search query to clean state, reload full catalog, and preserve active tool highlighter."""
         try:
             search_input = self.query_one("#search_input", Input)
-            if search_input.value != "":
-                search_input.value = ""
-            else:
-                await self.refresh_tools("")
+            with self.prevent(Input.Changed):
+                search_input.value = self.initial_category
+            await self.refresh_tools(self.initial_category)
             tool_list = self.query_one("#tool_list", ListView)
             tool_list.focus()
         except Exception:
@@ -628,5 +629,5 @@ class ToolBrowserScreen(Screen):
         self.app.action_show_hotkeys()
 
     def action_nav_dashboard(self) -> None:
-        """Single escape directly to the dashboard."""
-        self.app.switch_screen("dashboard")
+        """Leave Learn without entering a Practice workspace."""
+        self.app.switch_screen("home" if self.app.chooser_enabled else "dashboard")

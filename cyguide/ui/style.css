@@ -98,7 +98,7 @@ ScrollBarCorner {
     margin: 0;
 }
 
-#sidebar, #learning_sidebar, #workspace_sidebar {
+#sidebar, #learning_sidebar, #workspace_sidebar, .dashboard_sidebar {
     width: 34;
     min-width: 34;
     max-width: 34;
@@ -112,7 +112,7 @@ ScrollBarCorner {
     overflow-y: auto;
 }
 
-#sidebar:focus-within, #learning_sidebar:focus-within, #workspace_sidebar:focus-within {
+#sidebar:focus-within, #learning_sidebar:focus-within, #workspace_sidebar:focus-within, .dashboard_sidebar:focus-within {
     border: round #38bdf8;
 }
 
@@ -121,7 +121,7 @@ ScrollBarCorner {
     height: 100%;
 }
 
-#ws_header {
+#ws_header, .dashboard_header {
     height: 3;
     padding: 0 1;
     background: #14161b;
@@ -130,7 +130,7 @@ ScrollBarCorner {
     align: left middle;
 }
 
-#ws_header:focus-within {
+#ws_header:focus-within, .dashboard_header:focus-within {
     border: round #38bdf8;
 }
 
@@ -178,28 +178,25 @@ ScrollBarCorner {
     margin-bottom: 0;
 }
 
-#session_sidebar {
-    width: 40%;
-    height: 100%;
+#session_sidebar, #session_details_area, .dashboard_pane {
     background: #14161b;
     border: round #334155;
     padding: 0 1;
     margin-right: 0;
 }
 
-#session_sidebar:focus-within {
-    border: round #38bdf8;
+#session_sidebar {
+    width: 40%;
+    height: 100%;
 }
 
 #session_details_area {
     width: 60%;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
-    padding: 0 1;
 }
 
-#session_details_area:focus-within {
+#session_sidebar:focus-within, #session_details_area:focus-within,
+.dashboard_pane:focus-within {
     border: round #38bdf8;
 }
 
@@ -3941,4 +3938,105 @@ LoadCheckpointModal {
     text-align: center;
     width: 100%;
     margin-top: 1;
+}
+
+/* Learner Home */
+.dashboard_sidebar {
+    width: 24;
+    min-width: 24;
+    max-width: 24;
+}
+
+#home_body, #home_content, #home_main_scroll {
+    height: 1fr;
+    width: 1fr;
+}
+
+#home_brand {
+    width: 1fr;
+    height: 1;
+    text-wrap: nowrap;
+}
+
+#home_running_badge {
+    height: 1;
+    width: auto;
+}
+
+#home_hero_pane {
+    height: auto;
+}
+
+#home_hero_actions {
+    height: 3;
+    margin-top: 1;
+}
+
+#home_hero_actions Button {
+    width: 1fr;
+    min-width: 0;
+    padding: 0 1;
+}
+
+#home_hero_actions.compact {
+    margin-top: 0;
+}
+
+#home_hero_actions.compact Button {
+    padding: 0;
+}
+
+#home_secondary_row {
+    height: 1fr;
+    min-height: 11;
+}
+
+#home_recipes_pane, #home_recent_pane {
+    width: 1fr;
+    height: 1fr;
+}
+
+#home_secondary_row.stacked {
+    layout: vertical;
+    min-height: 22;
+}
+
+HomeScreen ListView {
+    height: 1fr;
+}
+
+#home_browse_all_btn, #home_view_all_btn {
+    width: 100%;
+}
+
+#home_recent_guide {
+    padding: 0 1;
+}
+
+#home_hero_title, .dashboard_row > Static {
+    width: 1fr;
+    height: 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#home_header.compact #home_running_badge {
+    display: none;
+}
+
+.dashboard_row {
+    height: 1;
+    padding: 0 1;
+    layout: horizontal;
+}
+
+.dashboard_row > Static.dashboard_meta {
+    width: auto;
+    margin-left: 1;
+}
+
+#home_hero_subtitle {
+    height: auto;
+    max-height: 2;
+    text-wrap: wrap;
 }

@@ -2,7 +2,7 @@
 
 Use Learning Mode to explore a tool and Power Mode for independent practice. This manual follows the development checkout with Ether. Released packages and container images may differ. Check `cyg --version` and `cyg --help` on your system.
 
-The [classroom guide](ACADEMIC_LAB_GUIDE.md) uses only personal features available in the checkout.
+You can learn and practise without an account or AI subscription. The [classroom guide](ACADEMIC_LAB_GUIDE.md) uses the same personal features.
 
 ## 0. Installation & Setup
 
@@ -22,6 +22,16 @@ source .venv/bin/activate
 cyg --help
 cyg doctor
 ```
+
+### Personal Home
+
+Run `uv run cyg` from the checkout or `cyg` after installation. On first launch, press **Enter** to explore the tool catalogue. Home groups recipes by category. If the catalogue has no recipes, it groups the available tools instead.
+
+After you open a learning tool or create a practice session, **Enter** reopens the latest available destination. **Recent Sessions** shows up to five entries. Choose **View all sessions** for older work. Home saves tool names, session IDs, opening times and sidebar visibility in your local preferences. Older practice sessions use their creation time. Resuming never reruns a command.
+
+- Press **L** for Learn or **P** for Practice. **Esc** backs up one screen at a time.
+- Use **Tab** between controls and the arrow keys inside lists. Press **Enter** on a category to filter the catalogue or on a recent session to reopen it.
+- Press **S** for Settings, **F1** for Help or **Q** to quit. At 110 columns or wider, **Ctrl+B** toggles the sidebar. Narrower terminals stack the panes.
 
 ### Container
 
@@ -60,7 +70,14 @@ export CYGUIDE_API_MODEL="gpt-4o"
 
 ## 1. Getting Started & The Dashboard
 
-When you launch CyGuide (`cyg`), you enter the **Dashboard Engagement Hub**. The dashboard organizes your investigations into a two-tier hierarchy: **Workspaces** (Projects/Engagements) and **Sessions** (Specific targets or sub-tasks).
+In this development checkout, `cyg` opens Home. Click a button, press **L** or **P**, or select with the arrow keys or Tab and press Enter. Press **Q** on Home to quit.
+
+- **Learn** opens the tool catalogue. Select a tool to explore its recipes.
+- **Practice** opens the workspace dashboard. Select a session to enter Power Mode.
+
+**Esc** closes a dialog or cancels an edit first. From a lesson or session it returns to the corresponding dashboard. From either dashboard it returns to Home.
+
+The dashboard organizes your investigations into a two-tier hierarchy: **Workspaces** (Projects/Engagements) and **Sessions** (Specific targets or sub-tasks).
 
 ```text
 ┌─────────────────────────┬─────────────────────────────────────────────────┐
@@ -150,7 +167,7 @@ Review the target and all arguments before running a tool. Ether applies support
 
 ## 3. Learning Mode for guided practice
 
-Press `Ctrl+L` from the Dashboard to switch to Learning Mode.
+Choose **Learn** on Home. From the Practice dashboard, press **Esc** first.
 
 <p align="center">
   <img src="../../assets/learning_mode.png" alt="CyGuide Guided Learning Mode" width="100%">
@@ -161,6 +178,7 @@ Browse registered Ether security adapters (ordered by canonical curriculum categ
 * Type to filter tools by name, category, or capability.
 * Inspect tool recipes, supported inputs, and emitted finding types.
 * Press `Enter` or `Right` (`→`) on any tool to enter its interactive Lesson Screen.
+* **Local courses** are available only when a [course source](../developer/ARCHITECTURE.md#local-courses) is configured. The default installation has none. Press **Ctrl+O** to open Courses, **←/→** to change lessons, **C** to change courses or **P** to switch providers. **Esc** returns to the catalogue. The reader keeps your position for the current session. Reading a lesson never runs a tool.
 
 <p align="center">
   <img src="../../assets/learning_mode_tools.png" alt="CyGuide Learning Mode Tool Selection" width="100%">
@@ -189,7 +207,7 @@ Browse registered Ether security adapters (ordered by canonical curriculum categ
   * `/save` / `/load`: Save or load a `.cyglab` checkpoint.
   * `/copy`: Copy explanation text to the clipboard.
   * `/clear`: Clear the explanation pane.
-  * `/bye` (or `/exit`, `/quit`): Return to the Dashboard.
+  * `/bye` (or `/exit`, `/quit`): Return to Home.
 
 ### 3. Universal Multi-Tool Lab Sessions & Checkpoints (`.cyglab`)
 Learning Mode operates as a unified investigation across multiple security tools, rather than isolating each tool into separate silos:
@@ -212,8 +230,8 @@ Press `Ctrl+P` from anywhere in CyGuide to open the Command Palette.
   <img src="../../assets/command_pallete.png" alt="CyGuide Command Palette" width="100%">
 </p>
 
-### Configuration Modal (`Ctrl+P` → `Config`)
-Open the Command Palette (`Ctrl+P`) and select **Config** to access the multi-tab settings panel (`F2`–`F5` or `PageUp`/`PageDown` to switch tabs) for local models, cloud API providers, databases, and plugins:
+### Configuration Modal (`S` on Home or `Ctrl+P` → `Config`)
+Press **S** on Home or open the Command Palette (`Ctrl+P`) and select **Config** to access the multi-tab settings panel (`F2`–`F5` or `PageUp`/`PageDown` to switch tabs) for local models, cloud API providers, databases, and plugins. Personal preferences (AI settings, sidebar widths, `home_opened`, and `home_sidebar_hidden`) are persisted to `~/.cyguide/settings.json` (or under `--data-dir`):
 
 #### 1. Local LLM (Ollama)
 Enable/disable local inference, set model names (e.g., `llama3`, `gemma`), configure custom endpoints, and run live connection checks:
@@ -442,11 +460,10 @@ The [benchmark report](../benchmarks/README.md) explains how to reproduce the sy
 | `Ctrl+A` / `c` | Toggle Archive / Reopen for highlighted Workspace or Session |
 | `F2` | Rename highlighted Workspace or Session inline |
 | `Ctrl+B` | Toggle left Workspace navigation sidebar |
-| `Ctrl+L` | Switch to Learning Mode |
 | `Ctrl+D` | Toggle Delete Mode / Confirm deletion |
 | `Ctrl+M` | Toggle Organize (Move) Mode / Confirm Move |
 | `Space` | Toggle item selection in Delete and Organize modes |
-| `Escape` | Cancel Delete or Organize mode |
+| `Escape` | Cancel Delete or Organize mode, otherwise return to Home |
 | `Enter` | Launch Power Mode for highlighted Session |
 | `Up` / `Down` | Navigate list items |
 
@@ -456,7 +473,7 @@ The [benchmark report](../benchmarks/README.md) explains how to reproduce the sy
 | `Up` / `Down` | Navigate security tool list (focus starts directly in list) |
 | `Right` (`→`) or `Enter` | Launch highlighted tool directly into Learning Mode |
 | `Type directly (a-z, 0-9)` | Instant type-to-search (automatically routes to search bar) |
-| `Escape` | Single return directly to Dashboard (preserves active tool highlight) |
+| `Escape` | Return to Home (preserves active tool highlight) |
 | `F1` | Open Keyboard Shortcuts Help Dialog |
 | `Ctrl+Q` | Quit CyGuide |
 

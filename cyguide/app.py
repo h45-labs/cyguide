@@ -228,6 +228,12 @@ def _load_config_modal() -> Any:
     return ConfigModal()
 
 
+def _load_home() -> Any:
+    from cyguide.ui.screens.learner_home import HomeScreen
+
+    return HomeScreen()
+
+
 class CyGuideApp(App):
     """The central orchestrator for the CyGuide TUI."""
 
@@ -249,6 +255,7 @@ class CyGuideApp(App):
     # Register screens so they can be switched by name.
     # Non-initial screens and dashboard are loaded on demand.
     SCREENS = {
+        "home": _load_home,
         "dashboard": _load_dashboard,
         "tool_browser": _load_tool_browser,
         "learning_mode": _load_learning_mode,
@@ -266,6 +273,7 @@ class CyGuideApp(App):
         ollama_model: str = "gemma",
         tools_dir: Optional[str] = None,
         course_source: "CourseSource | None" = None,
+        chooser_enabled: bool = False,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -276,6 +284,7 @@ class CyGuideApp(App):
         self.ollama_model = ollama_model
         self.tools_dir = tools_dir
         self._course_source = course_source
+        self.chooser_enabled = chooser_enabled
         self.selected_session_id: Optional[str] = None
         self.selected_workspace_id: Optional[str] = None
         self.user_env: Dict[str, str] = os.environ.copy()
@@ -627,7 +636,7 @@ class CyGuideApp(App):
         self.check_and_update_tool_health()
 
     async def on_mount(self) -> None:
-        """Initialize the app with core components and the dashboard."""
+        """Initialize the core components and open the requested start screen."""
         self.user_shell = self.detect_user_shell()
         self.user_env = os.environ.copy()
         self._async_load_shell_env()
@@ -676,7 +685,10 @@ class CyGuideApp(App):
         )
 
         # 2. Setup UI
-        self.push_screen("dashboard")
+        from cyguide.ui.home_history import HomeHistory
+
+        self.home_history = HomeHistory(self)
+        self.push_screen("home" if self.chooser_enabled else "dashboard")
         from cyguide.common.logging import record_breadcrumb
 
         record_breadcrumb(
@@ -706,12 +718,23 @@ class CyGuideApp(App):
         record_breadcrumb("navigation", f"Pushing screen: {screen_name}")
         return super().push_screen(screen, callback=callback)
 
+    def open_recipe_category(self, category: str) -> None:
+        browser = self.get_screen("tool_browser")
+        browser.initial_category = category
+        self.switch_screen("tool_browser")
+
     def switch_screen(self, screen: Any) -> Any:
         from cyguide.common.logging import record_breadcrumb
 
         screen_name = screen if isinstance(screen, str) else screen.__class__.__name__
         record_breadcrumb("navigation", f"Switching screen: {screen_name}")
-        return super().switch_screen(screen)
+        result = super().switch_screen(screen)
+        if self.chooser_enabled:
+            if screen == "learning_mode" and self.learning_mode_tool:
+                self.home_history.record("Learn", self.learning_mode_tool)
+            elif screen == "power_mode" and self.selected_session_id:
+                self.home_history.record("Practice", self.selected_session_id)
+        return result
 
     def reload_explainer(self) -> None:
         """Setup or reload explanation backend based on current settings and environment."""

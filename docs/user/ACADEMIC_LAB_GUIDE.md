@@ -1,6 +1,6 @@
 # Run a classroom lab with CyGuide
 
-This exercise uses **personal Learning Mode** and the local mock server. It requires no account or AI provider. Install CyGuide and dependencies in advance using the [user manual](USER_MANUAL.md).
+This exercise uses **Learning Mode** and the local mock server. It works offline without an account or AI provider. Install CyGuide and dependencies in advance using the [user manual](USER_MANUAL.md).
 
 ## Prepare a reproducible exercise
 
@@ -20,7 +20,7 @@ Open `http://127.0.0.1:8888/` on the same machine. If the port is busy, select a
 
 ## Work through the exercise
 
-1. In a second terminal, run `cyg --no-ai`. Open Learning Mode with **Ctrl+L** from the dashboard.
+1. In a second terminal, run `cyg --no-ai`. Choose **Learn** on Home.
 2. Choose a relevant installed tool and review its recipe. Confirm that the target and arguments stay within the exercise. If the tool is unavailable, review the local response in a browser and record the observation manually.
 3. Record the observation, interpretation and any uncertainty in lab notes. Explain the difference between the raw response and a parsed finding. A tool can produce useful output without any findings.
 4. Save a personal checkpoint with **Ctrl+S** if you need to resume. Restore with **Ctrl+O**. End the server with **Ctrl+C** in the first terminal.
