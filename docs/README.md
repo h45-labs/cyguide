@@ -1,6 +1,6 @@
 # CyGuide Documentation Hub
 
-Welcome to the CyGuide documentation portal. CyGuide is an open-source Terminal User Interface (TUI) platform for cybersecurity education, tool orchestration, and stateful reconnaissance analysis.
+CyGuide is a terminal-first cybersecurity learning application powered by Ether. The [glossary](../GLOSSARY.md) distinguishes current workflows from planned institutional features.
 
 Our documentation is structured according to the **[Diátaxis Framework](https://diataxis.fr/)**, dividing technical information into four distinct modes: **Tutorials**, **How-To Guides**, **Reference**, and **Explanation**.
 
@@ -69,7 +69,7 @@ In-depth discussions of system architecture, design decisions, and threat models
 * **[System Architecture Blueprint](developer/ARCHITECTURE.md)**: Architectural Decision Records (ADRs), decoupled subsystem design, and dataflow pipelines.
 * **[Database Architecture & Relational DDL](developer/DATABASE.md)**: Full SQLite schema, index specifications, ER diagrams, and portability mechanisms.
 * **[Project Roadmap](developer/ROADMAP.md)**: Strategic outcomes and historical planning context.
-* [Decision map](developer/planning-decisions.md) covers provider responsibilities, examinations and evidence delivery.
+* [Decision map](developer/planning-decisions.md) covers application scope, privacy, provider integration and deferred assessments.
 
 ---
 

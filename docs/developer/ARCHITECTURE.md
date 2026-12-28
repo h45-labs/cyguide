@@ -1,6 +1,6 @@
 # CyGuide System Architecture & Engineering Blueprint
 
-This guide describes the migration target. Verify release status in [#47](https://github.com/h45-labs/cyguide/issues/47) before assuming the split has shipped.
+The Ether split was integrated on dev in [#47](https://github.com/h45-labs/cyguide/issues/47). Published wheel verification remains a release gate. [ADR-21 onward](#adr-21-learning-application) describes the accepted target. Earlier workstation diagrams document implementation history where they differ.
 
 CyGuide owns the terminal interface, workspace coordination and learning features. The `ether-core` dependency provides the execution engine, tool adapters and finding schemas. In the diagrams, `tools/` refers to the upstream adapter tree. Links pinned to v1.11.0 show the source as it existed before the split.
 
@@ -8,9 +8,9 @@ CyGuide owns the terminal interface, workspace coordination and learning feature
 
 ## 1. Core Philosophy: The Smart-Adapter Platform
 
-CyGuide is a modular cybersecurity investigation and learning platform built for the terminal. It is engineered to solve a pervasive industry problem: **tool fragmentation and cognitive overload**. In traditional workflows, security practitioners run disparate CLI tools (`nmap`, `gobuster`, `nikto`, `whois`, `subfinder`, `dnspython`, `searchsploit`, `ffuf`, `nuclei`, `sqlmap`, `netexec`) that emit incompatible text, XML, and JSON outputs, requiring tedious manual correlation.
+CyGuide presents cybersecurity learning and independent practice in the terminal. Ether owns general investigation, tool adapters, parsing and supervised execution. The original workstation design addressed fragmented command output through the adapter model below.
 
-CyGuide solves this through a **"Smart Adapter / Stupid Framework"** architecture:
+The original implementation used a **"Smart Adapter / Stupid Framework"** architecture:
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -628,36 +628,70 @@ Accepted 2026-12-27 · [Decision map](planning-decisions.md)
 
 **Acceptance example.** Two learners use a privately registered text formatter with no structured extraction. One retries after a failure. For a policy allowing timestamps and submitted files only, each submission contains only that attempt's permitted data. Neither includes a transcript, inferred methodology or score. The same workflow must work offline from AI services.
 
+### ADR-21 Learning application
+
+Accepted 2026-12-28 · [Glossary](../../GLOSSARY.md) · [Decision map](planning-decisions.md)
+
+Maintaining a second investigation engine would duplicate Ether. CyGuide owns education and independent practice. Ether owns general investigation, tool registration, execution, process supervision, parsing and execution safeguards. Keep existing workflows while evolving these four modules incrementally.
+
+| Module | Interface and responsibility |
+| --- | --- |
+| Presentation | Textual Home, Learn, Practice and Settings render state and submit learner intent through existing facades. Keep the active environment visible. |
+| Session coordination | Select the environment, scope identity and runtime state, resolve in-flight operations and enforce policy before every transition or action. |
+| Learning engine | Navigate ordered activities, explain supported tools and request authorized execution through Ether. Curriculum works independently of discovery. |
+| Provider connector | Hide discovery, authentication, capability negotiation, retrieval and synchronization behind one interface shared by fixtures and remote providers. |
+
+Personal Learn and Practice remain usable without an institution or AI. Preserve shortcuts and CLI compatibility. Prototype keyboard navigation before changing visual layouts. Keep policy checks below presentation so alternate entry points cannot bypass them.
+
+### ADR-22 Provider integration
+
+Accepted 2026-12-28
+
+One client must work with independently operated backends. Publish the CyGuide Integration Protocol (CIP) as HTTPS JSON with OpenAPI, JSON Schema, examples and conformance checks in this repository. Cover discovery, identity, profiles, capabilities, curriculum, policies, responses, progress, typed errors and compatibility. Defer assessment operations to an extension.
+
+A confirmed HTTPS URL, portable profile or preconfigured distribution enters the same discovery flow. Use `/.well-known/cyguide.json` to identify the institution, API base and authentication configuration. Confirm actual domains in protected UI. Verify signed profiles against independently provisioned authorities separately from application integrity. Require revalidation on issuer or destination changes. Suspend protected operations on trust failure, including redirects to unverified origins. Allow private networks with valid trust configuration.
+
+Use the system browser and [native authorization code flow](https://www.rfc-editor.org/rfc/rfc8252) with S256 PKCE as a public OIDC client. Validate transaction binding, exact issuer, token signature, audience, expiry and nonce. Never collect institutional passwords. Optional [device authorization](https://www.rfc-editor.org/rfc/rfc8628) requires equivalent verified identity. External systems own authentication policy, access, enrollment, hosting and grading. CyGuide requires no central account, directory, SSO broker or vendor-specific logic.
+
+Keep a runnable fictional backend with independent dependencies outside the client wheel. Demonstrate two providers and deterministic test identities. It serves integration testing and documentation. Production operation belongs to the adopter.
+
+### ADR-23 Curriculum compatibility
+
+Accepted 2026-12-28
+
+Providers adopt features at different times. Version CIP independently from application releases and version activity types individually. Keep changes additive within a protocol major, document support windows and refuse incompatible versions clearly. Check required capabilities before starting. Never silently skip required work.
+
+A course orders lessons directly or through modules. Begin with formatted text, registered tool interaction, guided exercises and responses. Validate bounded declarative content and neutralize terminal controls. Reject executable extensions, arbitrary scripts and implicit shell fallback. Opening a lesson never runs a tool. Require explicit confirmation and intersect Ether, application, environment and activity permissions. A missing adapter blocks that action without hiding unrelated lessons.
+
+Fetch authorized material on demand. The backend decides access and completion. Display pending work separately until acknowledgement and resume from the last confirmed checkpoint. Stop protected access when authorization cannot be confirmed. Offline installation and personal practice remain possible.
+
+### ADR-24 Session privacy
+
+Accepted 2026-12-28
+
+Scope institutional state by trusted institution, issuer and subject. Never merge by email. Keep short-lived access tokens in memory and durable credentials in secure OS storage only. Fall back to memory and require sign-in again. Temporary use saves no account identity or credentials. On switching, resolve active work, cancel outstanding requests, reject late replies and clear protected runtime state. On removal warn about unsent work, revoke where supported and erase local profile, references, preferences and credentials. Preserve other environments and remote records.
+
+Persist public profiles and permitted preferences only by default alongside secure credentials. Keep protected catalogs, lessons, questions, histories, responses, outputs, AI conversations and pending evidence in memory. Exclude them from logs, temporary files, crash reports, local session databases, caches and exports. Require explicit selection for personal files. Disable automatic telemetry. Offer user-reviewed, sanitized diagnostics. This limits application persistence. It cannot prevent screen capture, terminal scrollback, OS swap or a modified client.
+
+Institutional AI is off by default. Require authorization for each provider and each category of context, including local models. Never inherit personal keys or forward content automatically. Personal use remains independent of institutional restrictions.
+
+### ADR-25 Distribution and assessment limits
+
+Accepted 2026-12-28 · Extends ADR-20
+
+Distribute one unchanged application directly or through institutional mirrors. Public profiles may supply constrained artwork, name, theme, terminology and support links. Retain CyGuide attribution and protected security UI. Reject secrets, scripts, arbitrary styling and installation instructions that run code. Users or managed administrators control upgrades. A backend may reject incompatible versions without installing software.
+
+For future assessments disclose collection and destination before consuming an attempt. Enforce supported application restrictions and refuse unsupported mandatory ones. Collect only permitted evidence, exclude tutor inferences and keep attempts separate. Treat client evidence as untrusted. Supervision, infrastructure, academic decisions and independent integrity checks remain external.
+
+Recover acknowledged work from the provider after reauthentication. Preserve the original deadline through downtime. Never replay commands. Expired attempts allow submission recovery only. Use stable submission identifiers, status checks and verified receipts to avoid duplicates. A crash can lose unacknowledged work under the memory-only policy. Do not promise durable offline queues.
+
 ## 11. Codebase Governance & Tiered Protection
 
-To maintain codebase stability for university evaluation and production deployment, CyGuide enforces a strict tiered file protection policy:
-
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        TIER 1: FROZEN CORE                             │
-│   • cyguide/schemas/base.py       • cyguide/engine/store.py            │
-│   • cyguide/common/canonicalize.py • cyguide/engine/registry.py       │
-│   • cyguide/paths.py                                                   │
-│   Governance: Core infrastructure. Changes require deep review and      │
-│   team agreement.                                                      │
-├────────────────────────────────────────────────────────────────────────┤
-│                        TIER 2: REVIEW REQUIRED                         │
-│   • tools/*/adapter.py            • cyguide/engine/executor.py         │
-│   • cyguide/schemas/*.py          • cyguide/engine/power_facade.py     │
-│   • cyguide/engine/explainer.py   • cyguide/engine/gateway.py          │
-│   Governance: Architectural components. Changes require unit tests.    │
-├────────────────────────────────────────────────────────────────────────┤
-│                        TIER 3: FREE TO CHANGE                          │
-│   • cyguide/ui/ (Screens/Widgets) • cyguide/schemas/                   │
-│   • docs/ and scripts/            • tests/                             │
-│   Governance: Layouts, styles, utility helpers, and documentation.     │
-
-└────────────────────────────────────────────────────────────────────────┘
-```
-
----
+Follow the [repository protection tiers](../../AGENTS.md#file-protection-tiers). Engine and adapter changes belong in Ether. Review changes to coordination and pedagogy through their public interfaces. Maintain UI and documentation checks when workflows change.
 
 ## 12. Centralized Application Paths & Storage Isolation
+
+The paths below describe personal storage. Institutional sessions follow [ADR-24](#adr-24-session-privacy) and must keep protected records out of these files.
 
 To prevent directory pollution and support multi-user and multi-tenant environments, CyGuide centralizes path resolution in [`cyguide/paths.py`](../../cyguide/paths.py).
 
@@ -674,7 +708,7 @@ To prevent directory pollution and support multi-user and multi-tenant environme
 
 ## 13. Resilient Multi-Provider AI Fallback Engine
 
-Learning Mode and AI explainers feature a multi-tiered fallback architecture managed by `ExplanationTutor` in [`cyguide/pedagogy/explainer.py`](../../cyguide/pedagogy/explainer.py):
+Personal Learning Mode and AI explainers feature a multi-tiered fallback architecture managed by `ExplanationTutor` in [`cyguide/pedagogy/explainer.py`](../../cyguide/pedagogy/explainer.py):
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
