@@ -48,6 +48,7 @@ from cyguide.coordination.ether.execution import RunResult, run_learning
 from cyguide.coordination.migrations import migrate_checkpoint_schema
 from cyguide.coordination.reporter import SessionReportService
 from cyguide.coordination.session import InvestigationSession
+from cyguide.pedagogy.courses import CourseBook, CourseSource
 from cyguide.pedagogy.explainer import ExplanationTutor
 
 if TYPE_CHECKING:
@@ -271,6 +272,7 @@ class LearningSession:
         session_id: Optional[UUID] = None,
         workspace_id: Optional[UUID] = None,
         caller: Optional[CallerIdentity] = None,
+        course_source: CourseSource | None = None,
     ):
         self.caller = caller
         self.store = store
@@ -279,6 +281,8 @@ class LearningSession:
         self.explainer = explainer
         self.session_id = session_id or uuid4()
         self.workspace_id = workspace_id
+        self._course_source: CourseSource | None = course_source
+        self._course_book: tuple[UUID, CourseBook] | None = None
 
         # Learning state
         self.active_tool: Optional[str] = None
@@ -294,6 +298,23 @@ class LearningSession:
         self.scan_in_progress: bool = False
         self._run_task: asyncio.Task[RunResult] | None = None
         self.preflight_verifier = PreflightVerifier(registry=self.registry)
+
+    @property
+    def has_courses(self) -> bool:
+        """Whether this session has a configured curriculum source."""
+        return self._course_source is not None
+
+    async def open_courses(self) -> CourseBook:
+        """Load the curriculum on demand and retain reading state for this session."""
+        if self._course_source is None:
+            raise RuntimeError("No course source is configured for this session.")
+        session_id = self.session_id
+        if self._course_book is None or self._course_book[0] != session_id:
+            book = CourseBook(await self._course_source.load())
+            if session_id != self.session_id:
+                raise ValueError("Learning session changed during course loading")
+            self._course_book = (session_id, book)
+        return self._course_book[1]
 
     def replace_registry(self, registry: ToolRegistry) -> None:
         self.registry = registry

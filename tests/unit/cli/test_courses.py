@@ -1,25 +1,14 @@
-"""CLI delivery of provider lessons without a workbench session."""
-
-from pathlib import Path
+"""Provider fixtures must never become a public file import command."""
 
 import pytest
 
-from cyguide.cli import EXIT_USAGE_ERROR, main
-
-pytestmark = pytest.mark.fast
+from cyguide.cli import build_parser
 
 
-def test_reject_invalid_course_file(tmp_path: Path, capsys):
-    path = tmp_path / "broken.json"
-    path.write_text('{"name": "private lesson text"}', encoding="utf-8")
-
-    assert main(["courses", str(path)]) == EXIT_USAGE_ERROR
-    error = capsys.readouterr().err
-    assert "broken.json" in error
-    assert "private lesson text" not in error
-
-
-def test_reject_duplicate_provider_files(capsys):
-    provider = Path(__file__).resolve().parents[3] / "examples" / "courses" / "atlas.json"
-    assert main(["courses", str(provider), str(provider)]) == EXIT_USAGE_ERROR
-    assert "Duplicate provider ID" in capsys.readouterr().err
+@pytest.mark.fast
+def test_provider_files_are_not_a_cli_command():
+    parser = build_parser()
+    assert "courses" not in parser.format_help()
+    with pytest.raises(SystemExit) as exc:
+        parser.parse_args(["courses", "example.json"])
+    assert exc.value.code == 2

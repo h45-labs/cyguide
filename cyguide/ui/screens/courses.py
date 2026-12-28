@@ -1,6 +1,6 @@
 """Read provider-authored lessons from an already loaded course book."""
 
-from textual.app import App, ComposeResult
+from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll
 from textual.content import Content
 from textual.screen import Screen
@@ -65,12 +65,16 @@ class CourseScreen(Screen[None]):
 
     def action_provider(self) -> None:
         providers = self.book.providers
+        if len(providers) == 1:
+            return
         index = providers.index(self.book.provider)
         self.book.select_provider(providers[(index + 1) % len(providers)].id)
         self._show_lesson()
 
     def action_course(self) -> None:
         courses = self.book.provider.courses
+        if len(courses) == 1:
+            return
         index = courses.index(self.book.course)
         self.book.select_course(courses[(index + 1) % len(courses)].id)
         self._show_lesson()
@@ -84,14 +88,3 @@ class CourseScreen(Screen[None]):
 
     def action_back(self) -> None:
         self.dismiss()
-
-
-class CourseReader(App[None]):
-    """Open a curriculum without initializing a workbench, registry or tutor."""
-
-    def __init__(self, book: CourseBook) -> None:
-        super().__init__()
-        self.book = book
-
-    def on_mount(self) -> None:
-        self.push_screen(CourseScreen(self.book), self.exit)
