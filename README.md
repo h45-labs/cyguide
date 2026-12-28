@@ -28,28 +28,26 @@ CyGuide is an open-source, terminal-first cybersecurity learning application pow
 
 <p align="center">
   <a href="assets/demo.mp4">
-    <img src="assets/powermode.png" alt="CyGuide Power Mode Terminal Workstation Demo" width="100%">
+    <img src="assets/powermode.png" alt="CyGuide Power Mode demo" width="100%">
   </a>
   <br>
-  <a href="assets/demo.mp4">🎬 <b>Watch the Full Terminal Workstation Video Walkthrough (assets/demo.mp4)</b></a>
+  <a href="assets/demo.mp4">Watch the terminal walkthrough</a>
 </p>
 
 ---
 
-## Why CyGuide?
+## Start learning
 
-* **No More Terminal Tab Chaos**: Run multiple reconnaissance tools concurrently with dedicated tabs, active job monitoring, and instant output review.
-* **Stateful Entity Graph**: Discoveries (hosts, open ports, endpoints, DNS records, vulnerabilities) automatically link together in a deterministic graph using SHA-256 Primary Identity Keys (PIKs).
-* **Universal Variable Injection**: Click any node in your target tree to bind variables (`$TARGET`, `$PORT`, `$SERVICE`) into subsequent commands without retyping IP addresses.
-* **Deterministic Execution & Safety Guardrails**: Non-shell subprocess execution vectors (`asyncio.create_subprocess_exec`), Link-Local/cloud metadata SSRF gating (`169.254.0.0/16`), and child environment secret scrubbing protect operator credentials.
-* **Offline-First AI Tutor with Token Guardrails**: Get immediate, structured breakdowns of scan results and security recommendations powered by local Ollama models or cloud APIs, guarded by token spend caps (`max_tokens: 1500`), automatic 429 rate-limit backoff, and sensitive artifact redaction.
-* **Portable Engagement Archives**: Export investigations into standalone `.db` archives and Markdown reports (`cyg session export`). Instructors can import (`cyg session import`) and replay a student's exact methodology step-by-step.
+Use a local lab or an explicitly authorized target. Personal practice works without an account. Tool executables may require separate installation.
 
----
+| Goal | Where to start |
+| --- | --- |
+| Understand a tool | In Learning Mode, choose a recipe, review its arguments and inspect the result. |
+| Practice independently | In Power Mode, manage concurrent tasks and inspect related findings. |
+| Return to a lab | Save a personal Learning Mode checkpoint or reopen a local workspace. |
+| Teach a class | Follow the [local lab guide](docs/user/ACADEMIC_LAB_GUIDE.md) and review selected artifacts together. |
 
-## Workstation Interface
-
-CyGuide features two distinct terminal operational modes and an integrated diagnostic suite:
+## Current interface
 
 ### 1. Power Mode (Multi-Tab Concurrent Workbench)
 Run multiple asynchronous security tools concurrently, interact with live target graphs, and resolve `$TARGET`, `$PORT`, and `$SERVICE` variables on the fly:
@@ -58,13 +56,13 @@ Run multiple asynchronous security tools concurrently, interact with live target
 </p>
 
 ### 2. Dashboard Hub (Workspace & Session Management)
-Organize complex penetration tests and CTFs into discrete workspaces and isolated sessions with full archive, rename, and export support (`Ctrl+N`, `Ctrl+S`):
+Group personal practice sessions by workspace and return to saved work.
 <p align="center">
   <img src="assets/dashboard.png" alt="CyGuide Dashboard Hub" width="100%">
 </p>
 
 ### 3. Guided Learning Mode & Interactive Tool Browser
-Explore tool recipes, inspect command flags before execution, and receive AI-guided security breakdowns and hardening steps. Features universal multi-tool lab progression (retaining per-tool flags/targets as you switch between tools), unified knowledge graph tracking (`Ctrl+G`), lab notes with direct Markdown export, and full lab session quicksave checkpoints (`.cyglab`, `Ctrl+S` / `Ctrl+O`):
+Review tool settings, take notes and save personal checkpoints. AI explanations are optional.
 <p align="center">
   <img src="assets/learning_mode.png" alt="CyGuide Guided Learning Mode" width="100%">
 </p>
@@ -73,7 +71,7 @@ Explore tool recipes, inspect command flags before execution, and receive AI-gui
 </p>
 
 ### 4. In-App Diagnostics & Unified Command Palette
-Inspect security binary availability on `$PATH` in real time with `Ctrl+P` -> **Tool Health**, and configure AI providers, database paths, and custom plugins:
+Use the command palette to inspect tool availability and configure the application.
 <p align="center">
   <img src="assets/tool_health.png" alt="CyGuide Tool Health Diagnostics" width="100%">
 </p>
@@ -81,67 +79,33 @@ Inspect security binary availability on `$PATH` in real time with `Ctrl+P` -> **
   <img src="assets/command_pallete.png" alt="CyGuide Command Palette" width="100%">
 </p>
 
-### 5. Domain-Driven CLI & Headless Operations (`cyg` CLI)
-Audit system readiness, inspect security tool ecosystems, manage workspaces, and export forensic graphs directly from your terminal:
+### 5. Command line
+Run diagnostics and manage local sessions without opening the terminal interface.
 <p align="center">
   <img src="assets/cli.png" alt="CyGuide CLI Interface & Subcommands" width="100%">
 </p>
 
 ---
 
-## Architecture Overview
-
-CyGuide is built on top of [`ether-core`](https://github.com/h45-labs/ether) (`ether-core==0.1.5`), separating presentation and pedagogy from deterministic process supervision:
-
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                      Textual TUI & Pedagogy Layer                      │
-│  • cyguide/ui/          Dashboard Hub, Guided Learning Mode, Power Mode│
-│  • cyguide/pedagogy/    .cyglab checkpoints, curriculum & Ollama tutor │
-│  • cyguide/cli/         cyg lab, session, workspace, tool & doctor CLI │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ Coordination & Common Contracts
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                    cyguide/coordination/ & common/                     │
-│  • Workspace/engagement mapping, AI guardrail routing & session helpers│
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ Supervised Execution & GraphStore
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                        ether-core (== 0.1.5)                           │
-│  • ActionGateway (SSRF & Scope Policy)  • LogSpooler (64KB Disk Spool) │
-│  • GraphStore (SQLite WAL + SHA-256 PIKs) • Pluggable Tool Adapters    │
-└────────────────────────────────────────────────────────────────────────┘
-```
-
-* **`cyguide/ui` & `cyguide/pedagogy`**: Keyboard-driven Textual TUI, `.cyglab` lab quicksave checkpoints, Markdown note export, and local Ollama / cloud AI tutor with token spend caps.
-* **`cyguide/coordination` & `cyguide/common`**: Session lifecycle, engagement scope enforcement, and configuration helpers.
-* **`cyguide/cli`**: Headless `cyg` commands (`cyg lab start`, `cyg doctor`, `cyg session`, `cyg workspace`, `cyg tool`).
-* **`ether-core` Substrate**: Upstream process supervision, `ActionGateway`, `GraphStore` (SQLite WAL + PIK deduplication), and tool adapters.
-
----
-
 ## Quickstart
 
-The commands below install the latest published release. For the unreleased engine migration, use `uv sync --extra dev` from the checkout. This selects the [verified Ether revision](docs/developer/ROADMAP.md#integration-and-rollback) without a sibling checkout.
+For the published package, install with `pipx install cyguide`. To run this checkout with the [verified Ether source](docs/developer/ROADMAP.md#integration-and-rollback), use the following commands from the repository root.
 
 ```bash
-pipx install cyguide
-cyg doctor
-cyg lab start
+uv sync --extra dev
+uv run cyg --help
+uv run cyg --no-ai
 ```
 
-For full installation options (Docker, PyPI, source, `./scripts/install_deps.sh`, native OS package managers), AI configuration (Ollama & cloud), `cyg session` / `cyg lab` commands, and keyboard shortcuts, see the **[CyGuide User Manual](docs/user/USER_MANUAL.md)**.
+Run `cyg doctor` to inspect local dependencies. The `--no-ai` flag disables the tutor. Tools may still access the network.
 
----
+## Architecture and documentation
 
-## Documentation Hub
+CyGuide owns the terminal interface, learning workflow and session coordination. [Ether](https://github.com/h45-labs/ether) provides registered tools, supervised execution, finding models and graph storage. The development checkout uses `ether-core==0.1.5` from a specific verified revision. Published package compatibility has its own release check.
 
-Our complete documentation is organized using the **[Diátaxis Framework](docs/README.md)**:
-
-* **[User Manual](docs/user/USER_MANUAL.md)**: Installation, tool dependencies, TUI workflows, CLI commands, and hotkeys.
-* **[Documentation Master Hub](docs/README.md)**: Central portal with role-based reading paths.
-* **[Architecture & Domain Context](docs/developer/ARCHITECTURE.md)** · **[Database](docs/developer/DATABASE.md)** · **[Schema Registry](docs/developer/SCHEMA_REGISTRY.md)** · **[Roadmap](docs/developer/ROADMAP.md)**
-* **[Contributing Guide](docs/user/CONTRIBUTING.md)** · **[Security Policy](.github/SECURITY.md)**
+- [Documentation hub](docs/README.md) · [User manual](docs/user/USER_MANUAL.md) · [Glossary](GLOSSARY.md)
+- [Architecture](docs/developer/ARCHITECTURE.md) · [Storage](docs/developer/DATABASE.md) · [Benchmarks](docs/benchmarks/README.md)
+- [Roadmap](docs/developer/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](.github/SECURITY.md)
 
 ---
 

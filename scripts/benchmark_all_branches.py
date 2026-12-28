@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""CyGuide Comprehensive Branch & Operation Benchmark Suite.
+"""Profile selected CyGuide operations and calls into Ether using synthetic inputs.
 
-Systematically profiles every entry point, command, engine pipeline, and branch
-in execution order, measuring microsecond-accurate latency, throughput, and memory.
+Results describe this run and do not establish exhaustive branch coverage.
 """
 
 import asyncio

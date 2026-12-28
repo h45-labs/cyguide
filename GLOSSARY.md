@@ -25,3 +25,15 @@ These terms describe the [accepted design](docs/developer/planning-decisions.md)
 - **Attempt** — One isolated assessment run with its own identifier, policy and original deadline.
 - **Evidence** — Disclosed, authorized records attributable to one attempt, including any collection gaps. A parsed finding is optional.
 - **Receipt** — Provider acknowledgement of a specific submission. It establishes delivery only. A grade is a separate academic decision.
+
+## Personal practice and Ether
+
+- **Workspace** — A local grouping of sessions. A workspace can organize one practice lab. It does not confer institutional access.
+- **Session** — A local timeline of actions and findings. A session archive can transfer stored records. It cannot reconstruct every terminal interaction.
+- **Lab checkpoint** — A personal `.cyglab` file for restoring Learning Mode state. Unlike a provider checkpoint, it is written to disk and controlled by the learner.
+- **Registered tool** — An Ether integration with a manifest and adapter. Registration, installation, permission to run and availability of a lesson are separate checks.
+- **Recipe** — Optional tool metadata that helps a learner prepare arguments. A recipe is independent of the provider's course order.
+- **Action** — A request to perform work. Ether's gateway applies execution policy. An ExecutionSession manages running work and output.
+- **Finding** — A structured observation in an [Ether schema](docs/developer/SCHEMA_REGISTRY.md). The schema's primary identity key (PIK) fields identify the observation for merging. Findings are optional.
+- **Entity graph** — Related findings stored as nodes and edges by Ether's GraphStore. The graph describes observations, while the timeline records activity.
+- **Submission** — Answers, selected artifacts and allowed evidence sent to a verified destination under the assessment policy.
