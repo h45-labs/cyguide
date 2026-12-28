@@ -24,6 +24,20 @@ The following map shows the current paths through the application. [ADR-21 onwar
 4. The interface displays streamed output and a terminal result. A successful operation can yield no structured findings. [Invocation tests](../../tests/integration/test_invocation_contract.py) cover both modes using synthetic tools.
 5. Personal practice may retain notes, events and graph data. Use a lab checkpoint to restore learning state or a session export to inspect stored observations. Neither artifact establishes assessment integrity.
 
+### Fictional course preview
+
+The [development preview](../../examples/courses/preview.py) supplies a [CourseSource](../../cyguide/pedagogy/courses.py) to the ordinary application. From the checkout, run `uv run python -m examples.courses.preview`. This uses a temporary CyGuide data directory. Do not save personal work there.
+
+1. From the dashboard press **Ctrl+L**, then **Ctrl+O** or choose **Courses** in the tool browser.
+2. Read the Atlas observation. Move with **←** and **→**. Press **P** to compare Birch's reversed lesson order. Press **C** to cycle courses within the selected provider.
+3. Press **Esc** to return to the tool browser. Reopen Courses to resume within the same learning session.
+
+`LearningSession.open_courses()` requests ordered providers on first use. The book keeps the selected course per provider and lesson per provider/course pair in memory. Tool identifiers are informational. Reading neither requires recipes nor launches tools. Data loading stays outside widgets.
+
+Only the preview reads the two fictional JSON files. They are development fixtures outside the wheel and do not define a public import format. A normal installation has no configured course source. [#57](https://github.com/h45-labs/cyguide/issues/57) will add authorized retrieval and expiry handling. Never use the preview's whole-book cache for protected catalogs without enforcing the online access policy.
+
+Run `.venv/bin/python -m pytest -q tests/integration/test_provider_lessons.py` to reproduce the keyboard, isolation and missing-recipe checks.
+
 ### State and privacy
 
 [Path resolution](../../cyguide/paths.py) and [preferences](../../cyguide/common/preferences.py) belong to CyGuide. Use a separate data directory for tests. Treat settings, reports, logs and checkpoints as sensitive. The local SQLite database is personal storage. Do not reuse these persistence paths for protected learning content.

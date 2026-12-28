@@ -3,7 +3,7 @@
 import asyncio
 import json
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from textual import events, work
@@ -23,6 +23,10 @@ from textual.system_commands import SystemCommandsProvider
 from textual.widgets import Button, LoadingIndicator
 
 from cyguide.common import is_placeholder_key
+
+if TYPE_CHECKING:
+    from cyguide.pedagogy.courses import CourseSource
+
 
 # Replace default emoji search icon with clean terminal glyph
 SearchIcon.icon = "›"
@@ -261,6 +265,7 @@ class CyGuideApp(App):
         use_ollama: bool = False,
         ollama_model: str = "gemma",
         tools_dir: Optional[str] = None,
+        course_source: "CourseSource | None" = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -270,6 +275,7 @@ class CyGuideApp(App):
         self.use_ollama = use_ollama
         self.ollama_model = ollama_model
         self.tools_dir = tools_dir
+        self._course_source = course_source
         self.selected_session_id: Optional[str] = None
         self.selected_workspace_id: Optional[str] = None
         self.user_env: Dict[str, str] = os.environ.copy()
@@ -659,6 +665,7 @@ class CyGuideApp(App):
         from cyguide.pedagogy.learning import LearningSession
 
         self.learning_session = LearningSession(
+            course_source=self._course_source,
             store=self.store,
             registry=self.registry,
             execution=self.power_facade.execution,
@@ -839,6 +846,7 @@ class CyGuideApp(App):
                 new_store,
                 self.registry,
                 power.execution,
+                course_source=self._course_source,
                 explainer=self.explainer,
                 session_id=UUID(session),
                 workspace_id=UUID(workspace),

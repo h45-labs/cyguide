@@ -1,83 +1,127 @@
-"""Headless proof of provider-local navigation without an engine or tutor."""
+"""Drive the same Learning Mode screens a learner uses, without external tools."""
 
-from pathlib import Path
+import asyncio
 
 import pytest
-from textual.app import App
-from textual.containers import VerticalScroll
 from textual.widgets import Static
 
-from cyguide.pedagogy.courses import CourseBook
-from cyguide.ui.screens.courses import CourseScreen
+from cyguide.app import CyGuideApp
+from cyguide.ui.screens.tool_browser import ToolBrowserScreen
+from examples.courses.preview import FictionalCourses
+
+pytestmark = [pytest.mark.proof, pytest.mark.asyncio]
 
 
-@pytest.mark.proof
-@pytest.mark.asyncio
-async def test_read_provider_lessons_in_curriculum_order() -> None:
-    examples = Path(__file__).resolve().parents[2] / "examples" / "courses"
-    book = CourseBook.from_files([examples / "atlas.json", examples / "birch.json"])
-    app = App()
-    async with app.run_test() as pilot:
-        home = app.screen
-        await app.push_screen(CourseScreen(book))
+async def test_read_provider_lessons_in_learning_mode(tmp_path):
+    tools = tmp_path / "empty"
+    tools.mkdir()
+    app = CyGuideApp(data_dir=str(tmp_path), tools_dir=str(tools), course_source=FictionalCourses())
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("ctrl+l")
+        browser = app.screen
+        assert isinstance(browser, ToolBrowserScreen)
+        assert not app.registry.list_tools()
+        assert await pilot.click("#open-courses")
+        await browser.workers.wait_for_complete()
+        await pilot.pause()
 
-        def reading(provider: str, course: str, lesson: str) -> str:
-            assert (book.provider.id, book.course.id, book.lesson.id) == (provider, course, lesson)
-            text = str(app.screen.query_one("#reading", Static).render())
-            assert book.provider.name in text
-            assert book.course.title in text
-            assert book.lesson.title in text
-            return text
+        def reading():
+            return str(app.screen.query_one("#reading", Static).render())
 
-        first = reading("atlas", "foundations", "observe")
+        first = reading()
+        assert "Atlas College" in first and "Reading event logs" in first
         assert "09:14 [warning] Backup delayed" in first
         assert "Optional tools" not in first
         await pilot.click("#next-lesson")
-        second = reading("atlas", "foundations", "compare")
+        second = reading()
         assert "09:26 [info] Backup completed" in second
         assert "Optional tools: formatter" in second
         await pilot.press("p")
-        birch = reading("birch", "foundations", "compare")
-        assert "08:00 UTC" in birch
-        assert "formatter" not in birch
-        app.screen.query_one(VerticalScroll).focus()
+        assert "Birch Institute" in reading() and "08:00 UTC" in reading()
+        assert "formatter" not in reading() and "Atlas College" not in reading()
         await pilot.press("right")
-        assert "A third log" in reading("birch", "foundations", "observe")
+        birch = reading()
+        assert "A third log" in birch
         await pilot.click("#next-provider")
-        assert reading("atlas", "foundations", "compare") == second
-        await pilot.click("#next-course")
-        assert "two-line handover" in reading("atlas", "handover", "observe")
+        assert reading() == second
         await pilot.press("c")
-        assert reading("atlas", "foundations", "compare") == second
-        await pilot.press("left")
-        assert reading("atlas", "foundations", "observe") == first
-        await pilot.press("escape")
-        assert app.screen is home
-
-
-@pytest.mark.proof
-def test_courses_command_reads_without_tool_discovery(monkeypatch):
-    from functools import partialmethod
-
-    from ether import ToolRegistry
-
-    from cyguide.cli import main
-
-    def forbid_discovery(*args, **kwargs):
-        pytest.fail("Provider lessons must not load a tool registry")
-
-    seen = []
-
-    async def read(pilot):
-        await pilot.pause()
-        seen.append(str(pilot.app.screen.query_one("#reading", Static).render()))
+        assert "two-line handover" in reading()
         await pilot.press("p")
-        seen.append(str(pilot.app.screen.query_one("#reading", Static).render()))
+        assert reading() == birch
+        await pilot.press("p")
+        assert "Writing a handover" in reading()
+        await pilot.press("c")
+        assert reading() == second
+        await pilot.press("left")
+        assert reading() == first
         await pilot.press("escape")
+        assert app.screen is browser
+        await pilot.press("ctrl+o")
+        assert reading() == first
+        await pilot.press("escape", "escape")
+        assert app.screen is app.get_screen("dashboard")
 
-    monkeypatch.setattr(ToolRegistry, "load_tools", forbid_discovery)
-    monkeypatch.setattr(App, "run", partialmethod(App.run, headless=True, auto_pilot=read))
-    examples = Path(__file__).resolve().parents[2] / "examples" / "courses"
-    assert main(["courses", str(examples / "atlas.json"), str(examples / "birch.json")]) == 0
-    assert "Atlas College" in seen[0]
-    assert "Birch Institute" in seen[1]
+
+async def test_personal_learning_has_no_fixture_entry_point(tmp_path):
+    app = CyGuideApp(data_dir=str(tmp_path))
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+l")
+        assert isinstance(app.screen, ToolBrowserScreen)
+        assert not app.screen.query("#open-courses")
+        await pilot.press("ctrl+o")
+        assert isinstance(app.screen, ToolBrowserScreen)
+
+
+async def test_manifest_without_recipes_keeps_courses_accessible(tmp_path, formatter, monkeypatch):
+    _, launch = formatter
+    monkeypatch.setenv("ETHER_PLUGIN_TRUST_MODE", "dev")
+    app = CyGuideApp(
+        data_dir=str(tmp_path),
+        tools_dir=str(tmp_path / "tools"),
+        course_source=FictionalCourses(),
+    )
+    async with app.run_test() as pilot:
+        assert app.learning_session.select_tool("formatter").recipes == []
+        await pilot.press("ctrl+l", "ctrl+o", "right")
+        assert "09:26 [info]" in str(app.screen.query_one("#reading", Static).render())
+        launch.assert_not_awaited()
+
+
+async def test_leaving_browser_cancels_pending_course_load(tmp_path):
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    class SlowSource:
+        async def load(self):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+    app = CyGuideApp(data_dir=str(tmp_path), course_source=SlowSource())
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+l")
+        await pilot.press("ctrl+o")
+        await asyncio.wait_for(started.wait(), timeout=3)
+        await pilot.press("escape")
+        await asyncio.wait_for(cancelled.wait(), timeout=3)
+        assert app.screen is app.get_screen("dashboard")
+
+
+async def test_course_failure_stays_in_browser_and_can_retry(tmp_path):
+    class RetrySource(FictionalCourses):
+        attempts = 0
+
+        async def load(self):
+            self.attempts += 1
+            if self.attempts == 1:
+                raise ValueError("private lesson")
+            return await super().load()
+
+    app = CyGuideApp(data_dir=str(tmp_path), course_source=RetrySource())
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+l", "ctrl+o")
+        assert isinstance(app.screen, ToolBrowserScreen)
+        await pilot.press("ctrl+o")
+        assert "Atlas College" in str(app.screen.query_one("#reading", Static).render())

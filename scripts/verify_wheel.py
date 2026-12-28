@@ -62,12 +62,14 @@ assert find_spec("cyguide.engine") is None and find_spec("cyguide.schemas") is N
         "integration/test_provider_lessons.py",
         "unit/coordination/test_discovery.py",
     ):
-        destination = root / "tests" / fixture
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(TESTS / fixture, destination)
-    shutil.copytree(TESTS.parent / "examples" / "courses", root / "examples" / "courses")
+        shutil.copy(TESTS / fixture, root)
+    # Expose the development source to tests without importing the checkout's client.
+    examples = root / "examples" / "courses"
+    examples.mkdir(parents=True)
+    for name in ("preview.py", "atlas.json", "birch.json"):
+        shutil.copy(TESTS.parent / "examples" / "courses" / name, examples)
     (root / "pytest.ini").write_text(
-        "[pytest]\nasyncio_default_fixture_loop_scope = function\nmarkers =\n    fast\n    proof\n"
+        "[pytest]\npythonpath = .\nasyncio_default_fixture_loop_scope = function\nmarkers =\n    fast\n    proof\n"
     )
     run("-m", "pytest", "-q", "-ra")
 
