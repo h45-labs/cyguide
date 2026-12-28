@@ -2,7 +2,7 @@ import asyncio
 from functools import lru_cache
 from typing import Dict, List, Optional
 
-from textual import events
+from textual import events, work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
@@ -14,6 +14,7 @@ from cyguide.coordination.ether.discovery import (
     is_installed,
     learning_tools,
 )
+from cyguide.ui.screens.courses import CourseScreen
 from cyguide.ui.widgets.markdown import CyGuideMarkdown, render_markdown
 
 
@@ -294,9 +295,29 @@ class ToolBrowserScreen(Screen):
 
     BINDINGS = [
         ("f1", "show_shortcuts", "Help"),
+        ("ctrl+o", "open_courses", "Courses"),
         ("escape", "nav_dashboard", "Dashboard"),
         ("ctrl+q", "quit", "Quit"),
     ]
+    DEFAULT_CSS = """
+    ToolBrowserScreen #open-courses {
+        width: auto;
+        min-width: 0;
+        height: 1;
+        min-height: 1;
+        border: none;
+        padding: 0 1;
+        margin: 0 1;
+        background: #1e293b;
+        color: #38bdf8;
+        text-style: bold;
+    }
+    ToolBrowserScreen #open-courses:hover,
+    ToolBrowserScreen #open-courses:focus {
+        background: #334155;
+        color: #e2e8f0;
+    }
+    """
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -320,6 +341,8 @@ class ToolBrowserScreen(Screen):
                         "Select a security tool or curriculum module to begin your guided investigation session.",
                         id="browser_subtitle",
                     )
+                if self._has_courses():
+                    yield Button("Courses", id="open-courses", action="screen.open_courses")
                 yield Label("0 Tools Available", id="browser_stats_badge")
 
             yield Input(
@@ -343,6 +366,18 @@ class ToolBrowserScreen(Screen):
     async def on_screen_resume(self) -> None:
         """Ensure a fresh search state while keeping the highlighter on the active tool."""
         await self.reset_fresh_state()
+
+    def on_screen_suspend(self) -> None:
+        self.workers.cancel_group(self, "courses")
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "open_courses":
+            return self._has_courses()
+        return super().check_action(action, parameters)
+
+    def _has_courses(self) -> bool:
+        session = getattr(self.app, "learning_session", None)
+        return getattr(session, "has_courses", False) is True
 
     async def reset_fresh_state(self) -> None:
         """Reset search query to clean state, reload full catalog, and preserve active tool highlighter."""
@@ -568,6 +603,20 @@ class ToolBrowserScreen(Screen):
             event.prevent_default()
             event.stop()
             return
+
+    @work(group="courses", exclusive=True)
+    async def action_open_courses(self) -> None:
+        if not self._has_courses() or self.app.screen is not self:
+            return
+        session = self.app.learning_session
+        try:
+            book = await session.open_courses()
+        except (OSError, ValueError):
+            # A validation error may contain provider text or local paths.
+            self.notify("Unable to load courses. Try again.", title="Courses", severity="error")
+            return
+        if self.app.screen is self and session is self.app.learning_session:
+            self.app.push_screen(CourseScreen(book))
 
     def _launch_tool(self, tool_name: str) -> None:
         """Launch selected tool into Learning Mode screen."""
