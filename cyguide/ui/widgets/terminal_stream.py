@@ -3,7 +3,7 @@
 Decouples subprocess output streaming from Textual layout calculation:
 - Zero allocation per chunk: writes are appended to an in-memory staging list in O(1) time.
 - 30 FPS micro-batching: flushes accumulated chunks at 30 Hz without blocking the main event loop.
-- Memory bounding: maintains a circular ring buffer (collections.deque(maxlen=5000)) to guarantee O(1) memory.
+- Retains up to max_lines entries (default 5,000). Peak memory also depends on line and burst size.
 - Viewport virtualization: render_line() renders only the visible rows on screen.
 """
 

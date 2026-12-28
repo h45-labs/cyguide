@@ -1,124 +1,42 @@
 # CyGuide User Manual
 
-Welcome to the CyGuide User Manual. This guide provides comprehensive operational instructions for installing CyGuide and its security tool dependencies, navigating the Terminal User Interface (TUI), orchestrating security tools in Power Mode, mastering guided curriculum in Learning Mode, and managing session archives.
+Use Learning Mode to explore a tool and Power Mode for independent practice. This manual follows the development checkout with Ether. Released packages and container images may differ. Check `cyg --version` and `cyg --help` on your system.
 
----
+**Planned features.** The [integration protocol](../developer/ARCHITECTURE.md#adr-22-provider-integration), institutional sign-in, remote courses, protected sessions and assessment delivery are future work. The [classroom guide](ACADEMIC_LAB_GUIDE.md) uses only personal features available in the checkout.
 
 ## 0. Installation & Setup
 
-CyGuide can be run or installed through several methods depending on your workflow:
+### Published package
 
-| Method | Best For | Security Tools | Setup Time |
-| :--- | :--- | :--- | :--- |
-| **Docker (GHCR)** | Quick trials, isolated testing, zero host pollution | Pre-bundled | < 30 seconds |
-| **`pipx`** | Everyday CLI usage on Linux/macOS | Installed via script/OS | ~ 1 minute |
-| **`pip` / PyPI** | Existing Python virtual environments | Installed via script/OS | ~ 1 minute |
-| **Source (Git)** | Contributing, local tool plugin development | Installed via script/OS | ~ 2 minutes |
+Use `pipx install cyguide` for an isolated command or `python -m pip install cyguide` in an existing virtual environment. The [release checks](../developer/ROADMAP.md#integration-and-rollback) distinguish the published dependency from the pinned source used below.
 
-### Option 1: Instant Evaluation via Docker (Zero Setup)
-Run CyGuide immediately with Python 3.11+ and pre-bundled security tools inside an isolated container:
+### Development checkout
+
+Use Python 3.11 or 3.12 and uv. Run these commands from a new directory.
 
 ```bash
-docker run -it --rm --net=host -v ~/.cyguide:/root/.cyguide ghcr.io/h45sh/cyguide
-```
-> `--net=host` allows network scanners to probe target hosts seamlessly, and `-v ~/.cyguide:/root/.cyguide` ensures your session graphs, notes, and reports persist on your host machine.
-
-### Option 2: Install via `pipx` (Recommended for Python CLI Users)
-```bash
-pipx install cyguide
-```
-
-### Option 3: Install from PyPI or Source
-```bash
-# Install from PyPI
-pip install cyguide
-
-# OR clone and install editable for development
-git clone https://github.com/h45-labs/cyguide.git
+git clone --branch dev https://github.com/h45-labs/cyguide.git
 cd cyguide
-uv sync
-uv run cyg doctor --json
+uv sync --extra dev
+source .venv/bin/activate
+cyg --help
+cyg doctor
 ```
 
-### Installing Security Tools & Dependencies
+### Container
 
-#### A. Automated Universal Installer (Recommended)
-```bash
-# Install system-wide (requires sudo)
-./scripts/install_deps.sh
+If a published image is available, run `docker run --rm -it ghcr.io/h45-labs/cyguide:latest` for a disposable session. To retain personal files, mount a dedicated directory at `/root/.cyguide`. Check the image version and tool availability before a class. Avoid host networking for ordinary practice.
 
-# Install standalone binaries into ~/.local/bin (no root/sudo needed)
-./scripts/install_deps.sh --user
+### Tools and dependencies
 
-# Verify currently installed tools without making changes
-./scripts/install_deps.sh --check
-```
+Run `cyg tool list` to discover Ether integrations, then `cyg tool check NAME` to check the tool you need. A listed adapter may require a separate binary. Install only the required dependencies using your operating system's trusted packages. In a source checkout, review [the dependency helper](../../scripts/install_deps.sh) before using it. Run `./scripts/install_deps.sh --check` for its availability checks.
 
-#### B. Native Package Manager Commands
-
-<details>
-<summary><b>Debian / Ubuntu / Linux Mint / Pop!_OS</b></summary>
-
-```bash
-sudo apt update
-sudo apt install -y nmap gobuster nikto whois ffuf libxml-writer-perl curl unzip tar git
-./scripts/install_deps.sh
-```
-</details>
-
-<details>
-<summary><b>Kali Linux / Parrot OS</b></summary>
-
-```bash
-sudo apt update
-sudo apt install -y nmap gobuster nikto whois subfinder ffuf nuclei exploitdb libxml-writer-perl
-```
-</details>
-
-<details>
-<summary><b>Arch Linux / Manjaro / EndeavourOS / BlackArch</b></summary>
-
-```bash
-sudo pacman -Syu --needed nmap gobuster nikto whois subfinder ffuf nuclei exploitdb perl-xml-writer
-```
-</details>
-
-<details>
-<summary><b>Fedora / RHEL / CentOS Stream / Rocky / AlmaLinux</b></summary>
-
-```bash
-sudo dnf install -y nmap whois perl-XML-Writer curl unzip tar git
-sudo dnf install -y gobuster nikto ffuf 2>/dev/null || ./scripts/install_deps.sh
-```
-</details>
-
-<details>
-<summary><b>openSUSE (Tumbleweed / Leap)</b></summary>
-
-```bash
-sudo zypper install -y nmap whois perl-XML-Writer curl unzip tar git
-./scripts/install_deps.sh
-```
-</details>
-
-<details>
-<summary><b>Alpine Linux</b></summary>
-
-```bash
-sudo apk add nmap gobuster nikto whois ffuf perl-xml-writer curl unzip tar git
-./scripts/install_deps.sh
-```
-</details>
-
-<details>
-<summary><b>macOS (Homebrew)</b></summary>
-
-```bash
-brew install nmap gobuster nikto whois subfinder ffuf nuclei exploitdb
-```
-</details>
+For a first exercise, follow the [local lab walkthrough](ACADEMIC_LAB_GUIDE.md). Use only explicitly authorized targets. The flags `--offline` and `--no-ai` disable AI calls. They do not disable tool networking.
 
 ### Launching & AI Environment Variables
+
+AI is optional. External models may receive tool output. Review the provider and avoid sending private material. Keep keys out of shared shell history and logs.
+
 ```bash
 # Launch with default centralized database (~/.cyguide/cyguide.db)
 cyg
@@ -130,8 +48,8 @@ cyg --db engagement.db
 # Local LLM (Ollama)
 cyg --ollama --ollama-model llama3
 
-# Cloud LLM environment variables (or configure in-app via Ctrl+P -> Configuration)
-read -rs -p "API key: " CYGUIDE_API_KEY
+# Cloud LLM environment variables (or configure in-app via Ctrl+P -> Config)
+read -rs -p "API key: " CYGUIDE_API_KEY  # Bash
 export CYGUIDE_API_KEY
 export CYGUIDE_API_TYPE="openai"                    # Options: openai, anthropic
 export CYGUIDE_API_BASE="https://api.openai.com/v1" # E.g., OpenRouter, Groq, DeepSeek
@@ -173,7 +91,7 @@ When you launch CyGuide (`cyg`), you enter the **Dashboard Engagement Hub**. The
 
 ---
 
-## 2. Power Mode: Advanced Operator Workbench
+## 2. Power Mode for independent practice
 
 Power Mode is an asynchronous terminal IDE designed for multi-target security operations.
 
@@ -202,7 +120,7 @@ Targets
         ├── /index.html (Endpoint)
         └── /admin (Endpoint)
 ```
-* **Dynamic Split-Pane Resizing**: Hover over the vertical border (`│`) between panels and drag with the mouse to resize, or use keyboard shortcuts (`Alt+[` / `Alt+]` for left sidebar, `Ctrl+Alt+[` / `Ctrl+Alt+]` for right sidebar). Sidebars feature buttery-smooth 60 FPS fluid resizing with write-behind persistence and intelligent breakpoint tiers, automatically remembering custom widths in `~/.cyguide/settings.json`.
+* **Dynamic Split-Pane Resizing**: Hover over the vertical border (`│`) between panels and drag with the mouse to resize, or use keyboard shortcuts (`Ctrl+[` / `Ctrl+]` or `Alt+[` / `Alt+]` for left sidebar, `Ctrl+Alt+[` / `Ctrl+Alt+]` for right scratchpad). Sidebars feature smooth fluid resizing with write-behind persistence, automatically remembering custom widths in `~/.cyguide/settings.json`.
 * **Universal Variable Injection**: Clicking any entity node in the tree binds context variables to the status bar:
   * `$TARGET`: IP address or domain of the selected host.
   * `$PORT`: Selected port number (e.g. `80`).
@@ -224,48 +142,13 @@ The prompt supports dual execution modes:
   * **Two-Phase Interactive Authentication**: If password entry is required, CyGuide briefly suspends the TUI solely for `sudo -v` in the host terminal to prompt for your password. Once validated, the workbench resumes immediately.
   * **Foreground Live Output Streaming**: The actual command runs with piped standard I/O, streaming its live output line-by-line into the active terminal tab with CTF flag auto-detection, disk log spooling, and persistent session replay.
 
-### Engagement Scope Boundaries (CIDR Enforcement)
-* **Scope Guardrails**: All actions executed through CyGuide pass through the `ActionGateway`.
-* **Out-of-Scope Protection**: If engagement boundaries are defined (e.g. `10.10.10.0/24`), scanning targets, hostnames, or CLI flags resolving outside the approved CIDR ranges are immediately blocked with a clear `ScopeViolationError`, preventing accidental scans against unauthorized subnets.
-* **Cloud Metadata SSRF Defense**: Cloud metadata endpoints (such as `169.254.169.254`, AWS IMDSv2 `fd00:ec2::254`, GCP/Azure metadata) are permanently blocked across all commands and tools.
+### Scope and execution
+
+Review the target and all arguments before running a tool. Ether applies supported policy and target checks to registered actions. These checks cannot establish permission to test a target or contain arbitrary shell commands. Explicit personal shell input runs with your account's privileges. Keep practice exercises in an authorized lab.
 
 ---
 
-## 3. Learning Mode: Guided Curriculum
-
-### Provider courses
-
-Open one or more local provider files with `cyg courses FILE...`. From a source checkout, try the following command.
-
-```bash
-uv run cyg courses examples/courses/atlas.json examples/courses/birch.json
-```
-
-Providers can share a plain UTF-8 JSON file with learners. Try the [Atlas College](../../examples/courses/atlas.json) and [Birch Institute](../../examples/courses/birch.json) examples. They use the same course title and IDs, but each teaches the lessons in a different order.
-
-Use **P** to switch provider and **C** to switch course. Move through lessons with **←** and **→**. **Esc** closes the reader. Switching back restores your last lesson in each course while the reader is open. Positions are private to this reader session and disappear when you close it.
-
-A provider file can contain a single lesson.
-
-```json
-{
-  "id": "library",
-  "name": "Library workshop",
-  "courses": [{
-    "id": "records",
-    "title": "Reading records",
-    "lessons": [{
-      "id": "timestamps",
-      "title": "Compare two times",
-      "body": "Two records show 09:00 and 10:00. What must you know before you can say which came first?"
-    }]
-  }]
-}
-```
-
-Use unique provider IDs across files, unique course IDs within a provider, and unique lesson IDs within a course. Start IDs with an ASCII letter or digit. Further characters may also include dots, underscores and hyphens. The order of the arrays determines the reading order. Each lesson can list optional tool names, for example `"tools": ["formatter"]`. They appear as references only. Lessons stay readable without tools or recipes. The reader displays plain text and never runs commands, submits work or assigns grades.
-
-### Local tool catalog
+## 3. Learning Mode for guided practice
 
 Press `Ctrl+L` from the Dashboard to switch to Learning Mode.
 
@@ -274,46 +157,46 @@ Press `Ctrl+L` from the Dashboard to switch to Learning Mode.
 </p>
 
 ### 1. Tool Browser
-Browse all registered security adapters (`nmap`, `gobuster`, `nikto`, `whois`, `subfinder`, `dnspython`, `searchsploit`, `ffuf`, `nuclei`, `sqlmap`, `netexec`):
+Browse registered Ether security adapters (ordered by canonical curriculum categories—`Network Reconnaissance`, `Web Enumeration`, `Vulnerability Assessment`—plus any additional discovered Ether or custom tools):
 * Type to filter tools by name, category, or capability.
 * Inspect tool recipes, supported inputs, and emitted finding types.
-* Press `Enter` on any tool to enter its interactive Lesson Screen.
+* Press `Enter` or `Right` (`→`) on any tool to enter its interactive Lesson Screen.
 
 <p align="center">
   <img src="../../assets/learning_mode_tools.png" alt="CyGuide Learning Mode Tool Selection" width="100%">
 </p>
 
 ### 2. Interactive Lesson Screen
-* **Recipe Deck (`RecipeDeck`)**: Choose from curriculum-grade pre-configured recipes (e.g. "Pingless Service Scan", "Full Version & Service Detection") with instant execution (`▶ RUN`), flag loading, and targeted flag breakdown queries (`? ASK`).
+* **Recipe Deck (`RecipeDeck`)**: Choose from curriculum-grade pre-configured recipes (e.g. "Pingless Service Scan", "Full Version & Service Detection") with instant flag loading and targeted flag breakdown queries (`? ASK`).
 * **Target & Flag Editor (`FlagEditor`)**: Interactively customize flags, wordlists, and target parameters with live macro substitution (`{target}`, `{url}`, `{domain}`, `{wordlist:...}`).
 * **Pre-flight Dependency & Parameter Verification (`PreflightVerifier` / `PreflightModal`)**:
   * Prior to spawning processes, CyGuide validates prerequisite binary presence on system `$PATH`, verifies wordlist files and macro expansions, resolves target variables, and enforces safety bounds (blocking prohibited privilege escalation like `sudo` in Learning Mode and link-local cloud metadata SSRF targets).
-  * If missing dependencies or configuration errors are identified, the **Pre-flight Verification Modal** launches automatically with one-click remediation actions (e.g., copying the exact `apt install` command, auto-seeding bundled wordlists, or stripping invalid parameters) before execution proceeds.
-* **Target Execution Modes**:
-  * **Single Target**: Enter any target IP, domain, or URL in the target field for focused lesson execution.
-  * **Database Entity Sweep (`sweep_targets`)**: Programmatically sweep the selected recipe across all targets stored in the database (`GraphStore` nodes including discovered `network.host` IPs, `dns.record` domains, and `web.endpoint` URLs).
-* **Execution & Streaming**: Click `RUN` to execute with real-time terminal output streaming (`TerminalStreamPane`) or `STOP` to terminate early.
+  * If missing dependencies or configuration errors are identified, the **Pre-flight Verification Modal** launches automatically with remediation actions (e.g., copying the exact install command or stripping invalid parameters) before execution proceeds.
+* **Execution & Streaming**: Enter a target IP, domain, or URL and click `▶ RUN` to execute with real-time terminal output streaming (`TerminalStreamPane`), or `■ STOP` to terminate early. (Programmatic target sweeps across stored `GraphStore` nodes are also supported at the `LearningSession` coordination layer.)
 * **AI Explainer Breakdown**: After execution, the AI tutor synthesizes:
   * Quick Target Summary
   * Discovered Services & Structured Findings Table (auto-correlated from `GraphStore`)
   * Detailed Command Flags Breakdown & Scanner Behavior
   * Key Security Takeaways & Hardening Advice
   * Recommended Next Commands
-* **AI Tutor Chat (`stream_tutor_response`)**: Use the interactive chat prompt at the bottom right to ask specific questions about output lines, protocols, or commands. Supports slash commands:
-  * `/help`: List all available tutor commands.
-  * `/model`: Inspect currently active LLM backend profile and tool context.
+* **AI Tutor Chat**: Use the interactive chat prompt at the bottom right (`Ctrl+I` to focus) to ask specific questions about output lines, protocols, or commands. Supports slash commands:
+  * `/help` (or `/?`): List all available tutor commands.
+  * `/model` (or `/show`): Inspect currently active LLM backend profile and tool context.
   * `/recipes`: View all curriculum recipes for the active tool.
-  * `/summary`: Request an on-demand educational summary of the current session.
+  * `/summary` (or `/findings`): Request an on-demand educational summary of the current session.
   * `/flags`: Break down the currently active command flags.
-  * `/ai on|off`: Toggle automated AI briefings on scan completion.
+  * `/ai [on|off]`: Toggle automated AI briefings on scan completion.
+  * `/save` / `/load`: Save or load a `.cyglab` checkpoint.
+  * `/copy`: Copy explanation text to the clipboard.
   * `/clear`: Clear the explanation pane.
+  * `/bye` (or `/exit`, `/quit`): Return to the Dashboard.
 
 ### 3. Universal Multi-Tool Lab Sessions & Checkpoints (`.cyglab`)
 Learning Mode operates as a unified investigation across multiple security tools, rather than isolating each tool into separate silos:
 * **Tool Switching & Config Caching**: When switching tools (e.g., from `nmap` port discovery to `gobuster` web enumeration or `nikto`), CyGuide automatically caches your custom flags, target, and recipe index in `session.tool_configs`. Returning to a previously configured tool instantly restores your parameters.
 * **Unified Graph & Notes**:
   * **Entity Knowledge Graph (`Ctrl+G` / `◈ GRAPH`)**: Discovered security findings across all tools (hosts, open ports, endpoints, vulnerabilities) accumulate into a single shared graph. Toggle between Curriculum Recipes and the live Entity Browser at any time.
-  * **Lab Notes & Markdown Export**: Student notes in the right Copilot sidebar persist across all tool switches. Click the **`↓` Export** button in the Notes header to export notes directly into a standalone Markdown report (`exports/notes_*.md`).
+  * **Lab Notes & Markdown Export**: Student notes in the right Copilot `✎ NOTES` tab (`Ctrl+N` to focus) persist across all tool switches. Press `Ctrl+Alt+E` or click **`EXPORT`** (`⤓` in compact width) in the Notes toolbar to export notes into a standalone Markdown report (`exports/notes_*.md`).
 * **Lab Checkpoints (`Ctrl+S` / `Ctrl+O`)**:
   * **Save Lab Checkpoint (`Ctrl+S` / `⤓ SAVE`)**: Serializes terminal stdout, all multi-tool graph entities, AI tutor dialogue, student notes, and per-tool configurations into a private `0o600` SQLite `.cyglab` archive (defaults to `lab_{target}_{timestamp}.cyglab`). Badged with `◆ LAB SESSION` or `◆ MULTI-TOOL (N TOOLS)`.
   * **Load Lab Checkpoint (`Ctrl+O` / `⤒ LOAD`)**: Opens the checkpoint browser showing target, tools used (`nmap, gobuster`), discovered findings count, log entries count, and notes preview. Restores the entire multi-tool environment seamlessly.
@@ -329,8 +212,8 @@ Press `Ctrl+P` from anywhere in CyGuide to open the Command Palette.
   <img src="../../assets/command_pallete.png" alt="CyGuide Command Palette" width="100%">
 </p>
 
-### Configuration Modal (`Ctrl+Shift+C`)
-Access the multi-tab settings panel to customize local models, cloud API providers, databases, and plugins:
+### Configuration Modal (`Ctrl+P` → `Config`)
+Open the Command Palette (`Ctrl+P`) and select **Config** to access the multi-tab settings panel (`F2`–`F5` or `PageUp`/`PageDown` to switch tabs) for local models, cloud API providers, databases, and plugins:
 
 #### 1. Local LLM (Ollama)
 Enable/disable local inference, set model names (e.g., `llama3`, `gemma`), configure custom endpoints, and run live connection checks:
@@ -354,14 +237,14 @@ Bind to custom database paths (`--db`) or verify the centralized SQLite store:
 </p>
 
 #### 4. Custom Tools & Plugins
-Configure external plugin directories (`--tools`) to load third-party adapters at runtime:
+Use `--tools` only with trusted adapter directories. An adapter is executable code. See the [contributor guide](CONTRIBUTING.md) for Ether ownership.
 
 <p align="center">
   <img src="../../assets/config_tools.png" alt="CyGuide Custom Tools Configuration" width="100%">
 </p>
 
 ### Live Tool Health Modal
-Select **Tool Health** in the Command Palette to inspect binary and module availability on PATH (`nmap`, `gobuster`, `nikto`, `subfinder`, `whois`, `dnspython`, `searchsploit`, `ffuf`, `nuclei`, `sqlmap`, `netexec`) with exact filesystem paths and package manager installation hints.
+Select **Tool Health** in the Command Palette to inspect binary and module availability on `PATH` across all registered Ether tools (`nmap`, `gobuster`, `nikto`, `subfinder`, `whois`, `dnspython`, `searchsploit`, `ffuf`, `nuclei`, `sqlmap`, `netexec`, and additional Ether adapters) with exact filesystem paths and package manager installation hints.
 
 <p align="center">
   <img src="../../assets/tool_health.png" alt="CyGuide Tool Health Diagnostics Modal" width="100%">
@@ -379,13 +262,13 @@ Export an atomic, self-contained SQLite archive of an investigation session:
 cyg session export <session_id_or_name> exports/my_session.db
 ```
 
-Import a session archive into any local CyGuide installation:
+Import a session archive into a compatible installation (accepts a workspace UUID or workspace name):
 ```bash
-cyg session import exports/my_session.db [-w <workspace_name>]
+cyg session import exports/my_session.db [-w <workspace_id_or_name>]
 ```
 
 > [!NOTE]
-> Exports use SQLite's zero-copy `ATTACH DATABASE` engine, guaranteeing that finding graphs, edge relationships, and execution logs are copied atomically without data loss.
+> Treat archives as sensitive. Exported session data can contain targets and command metadata. Review stored records before sharing and import only trusted files. An archive cannot prove a complete execution history.
 
 ### 2. Executive & Technical Markdown Reports
 Generate formatted Markdown reports summarizing discoveries, open ports, and attack paths:
@@ -445,9 +328,6 @@ cyg logs -n 100
 
 # Filter for recent fatal crashes, unhandled exceptions, and UI panics
 cyg logs --crashes
-
-# Machine-readable JSON output for automated diagnostics
-cyg logs --json
 
 # Truncate and clear the system log
 cyg logs --clear
@@ -509,7 +389,7 @@ Manage universal multi-tool learning sessions and offline CTF mock targets:
 cyg lab list
 
 # Save learning sandbox state to a checkpoint
-cyg lab save lesson1 --target 10.10.10.5
+cyg lab save lesson1 --target 127.0.0.1
 
 # Restore learning sandbox from checkpoint
 cyg lab load lesson1.cyglab
@@ -521,24 +401,11 @@ cyg lab reset --force
 cyg lab start --port 8888
 ```
 
-### Performance Benchmarks & Diagnostic Profiling
-Verify system limits, throughput, and 77-branch execution profiles (generates both `docs/benchmarks/README.md` and interactive `docs/benchmarks/preview.html`):
-```bash
-# Run comprehensive unified benchmark suite and generate Markdown & HTML reports
-python scripts/generate_benchmark_report.py
+### Performance measurements
 
-# Verify performance guard thresholds in CI/CD (exits non-zero on regression)
-python scripts/generate_benchmark_report.py --check
-
-# Run scale limits only (imports, 500k stream lines, 10k GraphStore nodes, 25k browser entities)
-python scripts/generate_benchmark_report.py --skip-branches
-
-# Run standalone 77-branch granular profiling suite (CLI, engine, security, adapters)
-python scripts/benchmark_all_branches.py
-```
+The [benchmark report](../benchmarks/README.md) explains how to reproduce the synthetic client and Ether measurements from a checkout. These results depend on hardware and system load.
 
 ---
-
 
 ## 7. Master Keyboard Shortcuts Reference
 
@@ -549,13 +416,12 @@ python scripts/benchmark_all_branches.py
 ### Global Shortcuts
 | Shortcut | Action |
 | :--- | :--- |
-| `F1` | Open Keyboard Shortcuts Help Dialog |
-| `Ctrl+P` | Open Command Palette (Commands, Settings, Diagnostics, Health) |
-| `Ctrl+Shift+C` | Open In-App Configuration Panel |
+| `F1` | Open Keyboard Shortcuts Help Dialog (per-screen) |
+| `Ctrl+P` | Open Command Palette (Commands, Config, Tool Health, Hotkeys) |
 | `Ctrl+/` | Dismiss active notification toast (one at a time) |
 | `Q` or `Ctrl+Q` | Quit CyGuide (from Dashboard, Tool Browser, or Lesson Screen) |
 
-### Command Palette (`Ctrl+P`)
+### Command Palette & Configuration Modal (`Ctrl+P`)
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl+P` | Open the Command Palette modal from any screen |
@@ -564,14 +430,16 @@ python scripts/benchmark_all_branches.py
 | `Enter` or `Right` (`→`) | Execute highlighted command or open Config |
 | `Left` (`←`) | Return to parent command list or dismiss modal |
 | `PageUp` / `PageDown` | Switch tabs in Configuration dialog (`Ollama` ↔ `Cloud AI` ↔ `Database` ↔ `Tools`) |
-| `Escape` | Dismiss Command Palette |
+| `F2` / `F3` / `F4` / `F5` | Jump directly to Configuration tab (`Ollama` / `Cloud AI` / `Database` / `Tools`) |
+| `Escape` | Dismiss Command Palette or Configuration modal (`q` also closes Config) |
 
 ### Dashboard Shortcuts
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl+N` | Create a new Workspace |
 | `Ctrl+S` | Create a new Session in active Workspace |
-| `Ctrl+A` | Toggle Archive / Reopen for highlighted Workspace or Session |
+| `Ctrl+H` / `h` | Toggle Session History (Active vs. Archived) |
+| `Ctrl+A` / `c` | Toggle Archive / Reopen for highlighted Workspace or Session |
 | `F2` | Rename highlighted Workspace or Session inline |
 | `Ctrl+B` | Toggle left Workspace navigation sidebar |
 | `Ctrl+L` | Switch to Learning Mode |
@@ -590,25 +458,29 @@ python scripts/benchmark_all_branches.py
 | `Type directly (a-z, 0-9)` | Instant type-to-search (automatically routes to search bar) |
 | `Escape` | Single return directly to Dashboard (preserves active tool highlight) |
 | `F1` | Open Keyboard Shortcuts Help Dialog |
+| `Ctrl+Q` | Quit CyGuide |
 
 ### Learning Mode (Guided Lesson Screen)
 | Shortcut | Action |
 | :--- | :--- |
+| `Ctrl+Left` / `Ctrl+Right` | Cycle center workbench tabs (`Recipes` ↔ `Raw Output` ↔ `Theory & Deep Dive`) |
+| `Ctrl+I` | Focus AI Copilot Tutor tab & chat input |
+| `Ctrl+N` | Focus Student Notes tab (`✎ NOTES`) |
+| `Ctrl+Alt+E` | Export Student Notes to Markdown (`exports/notes_*.md`) |
 | `Ctrl+S` / `⤓ SAVE` | Save universal lab checkpoint (`.cyglab` SQLite archive) |
 | `Ctrl+O` / `⤒ LOAD` | Load saved laboratory checkpoint |
-| `Ctrl+Alt+R` / `↻ RESET` | Reset laboratory session (confirmation dialog) |
+| `Ctrl+Alt+R` / `↻` | Reset laboratory session (confirmation dialog) |
 | `Ctrl+G` | Toggle between Curriculum Recipes and Discovered Entity Knowledge Graph |
 | `Ctrl+B` | Toggle left lesson configuration sidebar |
 | `Ctrl+Alt+B` | Toggle right AI Copilot pane |
-| `Alt+[` / `Alt+]` | Shrink / expand left sidebar width |
+| `Ctrl+[` / `Ctrl+]` (or `Alt+[` / `Alt+]`) | Shrink / expand left sidebar width |
 | `Ctrl+Alt+[` / `Ctrl+Alt+]` | Expand / shrink right AI Copilot width |
-| `Notes Tab (↓)` | Export student notes to formatted Markdown report (`exports/notes_*.md`) |
-| `Enter` / `▶ RUN SCAN` | Execute configured tool command |
-| `■ STOP SCAN` | Stop currently running tool scan |
+| `Enter` / `▶ RUN` | Execute configured tool command |
+| `■ STOP` | Stop currently running tool scan |
 | `✦ ASK AI` | Ask AI Tutor to explain active command or workflow recipe |
-| `● AI: ON / OFF` | Toggle automated live streaming AI explanations |
-| `COPY` / `Ctrl+Y` | Copy explanations or raw terminal output to clipboard (`Ctrl+C` copies mouse selection) |
-| `/summary`, `/flags`, `/recipes` | AI Tutor slash commands in bottom dock |
+| `● AI: ON / ○ AI: OFF` | Toggle automated live streaming AI explanations |
+| `COPY` / `Ctrl+Y` | Copy explanations to clipboard (`Ctrl+C` copies mouse selection) |
+| `/summary`, `/flags`, `/recipes`, `/help` | AI Tutor slash commands in bottom dock |
 | `Escape` | Return to Tool Browser (preserves active tool highlight) |
 | `F1` | Open Keyboard Shortcuts Help Dialog |
 
@@ -617,17 +489,21 @@ python scripts/benchmark_all_branches.py
 | :--- | :--- |
 | `Ctrl+T` | Open a new terminal tab |
 | `Ctrl+W` | Close active terminal tab (safely terminates running process) |
+| `Ctrl+Y` | Copy active terminal tab log to clipboard |
 | `Ctrl+K` | Kill / terminate running process in active tab (`SIGTERM`) |
-| `Ctrl+PageUp` | Switch to previous workbench tab |
-| `Ctrl+PageDown` | Switch to next workbench tab |
-| `Shift+Enter` / `Ctrl+J` | Execute command in a new terminal tab |
+| `Ctrl+R` | Reopen an archived session (restores write mode) |
+| `Ctrl+PageUp` / `Ctrl+PageDown` | Switch to previous / next workbench tab |
+| `Shift+Enter` / `Alt+Enter` / `Ctrl+J` | Execute command in a new terminal tab |
 | `Ctrl+Tab` / `Ctrl+Right` | Switch to next Session in current workspace |
 | `Ctrl+Shift+Tab` / `Ctrl+Left` | Switch to previous Session in current workspace |
 | `Ctrl+B` | Toggle sidebar (Entity Browser, Job Queue, Suggestions) |
+| `Ctrl+[` / `Ctrl+]` (or `Alt+[` / `Alt+]`) | Shrink / expand left sidebar width |
+| `Ctrl+Alt+[` / `Ctrl+Alt+]` | Expand / shrink right scratchpad width |
 | `Ctrl+N` | Toggle persistent Markdown Scratchpad |
 | `Ctrl+G` | Toggle Global Entity Graph (Session-scoped vs Workspace-wide) |
 | `Ctrl+E` | Export session findings (SQLite DB archive & Markdown report) |
 | `Ctrl+L` | Toggle Raw Shell Lock mode |
+| `F2` | Rename / set custom alias for selected Entity |
 | `Escape` | Exit Power Mode and return to Dashboard |
 
 ### Command Prompt & Interaction Shortcuts

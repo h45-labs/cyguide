@@ -12,6 +12,13 @@ Inherits the Workspace Baseline ([`~/workspace/AGENTS.md`](file:///home/harsh/wo
   - *For hermetic fixtures and headless pilot patterns:* read `.agents/knowledge/testing.md`.
   - *For `ether-core` engine contracts and known anti-patterns:* read `.agents/knowledge/engine.md` and `.agents/knowledge/anti-patterns.md`.
 
+## Institutional learning
+
+- Use the [glossary](GLOSSARY.md) and [accepted decisions](docs/developer/planning-decisions.md). Preserve both personal modes and CLI compatibility. Keep general execution and investigation changes upstream in Ether.
+- For provider work, keep CIP transport and identity out of widgets. Validate activities independently of tool discovery. Intersect permissions before execution and fail closed on unknown requirements.
+- Prove isolation with two fictional providers and deterministic identities. Inspect logs, history, caches and exports for protected data. Test through the same interfaces as learners, including interruption and AI-free operation.
+- Preserve dependency and import checks. Verify protocol fixtures, permission invariants and headless journeys as each capability lands. Use Blacksmith runners only.
+
 ## 2. Layer DAG & Seams
 Dependencies flow strictly downward:
 ```
