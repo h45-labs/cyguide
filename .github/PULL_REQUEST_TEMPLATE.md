@@ -10,28 +10,28 @@ Fixes # <!-- Issue number if applicable -->
 
 - [ ] Bug fix (non-breaking fix for an existing issue)
 - [ ] New feature (non-breaking enhancement)
-- [ ] New tool adapter (`tools/<tool_name>/`)
-- [ ] Core engine modification (`cyguide/engine/` or `cyguide/schemas/`)
-- [ ] UI / CSS improvement (`cyguide/ui/`)
+- [ ] Coordination / Ether integration (`cyguide/coordination/`)
+- [ ] Pedagogy / Tutor (`cyguide/pedagogy/`)
+- [ ] UI / CLI / CSS improvement (`cyguide/ui/` or `cyguide/cli/`)
 - [ ] Documentation update
-- [ ] CI / Workflow / Build system change
+- [ ] CI / Workflow / Build / Packaging change
+
+<!-- Note: Tool adapters, finding schemas, and core engine changes belong upstream in h45-labs/ether. -->
 
 ---
 
 ## Architectural Tier Check
 
-- [ ] **Tier 1 (Core Engine & Schemas)**: Modifies `store.py`, `registry.py`, `canonicalize.py`, `base.py`, or `paths.py`. Requires CODEOWNERS review from `@h45sh`.
-- [ ] **Tier 2 (Adapters, Pipelines & Intelligence)**: Modifies `power_facade.py`, `explainer.py`, `gateway.py`, `executor.py`, `schemas/*.py`, or tool adapters in `tools/*/`.
-- [ ] **Tier 3 (UI & Docs)**: Presentation, CSS, documentation, or learning mode recipes.
+- [ ] **CODEOWNERS Protected (`@h45sh`)**: Modifies `cyguide/paths.py`, `cyguide/coordination/`, `cyguide/pedagogy/`, `.github/workflows/`, `.github/SECURITY.md`, `.github/CODEOWNERS`, `Dockerfile`, or `pyproject.toml`.
+- [ ] **Presentation / Tooling / Docs**: Modifies `cyguide/ui/`, `cyguide/cli/`, `docs/`, `scripts/`, or `tests/`.
 
 ---
 
 ## Pre-Merge Verification Checklist
 
-- [ ] My code adheres to the project code standards (formatted via `ruff format` and linted via `ruff check`).
-- [ ] Fast pre-flight invariants pass: `pytest -m tier0` (<5s).
-- [ ] I have executed the automated verification script: `./scripts/verify.sh` (all test suites pass without regressions).
-- [ ] If finding schemas in `cyguide/schemas/` were added or modified, schema documentation has been regenerated and committed (`python3 scripts/generate_schema_registry.py`).
+- [ ] Code adheres to project standards (`ruff format --check .` and `ruff check .`).
+- [ ] Fast pre-flight invariants pass (`pytest -m tier0`).
+- [ ] Automated verification passes (`./scripts/verify.sh`, including full `pytest`, schema registry sync, and `python3 -m cyguide doctor --json`).
+- [ ] If `ether-core` or `docs/developer/SCHEMA_REGISTRY.md` was updated, `python3 scripts/generate_schema_registry.py --check` passes.
+- [ ] If dependencies or packaging changed, wheel verification passes (`python -I scripts/verify_wheel.py`).
 - [ ] No decorative emojis have been added in documentation, code, or commit messages.
-- [ ] For tool adapters: External CLI commands are passed strictly as argument lists without `shell=True`.
-- [ ] Diagnostic health check passes: `cyg doctor --json`.

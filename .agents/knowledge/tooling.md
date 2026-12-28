@@ -1,12 +1,11 @@
-# Domain Knowledge: Tool Adapters & Manifest Architecture (Tier 2)
+# Domain Knowledge: Tool Adapters & Ether Boundary (Tier 2)
 
-## 1. Pluggable Tool Ecosystem
-- **Smart Adapter / Stupid Framework**: The core engine knows nothing about specific CLI flags or binary output quirks. Each tool plugin encapsulates its behavior within `tools/<name>/manifest.toml` and `tools/<name>/adapter.py` (`cyguide/engine/adapter.py:L1`).
-- **Strict Additive Evolution**: Supporting a new security tool is 100% additive—never modify engine, database, or UI source files to support a plugin.
-- **Recipe & Manifest Standards**: Tool manifests are validated via `ToolManifest` schema (`cyguide/engine/manifest.py:L1`). Every recipe must define educational hints, safety classifications, target flag macros, and output format specs.
-- **Standalone DevKit**: Consult `h45-labs/cyguide-devkit` and `.agents/skills/adapter-authoring/` for automated scaffolding, schema validation, and curriculum authoring.
+## 1. Upstream Tool Ecosystem (`ether-core`)
+- **Smart Adapter / Stupid Framework**: CyGuide owns the terminal UI, coordination, and pedagogy. Security tool plugins (`tools/<name>/manifest.toml` and `tools/<name>/adapter.py`) and `BaseFinding` schemas live upstream in `ether-core` (`h45-labs/ether`, pinned at `0.1.5` in `pyproject.toml`).
+- **No Local Tool Duplication**: Do not create `tools/`, `cyguide/engine/`, or `cyguide/schemas/` inside `cyguide/`. Extend tool adapters and schemas in `oss/ether`.
+- **Adapter Authoring & DevKit**: When scaffolding or validating `ether-core` tool plugins in `oss/ether`, use the `ether-devkit` skill (`skills/ether-devkit`).
 
-## 2. Output Parsing & Graph Wiring
-- **Dual Streaming & Batch Parsing**: Adapters implement both line-by-line streaming parsers (for real-time UI terminal updates) and structured completion parsers (for JSON/XML artifact extraction).
-- **Normalized Finding Schemas**: Parsed entities must inherit from Pydantic `BaseFinding` (`cyguide/schemas/base.py:L1`) ensuring uniform graph node attributes across heterogeneous scanners.
-- **Output Sanitization Hook**: Adapters must implement `sanitize_output()` to strip banners, progress meters, and colored escape codes before LLM consumption.
+## 2. CyGuide Integration & Schema Sync
+- **Discovery & Execution Bridges**: CyGuide discovers and invokes registered Ether tools through `cyguide/coordination/ether/discovery.py` and `cyguide/coordination/ether/execution.py` (with evidence recovery in `cyguide/coordination/ether/evidence.py`).
+- **Schema Registry Sync**: `docs/developer/SCHEMA_REGISTRY.md` is auto-generated from the installed `ether.schemas` package via `python3 scripts/generate_schema_registry.py` and verified in CI/pre-commit with `--check`.
+- **Output Sanitization**: Before feeding tool output into LLM tutor contexts, CyGuide strips noise via `strip_scanner_noise` (`cyguide/common/__init__.py`) and redacts/isolates content in `ExplainerBackend` (`cyguide/pedagogy/explainer.py`).

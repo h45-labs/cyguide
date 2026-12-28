@@ -16,11 +16,10 @@
         "benchmark"
       ],
       "file_patterns": [
-        "cyguide/engine/**",
+        "cyguide/coordination/**",
         "cyguide/common/**",
         "cyguide/app.py",
-        "cyguide/main.py",
-        "src/engine/**"
+        "scripts/generate_benchmark_report.py"
       ]
     },
     "storage": {
@@ -38,10 +37,11 @@
         "batch"
       ],
       "file_patterns": [
-        "cyguide/engine/store.py",
-        "cyguide/engine/workspace_repository.py",
-        "src/storage/**",
-        "src/db/**"
+        "cyguide/coordination/ether/persistence.py",
+        "cyguide/coordination/workspace_repository.py",
+        "cyguide/coordination/migrations.py",
+        "cyguide/paths.py",
+        "cyguide/common/preferences.py"
       ]
     },
     "ui": {
@@ -60,8 +60,8 @@
       ],
       "file_patterns": [
         "cyguide/ui/**",
-        "cyguide/cli_format.py",
-        "src/ui/**"
+        "cyguide/cli/**",
+        "cyguide/app.py"
       ]
     },
     "security": {
@@ -78,10 +78,10 @@
         "oidc"
       ],
       "file_patterns": [
-        "cyguide/engine/gateway.py",
-        "cyguide/engine/executor.py",
-        "src/security/**",
-        "src/auth/**"
+        "cyguide/coordination/ether/execution.py",
+        "cyguide/coordination/power_facade.py",
+        "cyguide/pedagogy/**",
+        "cyguide/common/logging.py"
       ]
     },
     "tooling": {
@@ -96,8 +96,9 @@
         "tool"
       ],
       "file_patterns": [
-        "tools/**",
-        ".agents/skills/adapter-authoring/**"
+        "cyguide/coordination/ether/discovery.py",
+        "scripts/generate_schema_registry.py",
+        "cyguide/cli/commands/tool.py"
       ]
     },
     "testing": {
@@ -106,8 +107,9 @@
         "testing"
       ],
       "file_patterns": [
-        "src/testing/**",
-        "**/testing/**"
+        "tests/**",
+        "scripts/verify.sh",
+        "scripts/verify_wheel.py"
       ]
     }
   },

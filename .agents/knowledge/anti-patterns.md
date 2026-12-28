@@ -3,20 +3,18 @@
 ## 1. Security & Process Execution Anti-Patterns
 1. **NEVER use `shell=True` or Concatenate Command Strings**:
    - *Failure Mode*: Arbitrary string interpolation invites command injection and breaks on spaces/special characters.
-   - *Replacement*: Construct argument vectors (`List[str]`) passed to `asyncio.create_subprocess_exec` in `cyguide/engine/executor.py:L17`.
-   - *Verification*: `.venv/bin/pytest tests/unit/test_engine_executor.py -k test_run_tool_command_args`
+   - *Replacement*: Construct argument vectors (`List[str]`) executed via `ether.Executor` / `ether.ExecutionSession` (`ether-core`), coordinated through `cyguide/coordination/ether/execution.py` and `cyguide/coordination/power_facade.py`, with no implicit shell fallback.
+   - *Verification*: `.venv/bin/pytest tests/unit/test_architecture.py -k test_ban_shell_true_and_os_system_across_codebase`
 2. **NEVER Pass Host Secrets to Child Subprocesses**:
    - *Failure Mode*: Subprocesses inherit `os.environ` by default, leaking API tokens (`CYGUIDE_*`, `OPENAI_*`, `AWS_*`, `GITHUB_*`, `VAULT_TOKEN`) to untrusted scripts.
-   - *Replacement*: Filter environment dictionaries through `sanitize_subprocess_env()` in `cyguide/engine/executor.py:L17`.
-   - *Verification*: `.venv/bin/pytest tests/unit/test_engine_executor.py -k test_sanitize_subprocess_env`
+   - *Replacement*: Filter environment dictionaries through `ether.sanitize_subprocess_env` (used in `cyguide/coordination/power_facade.py`).
 3. **NEVER Trust Untrusted Scanner Output in LLM Prompts or Expose Raw Tokens**:
    - *Failure Mode*: Scanner output can contain prompt injection payloads or leaked session bearer tokens that compromise LLM reasoning and data privacy.
-   - *Replacement*: Sanitize tokens and private keys with `ExplainerBackend.redact_sensitive_artifacts()` and isolate output in dynamic `<UNTRUSTED_SCAN_OUTPUT_{uuid}>` boundary tags (`cyguide/engine/explainer.py:L850`).
-   - *Verification*: `.venv/bin/pytest tests/unit/test_explanation_tutor.py -k test_redact_sensitive_artifacts`
+   - *Replacement*: Sanitize tokens and private keys with `ExplainerBackend.redact_sensitive_artifacts()` and isolate output in `<untrusted_scan_output tool="...">` boundary tags (`cyguide/pedagogy/explainer.py`).
+   - *Verification*: `.venv/bin/pytest tests/unit/pedagogy/test_explanation_tutor.py -k test_redact_sensitive_artifacts`
 4. **NEVER Weaken SSRF Filters in `ActionGateway` or Allow Arbitrary Non-User Shell Execution**:
    - *Failure Mode*: Bypassing link-local, cloud metadata filters (`169.254.0.0/16`, IMDSv2, octal/hex IP notations), or allowing autonomous AI agents to execute raw shell commands allows host compromise and cloud credential theft.
-   - *Replacement*: Strictly validate destinations via `is_blocked_destination()` in `cyguide/engine/gateway.py:L73` and restrict `use_shell=True` exclusively to explicit `ActionSource.USER` actions (`cyguide/engine/gateway.py:L179`).
-   - *Verification*: `.venv/bin/pytest tests/unit/test_gateway.py -k test_blocked_destinations`
+   - *Replacement*: Route actions through `ether.ActionGateway` (`ether-core`) and `cyguide/coordination/power_facade.py`, keeping `is_explicit_shell=True` restricted to explicit `ActionSource.USER` actions.
 
 ## 2. UI & Textual Presentation Anti-Patterns
 1. **NEVER Call `timer.cancel()` on Textual Timers**:
@@ -44,7 +42,7 @@
 ## 3. Storage & Engine Anti-Patterns
 1. **NEVER Execute Direct SQLite Calls from UI Widgets**:
    - *Failure Mode*: Tight coupling, missing transaction safety, and UI event-loop freezes.
-   - *Replacement*: Route all data access through `PowerWorkspaceFacade` (`cyguide/engine/power_facade.py:L16`) or `LearningSession`.
+   - *Replacement*: Route all data access through `PowerWorkspaceFacade` (`cyguide/coordination/power_facade.py`) or `LearningSession` (`cyguide/pedagogy/learning.py`).
 2. **NEVER Loop Over Single-Row Inserts in SQLite Transactions**:
    - *Failure Mode*: Massive per-transaction disk write overhead ($O(N)$ commit cost).
    - *Replacement*: Prepare parameter batches and use `db.executemany()` or `upsert_findings_batch()`.
@@ -52,14 +50,14 @@
    - *Failure Mode*: `+=` string concatenation on high-speed stdout streams causes severe memory fragmentation.
    - *Replacement*: Use bounded `collections.deque(maxlen=5000)` and stream logs directly to disk.
 4. **NEVER Eagerly Import Secondary Screens or HTTP Stacks at Root**:
-   - *Failure Mode*: Drags heavy dependencies into cold launch, inflating startup latency to $> 950\text{ms}$.
+   - *Failure mode* — Loading optional clients eagerly increases app import latency.
    - *Replacement*: Use dynamic `SCREENS` callables (`cyguide/app.py:L247`) and extract lightweight utilities to `cyguide/common/__init__.py:L23`.
 5. **NEVER Perform Raw Disk I/O or Ad-Hoc File Writes in UI Presentation Layer**:
    - *Failure Mode*: Injecting raw `open()` or file writers in `cyguide/ui/` for debugging or logging breaks the pure core / imperative shell AST boundary and triggers `test_ui_layer_never_performs_raw_file_io`.
-   - *Replacement*: Route all diagnostics through `logger = logging.getLogger("cyguide")` or `record_breadcrumb(...)` in `cyguide/common/logging.py:L155`.
+   - *Replacement*: Route all diagnostics through `logger = logging.getLogger("cyguide")` or `record_breadcrumb(...)` in `cyguide/common/logging.py`.
 6. **NEVER Leave DOM Reconciliation Tasks Unshielded During Debounced Navigation**:
    - *Failure Mode*: Rapid key repeats (holding down arrow) cancelling debounced tasks awaiting `row.remove()` propagates unhandled `asyncio.CancelledError` to Textual message pumps, silently killing the app.
-   - *Replacement*: Wrap DOM mutation tasks in `asyncio.shield(...)` and patch callback loops to safely catch `CancelledError` (`cyguide/ui/compat.py:L140`).
+   - *Replacement*: Wrap DOM mutation tasks in `asyncio.shield(...)` and patch callback loops to safely catch `CancelledError` (`cyguide/ui/compat.py`).
 
 ## 4. Packaging & Release Engineering Anti-Patterns
 1. **NEVER Use `pip install -e .` in CI Verification**:
@@ -77,10 +75,10 @@
 ## 5. Testing & Architecture Anti-Patterns
 1. **NEVER Test Pure Domain Validation Logic via Full Textual DOM Mounts**:
    - *Failure Mode*: Mounting full apps and calling `await pilot.pause(0.2)` repeatedly to test in-memory business logic bloats test suites with multi-second execution times and flaky timeouts.
-   - *Replacement*: Extract state invariants into pure controllers (`KeyProfileManager` in `cyguide/ui/screens/config_modal.py:L22`) and verify with sub-second property tests (`tests/unit/test_config_state.py:L10`).
+   - *Replacement*: Extract state invariants into pure controllers (`KeyProfileManager` in `cyguide/ui/screens/config_modal.py`) and verify with sub-second tests (`tests/unit/cli/test_config_state.py`).
 2. **NEVER Spawn Subprocesses in UI Widgets to Inspect Git Metadata**:
    - *Failure Mode*: Violates Presentation Layer DAG, creates test flakiness, leaks process handles on fast widget unmount, and fails in git-less minimal containers.
-   - *Replacement*: Pure filesystem inspection via `get_git_branch` in `cyguide/paths.py:L105`.
+   - *Replacement*: Pure filesystem inspection via `get_git_branch` in `cyguide/paths.py`.
 3. **NEVER Penetrate Application Private State Across Modules**:
    - *Failure Mode*: Breaks encapsulation and triggers `PRIVATE_STATE_LEAK` warnings during Code Guard audits.
-   - *Replacement*: Expose a clean, public method on the owning class (`record_shortcuts_toggle()` in `cyguide/app.py:L872`).
+   - *Replacement*: Expose a clean, public method on the owning class (`record_shortcuts_toggle()` in `cyguide/app.py`).
