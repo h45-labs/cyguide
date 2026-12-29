@@ -16,6 +16,15 @@ from cyguide.common import is_placeholder_key
 from cyguide.coordination.ether.discovery import load_error_count, tool_names
 from cyguide.paths import get_default_db_path, get_default_exports_dir, get_default_reports_dir
 from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.widgets.controls import ActionBar, ShortcutHints
+from cyguide.ui.widgets.forms import (
+    FieldValidationIssue,
+    FormErrorLabel,
+    clear_field_error,
+    focus_first_invalid,
+    sanitize_feedback_message,
+    validate_http_url,
+)
 
 
 def format_key_status_pill(raw_key: Optional[str], is_active: bool) -> str:
@@ -674,18 +683,18 @@ class ConfigModal(ModalScreen[None]):
                 Button(
                     "✎ Edit",
                     id=f"cfg_edit_key_{kid}",
-                    classes="cfg_key_action_btn cfg_key_edit_btn",
+                    classes="cfg_key_action_btn cfg_key_edit_btn action-secondary action-compact",
                 ),
                 Button(
                     "★ Set Active",
                     id=f"cfg_activate_key_{kid}",
-                    classes="cfg_key_action_btn cfg_key_activate_btn",
+                    classes="cfg_key_action_btn cfg_key_activate_btn action-secondary action-compact",
                     disabled=is_active,
                 ),
                 Button(
                     "✕ Delete",
                     id=f"cfg_delete_key_{kid}",
-                    classes="cfg_key_action_btn cfg_key_delete_btn",
+                    classes="cfg_key_action_btn cfg_key_delete_btn action-danger action-compact",
                 ),
                 classes="cfg_key_card_row_actions",
             ),
@@ -786,14 +795,10 @@ class ConfigModal(ModalScreen[None]):
                     id="config_header_title",
                     markup=False,
                 )
-                yield Label(
-                    "[Esc] Close  ·  [PgUp/PgDn] Tabs",
-                    id="config_nav_hint",
-                    markup=False,
-                )
+                yield ShortcutHints("[Esc] Close", "[PgUp/PgDn] Tabs", id="config_nav_hint")
 
             yield Label(self._get_active_status_text(), id="config_status_label")
-            yield Label("", id="config_feedback_banner")
+            yield Label("", id="config_feedback_banner", markup=False)
 
             with TabbedContent(id="config_tabs"):
                 with TabPane("Local LLM (Ollama)", id="tab_ollama"):
@@ -817,6 +822,7 @@ class ConfigModal(ModalScreen[None]):
                         placeholder="e.g. gemma, llama3, mistral",
                         id="cfg_ollama_model",
                     )
+                    yield FormErrorLabel("cfg_ollama_model")
 
                     yield Label("Base URL:", classes="config_field_label")
                     yield Input(
@@ -824,6 +830,7 @@ class ConfigModal(ModalScreen[None]):
                         placeholder="http://localhost:11434",
                         id="cfg_ollama_base_url",
                     )
+                    yield FormErrorLabel("cfg_ollama_base_url")
 
                 with TabPane("Cloud AI", id="tab_cloud"):
                     yield Label(
@@ -851,7 +858,9 @@ class ConfigModal(ModalScreen[None]):
                                 id="cfg_keys_title_lbl",
                             )
                             yield Button(
-                                "+ Add Key", id="cfg_key_add_btn", classes="key_action_btn"
+                                "+ Add Key",
+                                id="cfg_key_add_btn",
+                                classes="key_action_btn action-secondary action-compact",
                             )
 
                         # List of API key profile cards
@@ -869,6 +878,7 @@ class ConfigModal(ModalScreen[None]):
                             placeholder="e.g. Primary OpenAI, Groq Backup, Claude Work",
                             id="cfg_key_name",
                         )
+                        yield FormErrorLabel("cfg_key_name")
 
                         yield Label("Provider [CYGUIDE_API_TYPE]:", classes="config_field_label")
                         yield Input(
@@ -876,6 +886,7 @@ class ConfigModal(ModalScreen[None]):
                             placeholder="openai, groq, anthropic, openrouter (or leave blank)",
                             id="cfg_api_type",
                         )
+                        yield FormErrorLabel("cfg_api_type")
 
                         yield Label("API Key [CYGUIDE_API_KEY]:", classes="config_field_label")
                         yield Input(
@@ -884,6 +895,7 @@ class ConfigModal(ModalScreen[None]):
                             placeholder="API key (leave blank to clear / use local LLM)",
                             id="cfg_api_key",
                         )
+                        yield FormErrorLabel("cfg_api_key")
 
                         yield Label("Model [CYGUIDE_API_MODEL]:", classes="config_field_label")
                         yield Input(
@@ -891,6 +903,7 @@ class ConfigModal(ModalScreen[None]):
                             placeholder="e.g. gpt-4o, llama-3.3-70b-versatile, claude-3-5-sonnet",
                             id="cfg_api_model",
                         )
+                        yield FormErrorLabel("cfg_api_model")
 
                         yield Label("Base URL [CYGUIDE_API_BASE]:", classes="config_field_label")
                         yield Input(
@@ -898,6 +911,7 @@ class ConfigModal(ModalScreen[None]):
                             placeholder="e.g. https://api.openai.com/v1",
                             id="cfg_api_base",
                         )
+                        yield FormErrorLabel("cfg_api_base")
 
                         with Horizontal(classes="config_switch_row", id="cfg_editor_switch_row"):
                             yield Label("Include in Fallback Chain:", classes="config_switch_label")
@@ -909,21 +923,21 @@ class ConfigModal(ModalScreen[None]):
                             )
                             yield Label(badge_txt, id="cfg_key_enabled_badge")
 
-                        with Horizontal(id="cfg_editor_footer_row"):
+                        with ActionBar(id="cfg_editor_footer_row", classes="dialog-actions"):
                             yield Button(
                                 "✓ Save & Back",
                                 id="cfg_editor_save_btn",
-                                classes="key_action_btn cfg_editor_save_btn",
+                                classes="key_action_btn cfg_editor_save_btn action-secondary action-compact",
                             )
                             yield Button(
                                 "← Back",
                                 id="cfg_editor_cancel_btn",
-                                classes="key_action_btn cfg_editor_cancel_btn",
+                                classes="key_action_btn cfg_editor_cancel_btn action-secondary action-compact",
                             )
                             yield Button(
                                 "✕ Delete",
                                 id="cfg_key_del_btn",
-                                classes="key_action_btn cfg_key_delete_btn",
+                                classes="key_action_btn cfg_key_delete_btn action-danger action-compact",
                             )
 
                 with TabPane("Database", id="tab_db"):
@@ -934,6 +948,7 @@ class ConfigModal(ModalScreen[None]):
                     )
                     yield Label("SQLite Database Path [--db]:", classes="config_field_label")
                     yield Input(value=db_path, placeholder=default_db_placeholder, id="cfg_db_path")
+                    yield FormErrorLabel("cfg_db_path")
 
                     yield Label("Session Exports Directory Path:", classes="config_field_label")
                     yield Input(
@@ -941,6 +956,7 @@ class ConfigModal(ModalScreen[None]):
                         placeholder=default_exports_placeholder,
                         id="cfg_exports_dir",
                     )
+                    yield FormErrorLabel("cfg_exports_dir")
 
                     yield Label("Markdown Reports Directory Path:", classes="config_field_label")
                     yield Input(
@@ -948,6 +964,7 @@ class ConfigModal(ModalScreen[None]):
                         placeholder=default_reports_placeholder,
                         id="cfg_reports_dir",
                     )
+                    yield FormErrorLabel("cfg_reports_dir")
 
                 with TabPane("Tools", id="tab_tools"):
                     yield Label(
@@ -961,12 +978,33 @@ class ConfigModal(ModalScreen[None]):
                         placeholder="bundled tools/ (leave blank for default)",
                         id="cfg_tools_dir",
                     )
+                    yield FormErrorLabel("cfg_tools_dir")
 
-            with Horizontal(classes="dialog_buttons", id="config_btn_row"):
-                yield Button("Save & Apply", variant="primary", id="cfg_save_btn")
-                yield Button("Close", variant="default", id="cfg_close_btn")
-                yield Button("Test Ollama", variant="default", id="cfg_test_btn")
-                yield Button("Reset Defaults", variant="default", id="cfg_reset_btn")
+            with ActionBar(classes="dialog_buttons dialog-actions", id="config_btn_row"):
+                yield Button(
+                    "Save & Apply",
+                    variant="primary",
+                    id="cfg_save_btn",
+                    classes="action-primary action-compact",
+                )
+                yield Button(
+                    "Close",
+                    variant="default",
+                    id="cfg_close_btn",
+                    classes="action-secondary action-compact",
+                )
+                yield Button(
+                    "Test Ollama",
+                    variant="default",
+                    id="cfg_test_btn",
+                    classes="action-secondary action-compact",
+                )
+                yield Button(
+                    "Reset Defaults",
+                    variant="default",
+                    id="cfg_reset_btn",
+                    classes="action-danger action-compact",
+                )
 
     def _get_active_status_text(self) -> str:
         app = self.app
@@ -1110,7 +1148,7 @@ class ConfigModal(ModalScreen[None]):
                 except Exception:
                     pass
             try:
-                self.query_one("#cfg_save_btn", Button).focus()
+                self.query_one("#cfg_use_ollama", Switch).focus()
             except Exception:
                 pass
             self._update_test_button_label()
@@ -1129,9 +1167,9 @@ class ConfigModal(ModalScreen[None]):
             btn = self.query_one("#cfg_test_btn", Button)
             labels = {
                 "tab_ollama": "Test Ollama",
-                "tab_cloud": "Test Cloud API",
+                "tab_cloud": "Test Cloud",
                 "tab_db": "Test Database",
-                "tab_tools": "Test Tools Dir",
+                "tab_tools": "Test Tools",
             }
             btn.label = labels.get(active_tab, "Test Status")
         except Exception:
@@ -1239,6 +1277,7 @@ class ConfigModal(ModalScreen[None]):
                     banner.add_class("banner_warn")
                 else:
                     ok, msg = await self._test_cloud_api(api_key, api_type, api_model, api_base)
+                    msg = sanitize_feedback_message(msg, self._collect_secrets())
                     lbl.update(msg)
                     if ok:
                         lbl.remove_class("status_error", "status_warn")
@@ -1739,6 +1778,8 @@ class ConfigModal(ModalScreen[None]):
     def on_input_changed(self, event: Input.Changed) -> None:
         if getattr(self, "_is_loading_inputs", False):
             return
+        if event.input.id:
+            clear_field_error(self, event.input.id)
         self.is_dirty = True
         cloud_inputs = {
             "cfg_key_name",
@@ -1860,6 +1901,7 @@ class ConfigModal(ModalScreen[None]):
             return
         if isinstance(focused, Input):
             return
+
         if event.key == "left":
             event.stop()
             self.dismiss()
@@ -1939,6 +1981,40 @@ class ConfigModal(ModalScreen[None]):
             kid = btn_id[len("cfg_delete_key_") :]
             await self._delete_key_profile(kid)
 
+    _FIELD_TAB_MAP = {
+        "cfg_ollama_model": "tab_ollama",
+        "cfg_ollama_base_url": "tab_ollama",
+        "cfg_key_name": "tab_cloud",
+        "cfg_api_type": "tab_cloud",
+        "cfg_api_key": "tab_cloud",
+        "cfg_api_model": "tab_cloud",
+        "cfg_api_base": "tab_cloud",
+        "cfg_db_path": "tab_db",
+        "cfg_exports_dir": "tab_db",
+        "cfg_reports_dir": "tab_db",
+        "cfg_tools_dir": "tab_tools",
+    }
+
+    def _collect_secrets(self) -> List[str]:
+        secrets = [k.get("api_key", "") for k in self.cloud_keys if k.get("api_key")]
+        try:
+            current_key = self.query_one("#cfg_api_key", Input).value
+            if current_key:
+                secrets.append(current_key)
+        except Exception:
+            pass
+        return secrets
+
+    def _reveal_field_for_focus(self, field_id: str) -> None:
+        tab_id = self._FIELD_TAB_MAP[field_id]
+        self.query_one("#config_tabs", TabbedContent).active = tab_id
+        self._update_test_button_label(tab_id)
+        if tab_id == "tab_cloud":
+            target_prof = getattr(self, "_invalid_profile_id", None)
+            if target_prof and target_prof != self.editing_profile_id:
+                self._select_key_for_editing(target_prof)
+            self.switch_cloud_view_sync("editor")
+
     @work(exclusive=True, group="config_save")
     async def save_and_apply(self) -> None:
         """Validate, persist settings, rebind engines, report status, and remain open."""
@@ -1950,56 +2026,12 @@ class ConfigModal(ModalScreen[None]):
             pass
 
         banner = self.query_one("#config_feedback_banner", Label)
+        for field_id in self._FIELD_TAB_MAP:
+            clear_field_error(self, field_id)
+        self._invalid_profile_id = None
+        secrets = self._collect_secrets()
         try:
-            # 1. Validate DB path
-            raw_db = self.query_one("#cfg_db_path", Input).value.strip()
-            norm_db, db_err = normalize_and_validate_db_path(
-                raw_db, getattr(self.app, "data_dir", None)
-            )
-            if db_err:
-                banner.update(f"▲ Cannot save: {db_err}")
-                banner.remove_class("banner_info", "banner_ok", "banner_warn")
-                banner.add_class("banner_error")
-                self.app.notify(db_err, title="Database Error", severity="error")
-                return
-
-            # 2. Validate Tools directory
-            raw_tools = self.query_one("#cfg_tools_dir", Input).value.strip()
-            norm_tools, tools_err = normalize_and_validate_tools_dir(
-                raw_tools, create_if_missing=True
-            )
-            if tools_err:
-                banner.update(f"▲ Cannot save: {tools_err}")
-                banner.remove_class("banner_info", "banner_ok", "banner_warn")
-                banner.add_class("banner_error")
-                self.app.notify(tools_err, title="Tools Directory Error", severity="error")
-                return
-
-            # Validate Exports directory
-            raw_exports = self.query_one("#cfg_exports_dir", Input).value.strip()
-            norm_exports, exports_err = normalize_and_validate_export_dir(
-                raw_exports, create_if_missing=True
-            )
-            if exports_err:
-                banner.update(f"▲ Cannot save: {exports_err}")
-                banner.remove_class("banner_info", "banner_ok", "banner_warn")
-                banner.add_class("banner_error")
-                self.app.notify(exports_err, title="Exports Directory Error", severity="error")
-                return
-
-            # Validate Reports directory
-            raw_reports = self.query_one("#cfg_reports_dir", Input).value.strip()
-            norm_reports, reports_err = normalize_and_validate_report_dir(
-                raw_reports, create_if_missing=True
-            )
-            if reports_err:
-                banner.update(f"▲ Cannot save: {reports_err}")
-                banner.remove_class("banner_info", "banner_ok", "banner_warn")
-                banner.add_class("banner_error")
-                self.app.notify(reports_err, title="Reports Directory Error", severity="error")
-                return
-
-            # 3. Normalize Ollama & Cloud AI settings
+            # 1. Read & normalize inputs without mutating user-typed values on error
             use_ollama = self.query_one("#cfg_use_ollama", Switch).value
             use_cloud_api = self.query_one("#cfg_use_cloud_api", Switch).value
             ollama_model = self.query_one("#cfg_ollama_model", Input).value.strip() or "gemma"
@@ -2007,13 +2039,38 @@ class ConfigModal(ModalScreen[None]):
                 self.query_one("#cfg_ollama_base_url", Input).value.strip()
                 or "http://localhost:11434"
             )
+            ollama_url_err = validate_http_url(raw_ollama_url, "Ollama Base URL")
             ollama_base_url = normalize_ollama_url(raw_ollama_url)
 
-            # 4. Sync editing profile
             if self.editing_profile_id and self.editing_profile_id != "__new__":
                 self._sync_inputs_to_profile(self.editing_profile_id)
+                secrets = self._collect_secrets()
 
-            # Security validation: Ensure each API key is unique across non-empty profiles
+            raw_api_base = self.query_one("#cfg_api_base", Input).value.strip()
+            api_base_err = validate_http_url(raw_api_base, "API Base URL")
+
+            raw_db = self.query_one("#cfg_db_path", Input).value.strip()
+            norm_db, db_err = normalize_and_validate_db_path(
+                raw_db, getattr(self.app, "data_dir", None)
+            )
+            raw_exports = self.query_one("#cfg_exports_dir", Input).value.strip()
+            norm_exports, exports_err = normalize_and_validate_export_dir(
+                raw_exports, create_if_missing=True
+            )
+            raw_reports = self.query_one("#cfg_reports_dir", Input).value.strip()
+            norm_reports, reports_err = normalize_and_validate_report_dir(
+                raw_reports, create_if_missing=True
+            )
+            raw_tools = self.query_one("#cfg_tools_dir", Input).value.strip()
+            norm_tools, tools_err = normalize_and_validate_tools_dir(
+                raw_tools, create_if_missing=True
+            )
+
+            # 2. Collect all validation issues in tab/reading order
+            issues: List[FieldValidationIssue] = []
+            if ollama_url_err:
+                issues.append(FieldValidationIssue("cfg_ollama_base_url", ollama_url_err))
+
             seen_keys: Dict[str, str] = {}
             for prof in self.cloud_keys:
                 raw_k = prof.get("api_key", "").strip().strip("\"'")
@@ -2022,13 +2079,40 @@ class ConfigModal(ModalScreen[None]):
                 if raw_k in seen_keys:
                     first_name = seen_keys[raw_k]
                     this_name = prof.get("name") or prof.get("id")
-                    err_msg = f"Duplicate API key in '{this_name}' matches '{first_name}'. Each profile must use a unique API key."
-                    banner.update(f"▲ Security alert: {err_msg}")
-                    banner.remove_class("banner_info", "banner_ok", "banner_warn")
-                    banner.add_class("banner_error")
-                    self.app.notify(err_msg, title="Duplicate Key Security Error", severity="error")
-                    return
+                    self._invalid_profile_id = prof.get("id")
+                    issues.append(
+                        FieldValidationIssue(
+                            "cfg_api_key",
+                            f"Duplicate API key in '{this_name}' matches '{first_name}'. Use a unique API key.",
+                        )
+                    )
+                    break
                 seen_keys[raw_k] = prof.get("name") or prof.get("id")
+
+            if api_base_err:
+                issues.append(FieldValidationIssue("cfg_api_base", api_base_err))
+            if db_err:
+                issues.append(FieldValidationIssue("cfg_db_path", db_err))
+            if exports_err:
+                issues.append(FieldValidationIssue("cfg_exports_dir", exports_err))
+            if reports_err:
+                issues.append(FieldValidationIssue("cfg_reports_dir", reports_err))
+            if tools_err:
+                issues.append(FieldValidationIssue("cfg_tools_dir", tools_err))
+
+            if issues:
+                focus_first_invalid(
+                    self,
+                    issues,
+                    before_focus=self._reveal_field_for_focus,
+                    secrets=secrets,
+                )
+                first_msg = sanitize_feedback_message(issues[0].message, secrets)
+                banner.update(f"▲ Cannot save: {first_msg}")
+                banner.remove_class("banner_info", "banner_ok", "banner_warn")
+                banner.add_class("banner_error")
+                self.app.notify(first_msg, title="Validation Error", severity="error")
+                return
 
             # Check active key ID
             if self.cloud_keys:
@@ -2071,10 +2155,11 @@ class ConfigModal(ModalScreen[None]):
                 try:
                     await app.switch_database(norm_db)
                 except Exception as e:
-                    banner.update(f"▲ Failed to connect to database: {e}")
+                    safe_error = sanitize_feedback_message(str(e), secrets)
+                    banner.update(f"▲ Failed to connect to database: {safe_error}")
                     banner.remove_class("banner_info", "banner_ok", "banner_warn")
                     banner.add_class("banner_error")
-                    app.notify(f"Database error: {e}", title="Error", severity="error")
+                    app.notify(f"Database error: {safe_error}", title="Error", severity="error")
                     return
             else:
                 app.db_path = norm_db
@@ -2176,10 +2261,11 @@ class ConfigModal(ModalScreen[None]):
                 notice, title="Config Saved", severity="warning" if tool_issues else "information"
             )
         except Exception as e:
-            banner.update(f"▲ Error saving settings: {e}")
+            safe_err = sanitize_feedback_message(str(e), secrets)
+            banner.update(f"▲ Error saving settings: {safe_err}")
             banner.remove_class("banner_info", "banner_ok", "banner_warn")
             banner.add_class("banner_error")
-            self.app.notify(f"Failed to save settings: {e}", title="Error", severity="error")
+            self.app.notify(f"Failed to save settings: {safe_err}", title="Error", severity="error")
         finally:
             if save_btn is not None:
                 try:

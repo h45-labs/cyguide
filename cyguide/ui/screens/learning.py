@@ -39,12 +39,18 @@ from cyguide.ui.widgets.markdown import (
     render_markdown,
 )
 from cyguide.ui.widgets.recipe_deck import RecipeDeck, RecipeListItem
-from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS
+from cyguide.ui.widgets.resizer import (
+    SIDEBAR_BINDINGS,
+    PaneSpec,
+    resolve_two_pane_layout,
+)
 
 DEFAULT_TUTOR_WELCOME_MARKDOWN = (
     "### ✦ AI Copilot Tutor Ready\n\n"
     "Ask questions about tool options, flags, or syntax in the prompt below, or run a scan to stream live explanations.\n\n"
     "#### ⌨ Quick Shortcuts\n"
+    "- **`Ctrl+B`** — Toggle Config/Recipes Sidebar\n"
+    "- **`Ctrl+Alt+B`** — Toggle Copilot / Notes Pane\n"
     "- **`Ctrl+I`** — Focus AI Tutor prompt\n"
     "- **`Ctrl+N`** — Focus Notes scratchpad\n"
     "- **`Ctrl+Alt+E`** — Export Notes to Markdown\n"
@@ -59,12 +65,12 @@ class LearningModeScreen(Screen):
 
     BINDINGS = [
         ("f1", "show_shortcuts", "Help"),
-        ("ctrl+left", "prev_tab", "Prev Tab"),
-        ("ctrl+right", "next_tab", "Next Tab"),
+        Binding("ctrl+b", "toggle_sidebar", "Config", priority=True),
+        Binding("ctrl+alt+b", "toggle_copilot", "Tutor", priority=True),
+        ("ctrl+left", "prev_tab", "Prev"),
+        ("ctrl+right", "next_tab", "Next"),
         Binding("ctrl+c", "copy_selection", "Copy Selection", show=False),
         Binding("ctrl+y", "copy_explanation", "Copy All", show=False),
-        Binding("ctrl+b", "toggle_sidebar", "Sidebar", priority=True),
-        Binding("ctrl+alt+b", "toggle_copilot", "Copilot", priority=True),
         Binding("alt+ctrl+b", "toggle_copilot", "Copilot", show=False, priority=True),
         Binding("ctrl+i", "focus_tutor", "Tutor", show=False, priority=True),
         Binding("ctrl+n", "focus_notes", "Notes", show=False, priority=True),
@@ -142,6 +148,11 @@ class LearningModeScreen(Screen):
         self._fallback_ai_enabled: bool = True
         self._scratchpad_loading: bool = False
         self._scratchpad_loaded: bool = False
+        self._sidebar_user_visible: bool = True
+        self._copilot_user_visible: bool = True
+        self._preferred_sidebar_width: int = 32
+        self._preferred_copilot_width: int = 44
+        self._responsive_priority: str = "primary"
 
     def _get_app(self) -> Optional[Any]:
         try:
@@ -314,7 +325,7 @@ class LearningModeScreen(Screen):
             # Center Zone: Execution Workbench
             with Vertical(id="lesson_execution_pane"):
                 with TabbedContent(id="learning_tabs", initial="tab_recipes"):
-                    with TabPane("◆ RECIPES", id="tab_recipes"):
+                    with TabPane("Recipes", id="tab_recipes"):
                         with RecipeDeck(id="recipes_scroll"):
                             yield Static(
                                 "Select a tool to view available workflow recipes.",
@@ -322,13 +333,13 @@ class LearningModeScreen(Screen):
                                 classes="recipes_header_intro",
                             )
 
-                    with TabPane("◆ RAW OUTPUT", id="tab_output"):
+                    with TabPane("Output", id="tab_output"):
                         with Horizontal(classes="pane_toolbar"):
                             yield Button("COPY", id="copy_output_btn", classes="pane_action_btn")
                             yield Button("CLEAR", id="clear_output_btn", classes="pane_action_btn")
                         yield TerminalStreamPane(id="raw_output_terminal")
 
-                    with TabPane("◆ THEORY & DEEP DIVE", id="tab_theory"):
+                    with TabPane("Theory", id="tab_theory"):
                         with Horizontal(classes="pane_toolbar", id="theory_toolbar"):
                             yield Button("COPY", id="copy_theory_btn", classes="pane_action_btn")
                         with VerticalScroll(id="theory_scroll"):
@@ -403,6 +414,7 @@ class LearningModeScreen(Screen):
                 if saved_width:
                     pane = self.query_one("#lesson_config_pane")
                     w = int(saved_width)
+                    self._preferred_sidebar_width = w
                     pane.styles.width = w
                     self._sync_sidebar_responsive_layout(w)
         except Exception:
@@ -486,6 +498,7 @@ class LearningModeScreen(Screen):
                 if saved_width:
                     pane = self.query_one("#learning_copilot_pane")
                     w = int(saved_width)
+                    self._preferred_copilot_width = w
                     pane.styles.width = w
                     self._sync_copilot_responsive_layout(w)
         except Exception:
@@ -699,15 +712,73 @@ class LearningModeScreen(Screen):
             self._scratchpad_loaded = True
             self._save_scratchpad(immediate=False)
 
+    def _apply_responsive_pane_layout(self, screen_width: int | None = None) -> None:
+        """Apply shared two-pane responsive layout to preserve >=40-col center pane."""
+        width = (
+            int(screen_width)
+            if screen_width is not None
+            else (self.size.width or self.app.size.width)
+        )
+        if width <= 0:
+            return
+
+        decision = resolve_two_pane_layout(
+            width,
+            primary=PaneSpec(
+                preferred_width=self._preferred_sidebar_width,
+                min_width=20,
+                max_width=70,
+                user_visible=self._sidebar_user_visible,
+                resizer_width=1,
+            ),
+            secondary=PaneSpec(
+                preferred_width=self._preferred_copilot_width,
+                min_width=26,
+                max_width=80,
+                user_visible=self._copilot_user_visible,
+                resizer_width=1,
+            ),
+            min_center_width=40,
+            priority=self._responsive_priority,
+        )
+
+        for pane_id, handle_id, hidden_class, layout, sync in (
+            (
+                "lesson_config_pane",
+                "learning_sidebar_resizer",
+                "collapsed",
+                decision.primary,
+                self._sync_sidebar_responsive_layout,
+            ),
+            (
+                "learning_copilot_pane",
+                "learning_copilot_resizer",
+                "hidden_sidebar",
+                decision.secondary,
+                self._sync_copilot_responsive_layout,
+            ),
+        ):
+            pane = self.query_one(f"#{pane_id}")
+            handle = self.query_one(f"#{handle_id}")
+            pane.set_class(not layout.visible, hidden_class)
+            handle.set_class(not layout.visible, "hidden")
+            pane.display = handle.display = layout.visible
+            if layout.visible:
+                pane.styles.width = layout.width
+                sync(layout.width)
+
+    def _ensure_copilot_visible(self) -> None:
+        """Open the Tutor/Copilot pane while honoring the responsive width budget."""
+        self._copilot_user_visible = True
+        self._responsive_priority = "secondary"
+        self._apply_responsive_pane_layout()
+
     def action_focus_tutor(self) -> None:
         """Switch copilot tab to Tutor and focus prompt on Ctrl+I."""
         try:
             copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
             copilot_tabs.active = "copilot_tab_ai"
-            pane = self.query_one("#learning_copilot_pane")
-            if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                self.query_one("#learning_copilot_resizer").remove_class("hidden")
+            self._ensure_copilot_visible()
             self.query_one("#chat_input", Input).focus()
         except Exception:
             pass
@@ -717,25 +788,22 @@ class LearningModeScreen(Screen):
         try:
             copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
             copilot_tabs.active = "copilot_tab_notes"
-            pane = self.query_one("#learning_copilot_pane")
-            if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                self.query_one("#learning_copilot_resizer").remove_class("hidden")
+            self._ensure_copilot_visible()
             self.query_one("#learning_scratchpad_textarea", TextArea).focus()
         except Exception:
             pass
 
     def action_toggle_copilot(self) -> None:
-        """Toggle right copilot sidebar on Ctrl+B."""
+        """Toggle right copilot sidebar on Ctrl+Alt+B."""
         try:
             pane = self.query_one("#learning_copilot_pane")
-            resizer = self.query_one("#learning_copilot_resizer")
             if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                resizer.remove_class("hidden")
+                self._ensure_copilot_visible()
             else:
-                pane.add_class("hidden_sidebar")
-                resizer.add_class("hidden")
+                self._copilot_user_visible = False
+                if self._sidebar_user_visible:
+                    self._responsive_priority = "primary"
+                self._apply_responsive_pane_layout()
         except Exception:
             pass
 
@@ -883,8 +951,7 @@ class LearningModeScreen(Screen):
         self._restore_copilot_width()
         self._restore_ai_explanation_pref()
         self._update_model_badge()
-        self._sync_copilot_responsive_layout()
-        self._sync_sidebar_responsive_layout()
+        self._apply_responsive_pane_layout()
         self._load_scratchpad()
         await self.update_tool_context(force=True)
         self._update_theory_tab()
@@ -895,23 +962,24 @@ class LearningModeScreen(Screen):
         self._restore_copilot_width()
         self._restore_ai_explanation_pref()
         self._update_model_badge()
-        self._sync_copilot_responsive_layout()
-        self._sync_sidebar_responsive_layout()
+        self._apply_responsive_pane_layout()
         self._load_scratchpad()
         await self.update_tool_context(force=False)
         self._update_theory_tab()
 
     def on_resize(self, event: events.Resize) -> None:
         """Handle screen resize and keep copilot and sidebar responsive."""
-        self._sync_copilot_responsive_layout()
-        self._sync_sidebar_responsive_layout()
+        self._apply_responsive_pane_layout(event.size.width)
 
     def on_resize_handle_resized(self, event: ResizeHandle.Resized) -> None:
         """Handle dynamic pane resizing from drag handle."""
         if event.target_id == "learning_copilot_pane":
-            self._sync_copilot_responsive_layout(event.new_size)
+            self._preferred_copilot_width = event.new_size
+            self._responsive_priority = "secondary"
         elif event.target_id == "lesson_config_pane":
-            self._sync_sidebar_responsive_layout(event.new_size)
+            self._preferred_sidebar_width = event.new_size
+            self._responsive_priority = "primary"
+        self._apply_responsive_pane_layout()
 
     async def update_tool_context(self, force: bool = False) -> None:
         """Refresh the screen content based on the selected tool."""
@@ -1062,10 +1130,7 @@ class LearningModeScreen(Screen):
                     try:
                         copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
                         copilot_tabs.active = "copilot_tab_ai"
-                        pane = self.query_one("#learning_copilot_pane")
-                        if "hidden_sidebar" in pane.classes:
-                            pane.remove_class("hidden_sidebar")
-                            self.query_one("#learning_copilot_resizer").remove_class("hidden")
+                        self._ensure_copilot_visible()
                     except Exception:
                         pass
                     self.query_ai_tutor(
@@ -1114,10 +1179,7 @@ class LearningModeScreen(Screen):
                 try:
                     copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
                     copilot_tabs.active = "copilot_tab_ai"
-                    pane = self.query_one("#learning_copilot_pane")
-                    if "hidden_sidebar" in pane.classes:
-                        pane.remove_class("hidden_sidebar")
-                        self.query_one("#learning_copilot_resizer").remove_class("hidden")
+                    self._ensure_copilot_visible()
                 except Exception:
                     pass
                 self.query_ai_tutor(q, user_display=f"Explain command: `{cmd_str}`")
@@ -1607,10 +1669,7 @@ class LearningModeScreen(Screen):
         try:
             copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
             copilot_tabs.active = "copilot_tab_ai"
-            pane = self.query_one("#learning_copilot_pane")
-            if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                self.query_one("#learning_copilot_resizer").remove_class("hidden")
+            self._ensure_copilot_visible()
         except Exception:
             pass
 
@@ -1681,10 +1740,7 @@ class LearningModeScreen(Screen):
         try:
             copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
             copilot_tabs.active = "copilot_tab_ai"
-            pane = self.query_one("#learning_copilot_pane")
-            if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                self.query_one("#learning_copilot_resizer").remove_class("hidden")
+            self._ensure_copilot_visible()
         except Exception:
             pass
 
@@ -2004,57 +2060,22 @@ class LearningModeScreen(Screen):
 
     def action_toggle_sidebar(self) -> None:
         sidebar = self.query_one("#lesson_config_pane")
-        resizer = None
-        try:
-            resizer = self.query_one("#learning_sidebar_resizer")
-        except Exception:
-            pass
-
-        is_collapsing = not sidebar.has_class("collapsed")
-        target_w = getattr(self, "_saved_sidebar_width", 32)
-        if not is_collapsing:
-            if hasattr(self.app, "settings"):
-                target_w = self.app.settings.get("learning_sidebar_width", target_w)
+        is_opening = sidebar.has_class("collapsed") or not sidebar.display
+        if is_opening:
+            self._sidebar_user_visible = True
+            self._responsive_priority = "primary"
         else:
-            curr_val = getattr(sidebar.styles.width, "value", None)
-            if curr_val and curr_val > 0:
-                self._saved_sidebar_width = int(curr_val)
+            self._sidebar_user_visible = False
+            if self._copilot_user_visible:
+                self._responsive_priority = "secondary"
 
-        is_animating = getattr(self.app, "animations_enabled", False)
-        if is_animating:
-            if is_collapsing:
-                curr_w = int(sidebar.region.width or target_w)
-                sidebar.styles.width = curr_w
-                if resizer:
-                    resizer.add_class("hidden")
-
-                def _on_collapse_complete() -> None:
-                    sidebar.add_class("collapsed")
-
-                sidebar.styles.animate(
-                    "width",
-                    value=0,
-                    duration=0.2,
-                    easing="in_out_cubic",
-                    on_complete=_on_collapse_complete,
-                )
-            else:
-                sidebar.remove_class("collapsed")
-                sidebar.styles.width = 0
-                if resizer:
-                    resizer.remove_class("hidden")
-                sidebar.styles.animate(
-                    "width",
-                    value=target_w,
-                    duration=0.2,
-                    easing="in_out_cubic",
-                )
-        else:
-            sidebar.set_class(is_collapsing, "collapsed")
-            sidebar.display = not is_collapsing
-            if resizer:
-                resizer.set_class(is_collapsing, "hidden")
-                resizer.display = not is_collapsing
+        self._apply_responsive_pane_layout()
+        if is_opening and sidebar.has_class("collapsed"):
+            self.notify(
+                "Terminal too narrow to show Config while keeping lesson pane >= 40 cols.",
+                title="Layout",
+                timeout=2.5,
+            )
         self.refresh(layout=True)
 
     def action_show_recipes_view(self) -> None:
@@ -2145,98 +2166,16 @@ class LearningModeScreen(Screen):
             pass
 
     def action_shrink_sidebar(self) -> None:
-        try:
-            pane = self.query_one("#lesson_config_pane")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 32)
-            )
-            new_w = max(20, curr - 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            self._sync_sidebar_responsive_layout(new_w)
-            if hasattr(self.app, "settings"):
-                self.app.settings["learning_sidebar_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"learning_sidebar_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
-        except Exception:
-            pass
+        self.query_one("#learning_sidebar_resizer", ResizeHandle).step(-4)
 
     def action_expand_sidebar(self) -> None:
-        try:
-            pane = self.query_one("#lesson_config_pane")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 32)
-            )
-            new_w = min(70, curr + 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            self._sync_sidebar_responsive_layout(new_w)
-            if hasattr(self.app, "settings"):
-                self.app.settings["learning_sidebar_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"learning_sidebar_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
-        except Exception:
-            pass
+        self.query_one("#learning_sidebar_resizer", ResizeHandle).step(4)
 
     def action_shrink_copilot(self) -> None:
-        """Shrink right Copilot sidebar width smoothly."""
-        try:
-            pane = self.query_one("#learning_copilot_pane")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 44)
-            )
-            new_w = max(26, curr - 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            self._sync_copilot_responsive_layout(new_w)
-            if hasattr(self.app, "settings"):
-                self.app.settings["learning_copilot_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"learning_copilot_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
-        except Exception:
-            pass
+        self.query_one("#learning_copilot_resizer", ResizeHandle).step(-4)
 
     def action_expand_copilot(self) -> None:
-        """Expand right Copilot sidebar width smoothly."""
-        try:
-            pane = self.query_one("#learning_copilot_pane")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 44)
-            )
-            new_w = min(80, curr + 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            self._sync_copilot_responsive_layout(new_w)
-            if hasattr(self.app, "settings"):
-                self.app.settings["learning_copilot_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"learning_copilot_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
-        except Exception:
-            pass
+        self.query_one("#learning_copilot_resizer", ResizeHandle).step(4)
 
     ORDERED_TABS = ["tab_recipes", "tab_output", "tab_theory"]
 

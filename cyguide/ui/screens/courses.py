@@ -36,7 +36,12 @@ class CourseScreen(Screen[None]):
             yield Static(id="reading", markup=False)
         with Horizontal():
             yield Button("← Previous lesson", id="previous-lesson", action="screen.lesson(-1)")
-            yield Button("Next lesson →", id="next-lesson", action="screen.lesson(1)")
+            yield Button(
+                "Next lesson →",
+                id="next-lesson",
+                classes="action-primary",
+                action="screen.lesson(1)",
+            )
 
     def on_mount(self) -> None:
         self._show_lesson()

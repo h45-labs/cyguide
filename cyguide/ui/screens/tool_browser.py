@@ -104,8 +104,9 @@ class ToolListItem(ListItem):
     def compose(self) -> ComposeResult:
         with Horizontal(classes="tool_item_row"):
             yield Label(f"◆ {self.tool_name}", classes="tool_name_label")
-            count_str = f"{len(self.recipes)} {'recipe' if len(self.recipes) == 1 else 'recipes'}"
-            yield Label(f" {count_str} ", classes="tool_recipe_badge")
+            if count := len(self.recipes):
+                noun = "recipe" if count == 1 else "recipes"
+                yield Label(f" {count} {noun} ", classes="tool_recipe_badge")
 
 
 class RecipeRowItem(Horizontal):
@@ -151,6 +152,7 @@ class ToolInspectorPane(Vertical):
                     yield Static(
                         "Select a security tool or curriculum module from the catalog to view details.",
                         id="inspector_desc_text",
+                        markup=False,
                     )
 
             with Vertical(id="inspector_recipes_card", classes="inspector_card"):
@@ -163,7 +165,9 @@ class ToolInspectorPane(Vertical):
                     yield Vertical(id="inspector_recipes_container")
 
         with Horizontal(id="inspector_action_bar"):
-            yield Button("▶ START GUIDED LESSON (↵)", id="start_lesson_btn", variant="primary")
+            yield Button(
+                "Open tool", id="start_lesson_btn", classes="action-primary", variant="primary"
+            )
 
     async def show_tool(self, name: str, manifest: Manifest) -> None:
         """Render security tool briefing and curriculum recipe outline."""
@@ -268,6 +272,9 @@ class ToolInspectorPane(Vertical):
                 await recipes_container.remove_children()
                 self.query_one("#inspector_recipes_card").display = False
 
+            self.query_one("#start_lesson_btn", Button).label = (
+                "Start guided lesson" if recipes else "Open tool"
+            )
             self.query_one("#inspector_action_bar").display = True
 
     async def show_empty(self, message: str) -> None:
@@ -299,25 +306,6 @@ class ToolBrowserScreen(Screen):
         ("escape", "nav_dashboard", "Back"),
         ("ctrl+q", "app.quit", "Quit"),
     ]
-    DEFAULT_CSS = """
-    ToolBrowserScreen #open-courses {
-        width: auto;
-        min-width: 0;
-        height: 1;
-        min-height: 1;
-        border: none;
-        padding: 0 1;
-        margin: 0 1;
-        background: #1e293b;
-        color: #38bdf8;
-        text-style: bold;
-    }
-    ToolBrowserScreen #open-courses:hover,
-    ToolBrowserScreen #open-courses:focus {
-        background: #334155;
-        color: #e2e8f0;
-    }
-    """
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -339,11 +327,16 @@ class ToolBrowserScreen(Screen):
                 with Vertical(id="browser_titles"):
                     yield Label("LEARNING MODE", id="browser_title")
                     yield Label(
-                        "Select a security tool or curriculum module to begin your guided investigation session.",
+                        "Choose a tool to explore.",
                         id="browser_subtitle",
                     )
                 if self._has_courses():
-                    yield Button("Courses", id="open-courses", action="screen.open_courses")
+                    yield Button(
+                        "Courses",
+                        id="open-courses",
+                        classes="action-compact",
+                        action="screen.open_courses",
+                    )
                 yield Label("0 Tools Available", id="browser_stats_badge")
 
             yield Input(
@@ -472,7 +465,11 @@ class ToolBrowserScreen(Screen):
             else:
                 await tool_list.append(
                     ListItem(
-                        Label(f"No tools match '{filter_text}'", classes="no_tools_found"),
+                        Label(
+                            f"No tools match '{filter_text}'",
+                            markup=False,
+                            classes="no_tools_found",
+                        ),
                         disabled=True,
                     )
                 )

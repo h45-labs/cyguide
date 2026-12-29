@@ -1,11 +1,19 @@
 import time
-from typing import Any
+from typing import Any, Callable, Optional
 
 from textual import events
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static
+
+from cyguide.ui.widgets.controls import ActionBar
+from cyguide.ui.widgets.forms import (
+    FieldValidationIssue,
+    FormErrorLabel,
+    clear_field_error,
+    focus_first_invalid,
+)
 
 SHORTCUTS_MD = """
 # CyGuide Keyboard Shortcuts & Hotkeys
@@ -137,10 +145,16 @@ class ConfirmationDialog(ModalScreen[bool]):
     def compose(self) -> ComposeResult:
         with Vertical(id="confirm_dialog_card"):
             yield Label(self.message, id="dialog_message")
-            with Horizontal(classes="dialog_buttons"):
+            with ActionBar(classes="dialog_buttons dialog-actions"):
                 variant = "error" if self.is_destructive else "primary"
-                yield Button(self.confirm_label, variant=variant, id="confirm")
-                yield Button(self.cancel_label, variant="default", id="cancel")
+                confirm_cls = "action-danger" if self.is_destructive else "action-primary"
+                yield Button(self.confirm_label, variant=variant, id="confirm", classes=confirm_cls)
+                yield Button(
+                    self.cancel_label,
+                    variant="default",
+                    id="cancel",
+                    classes="action-secondary",
+                )
 
     def on_mount(self) -> None:
         def focus_default():
@@ -153,7 +167,7 @@ class ConfirmationDialog(ModalScreen[bool]):
         self.call_after_refresh(focus_default)
 
     def on_key(self, event: events.Key) -> None:
-        if event.key in ("left", "right", "up", "down"):
+        if event.key in ("up", "down"):
             event.stop()
             if self.query_one("#confirm", Button).has_focus:
                 self.query_one("#cancel", Button).focus()
@@ -179,18 +193,25 @@ class ConfirmationDialog(ModalScreen[bool]):
 class RenameDialog(ModalScreen[str]):
     """A modal dialog to rename a workspace, session, or entity."""
 
-    def __init__(self, prompt: str, initial_value: str):
+    def __init__(
+        self,
+        prompt: str,
+        initial_value: str,
+        validator: Optional[Callable[[str], Optional[str]]] = None,
+    ):
         super().__init__()
         self.prompt = prompt
         self.initial_value = initial_value
+        self.validator = validator
 
     def compose(self) -> ComposeResult:
         with Vertical(id="rename_dialog"):
             yield Label(self.prompt, id="rename_prompt")
             yield Input(value=self.initial_value, id="rename_input")
-            with Horizontal(classes="dialog_buttons"):
-                yield Button("Save", variant="primary", id="save")
-                yield Button("Cancel", variant="default", id="cancel")
+            yield FormErrorLabel("rename_input")
+            with ActionBar(classes="dialog_buttons dialog-actions"):
+                yield Button("Save", variant="primary", id="save", classes="action-primary")
+                yield Button("Cancel", variant="default", id="cancel", classes="action-secondary")
 
     def on_mount(self) -> None:
         def focus_input():
@@ -224,12 +245,6 @@ class RenameDialog(ModalScreen[str]):
             if event.key == "up":
                 event.stop()
                 inp.focus()
-            elif event.key in ("left", "right"):
-                event.stop()
-                if btn_save.has_focus:
-                    btn_cancel.focus()
-                else:
-                    btn_save.focus()
 
     def dismiss(self, result: Any = None) -> Any:
         if getattr(self, "_dismissed", False):
@@ -237,17 +252,29 @@ class RenameDialog(ModalScreen[str]):
         self._dismissed = True
         return super().dismiss(result)
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        val = event.value.strip()
-        if val:
-            self.dismiss(val)
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id == "rename_input":
+            clear_field_error(self, "rename_input")
+
+    def _submit_value(self) -> None:
+        inp = self.query_one("#rename_input", Input)
+        val = inp.value.strip()
+        if self.validator is not None:
+            err = self.validator(val)
         else:
-            self.dismiss(None)
+            err = None if val else "Name cannot be empty. Enter a name or press Esc to cancel."
+        if err:
+            focus_first_invalid(self, [FieldValidationIssue("rename_input", err)])
+            return
+        clear_field_error(self, "rename_input")
+        self.dismiss(val)
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        self._submit_value()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "save":
-            val = self.query_one("#rename_input", Input).value.strip()
-            self.dismiss(val if val else None)
+            self._submit_value()
         else:
             self.dismiss(None)
 
@@ -288,8 +315,13 @@ class ShortcutsDialog(ModalScreen):
         with Vertical(id="shortcuts_dialog"):
             with VerticalScroll(id="shortcuts_scroll"):
                 yield Static(get_rich_shortcuts(), id="shortcuts_content")
-            with Horizontal(classes="dialog_buttons"):
-                yield Button("Close", variant="primary", id="close_shortcuts")
+            with ActionBar(classes="dialog_buttons dialog-actions"):
+                yield Button(
+                    "Close",
+                    variant="primary",
+                    id="close_shortcuts",
+                    classes="action-primary",
+                )
 
     def on_mount(self) -> None:
         self._mounted_at = time.monotonic()

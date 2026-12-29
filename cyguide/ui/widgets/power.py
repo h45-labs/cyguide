@@ -17,6 +17,7 @@ from textual.widgets import Input, Label, ListItem, ListView, Static, Tree
 
 from cyguide.paths import get_git_branch
 from cyguide.ui.presentation import build_ip_to_name_map, format_node_label
+from cyguide.ui.widgets.controls import ShortcutHints
 
 
 def _format_elapsed(seconds: float) -> str:
@@ -477,6 +478,9 @@ class CommandPalette(Vertical):
         except Exception:
             pass
 
+    def on_resize(self, event: events.Resize) -> None:
+        self.query_one("#palette_header_left").set_class(event.size.width < 87, "compact")
+
     def _update_lhost_badge(self) -> None:
         self._async_update_lhost_badge()
 
@@ -487,13 +491,13 @@ class CommandPalette(Vertical):
     def compose(self) -> ComposeResult:
         with Horizontal(id="palette_header"):
             with Horizontal(id="palette_header_left"):
-                yield Label("● Tool Mode (! for shell)", id="mode_status")
+                yield Label("● Tool · ! shell", id="mode_status")
                 yield Label("[SHELL LOCK: OFF]", id="lock_icon")
                 yield Label("[LHOST: -]", id="lhost_badge")
                 yield Label("pwd:", classes="pwd_label")
                 yield Label("~", id="pwd_line")
             yield Label("│", id="palette_header_sep")
-            yield Label("F1 Help · Ctrl+T New Tab · Esc Dashboard", id="shortcuts_hint")
+            yield ShortcutHints("Esc Back", "F1 Help", "Ctrl+T New tab", id="shortcuts_hint")
         yield Input(
             value="> ",
             placeholder="Enter command (e.g. nmap -sV target or !ls)...",
@@ -544,13 +548,13 @@ class CommandPalette(Vertical):
         cmd_input = self.query_one("#command_input", Input)
 
         if self.shell_locked:
-            mode_label.update("● Shell Locked (ctrl+l)")
+            mode_label.update("● Shell locked")
             mode_label.set_class(True, "shell-mode")
         elif cmd_input.value.startswith("!"):
             mode_label.update("● Shell Mode (!)")
             mode_label.set_class(True, "shell-mode")
         else:
-            mode_label.update("● Tool Mode (! for shell)")
+            mode_label.update("● Tool · ! shell")
             mode_label.set_class(False, "shell-mode")
 
     def on_key(self, event: events.Key) -> None:

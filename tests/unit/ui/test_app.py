@@ -750,8 +750,9 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
         assert sess_list.index == 0
         # When focused, session list SHOULD have the gray highlight pill
         assert sess_list.children[0].styles.background.hex == "#282E3A"
-        # Workspace list should remain highlighted
-        assert ws_list.children[ws_list.index].styles.background.hex == "#282E3A"
+        # The workspace pointer remains visible without a second focus highlight.
+        assert ws_list.children[ws_list.index].styles.background.a == 0
+        assert "▸" in str(ws_list.children[ws_list.index].query_one(Static).render())
 
         # 3. Move down to session 2
         await pilot.press("down")

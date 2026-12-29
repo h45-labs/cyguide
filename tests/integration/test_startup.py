@@ -298,7 +298,7 @@ async def test_home_partial_data_keeps_practice_usable(launched_app, monkeypatch
         await pilot.press("escape")
         assert "Available" in app.export_screenshot()
         assert "unavailable" in app.export_screenshot()
-        assert str(app.screen.query_one("#home_metric_tools_val").content) == "—"
+        assert "—" in str(app.screen.query_one("#home_header_metrics").content)
         await pilot.press("down")
         assert app.screen.focused.id == "home_browse_all_btn"
         await pilot.press("enter")
@@ -349,9 +349,9 @@ async def test_rounded_controls_leave_border_cells_unpainted(launched_app):
         ws = await app.workspaces.create_workspace("Personal")
         await app.workspaces.create_session(ws, "Study")
         await pilot.press("p", "escape")
-        metrics = list(home.query("#home_metrics_grid .session_stat_box"))
-        assert len(metrics) == 3
-        assert all(box.styles.background.a == 0 for box in metrics)
+        metrics = home.query_one("#home_header_metrics")
+        assert metrics.display and metrics.styles.background.a == 0
+        assert not metrics.styles.border.top[0]
 
         await pilot.press("down")
         for view in home.query("ListView"):
@@ -362,7 +362,9 @@ async def test_rounded_controls_leave_border_cells_unpainted(launched_app):
         async def check_button(selector):
             button = app.screen.query_one(selector, Button)
             bounds = button.region
+            focused = app.focused
             await pilot.hover(button)
+            assert app.focused is focused
             assert button.styles.background.a == 0
             button.focus()
             await pilot.pause()
@@ -385,3 +387,85 @@ async def test_rounded_controls_leave_border_cells_unpainted(launched_app):
         assert save.region.height == 1
         assert save.styles.text_style.underline
         assert save.styles.background.a == 1
+
+
+async def test_settings_actions_are_reachable_without_horizontal_wrap(launched_app):
+    from textual.geometry import Region
+
+    app = launched_app
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("s")
+        settings = app.screen
+        save = settings.query_one("#cfg_save_btn", Button)
+        for tab in ("f2", "f3", "f4", "f5"):
+            await pilot.press(tab)
+            bar = settings.query_one("#config_btn_row")
+            for button in bar.query(Button):
+                assert bar.region.contains_region(button.region)
+                line = button.render_lines(Region(0, 0, button.region.width, 1))[0]
+                assert str(button.label) in line.text
+        save.focus()
+        await pilot.press("left")
+        assert app.screen is settings and save.has_focus
+        await pilot.press("right", "right", "right", "right")
+        assert settings.focused.id == "cfg_reset_btn"
+        await pilot.press("left", "left", "left")
+        assert save.has_focus
+
+
+async def test_home_single_primary_and_visible_metrics(launched_app):
+    app = launched_app
+    async with app.run_test(size=(132, 42)) as pilot:
+        home = app.screen
+        assert [b.id for b in home.query("Button.action-primary") if b.display] == [
+            "home_learn_btn"
+        ]
+        await pilot.press("l", "enter", "escape", "escape")
+        assert [b.id for b in home.query("Button.action-primary") if b.display] == [
+            "home_resume_btn"
+        ]
+        for size in [(132, 42), (80, 24), (40, 16)]:
+            await pilot.resize_terminal(*size)
+            counts = [
+                w for w in home.query("#home_metrics_inline, #home_header_metrics") if w.display
+            ]
+            assert len(counts) == 1
+            assert counts[0].region.height == 1
+            assert "tools" in str(counts[0].content)
+
+
+async def test_action_row_snapshots(launched_app):
+    """Compare actual terminal cells, including spacing, without capturing learner data."""
+    from pathlib import Path
+
+    from textual.geometry import Region
+
+    app = launched_app
+    rows = []
+
+    def capture(selector):
+        bar = app.screen.query_one(selector)
+        lines = [[" "] * bar.region.width for _ in range(bar.region.height)]
+        for button in bar.query(Button):
+            if not button.display:
+                continue
+            bounds = button.region
+            assert bar.region.contains_region(bounds)
+            x = bounds.x - bar.region.x
+            for y, strip in enumerate(
+                button.render_lines(Region(0, 0, bounds.width, bounds.height))
+            ):
+                lines[bounds.y - bar.region.y + y][x : x + bounds.width] = strip.text
+        rows.append(f"{selector} at {app.size.width}×{app.size.height}")
+        rows.extend("|" + "".join(line) + "|" for line in lines)
+
+    async with app.run_test(size=(40, 16)) as pilot:
+        for size in ((40, 16), (132, 42), (80, 24)):
+            await pilot.resize_terminal(*size)
+            await pilot.pause()
+            capture("#home_hero_actions")
+        await pilot.press("s", "f4")
+        capture("#config_btn_row")
+    actual = "\n".join(rows) + "\n"
+    expected = Path(__file__).with_name("snapshots") / "actions.txt"
+    assert actual == expected.read_text(encoding="utf-8")

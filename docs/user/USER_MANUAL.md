@@ -25,7 +25,7 @@ cyg doctor
 
 ### Personal Home
 
-Run `uv run cyg` from the checkout or `cyg` after installation. On first launch, press **Enter** to explore the tool catalogue. **Explore Tools** groups learning tools by category. Select a category to filter the catalogue, or choose **Browse all**. The totals count registered learning tools, active workspaces and active Practice sessions. A dash means a source was unavailable.
+Run `uv run cyg` from the checkout or `cyg` after installation. On first launch, press **Enter** to explore the tool catalogue. **Explore Tools** groups learning tools by category. Select a category to filter the catalogue, or choose **Browse all**. Home shows registered learning tools, active workspaces and active Practice sessions on one line. On narrow screens, WS means workspaces. A dash means a source was unavailable.
 
 On later launches, **Resume** opens the latest available tool or Practice session. Use the arrow keys to move between actions, lists and the sidebar. Press **Enter** to open the highlighted choice. Below 80 columns, move down past **Browse all** to reach recent sessions.
 
@@ -174,6 +174,10 @@ Review the target and all arguments before running a tool. Ether applies support
 
 Choose **Learn** on Home. From the Practice dashboard, press **Esc** first.
 
+The catalogue shows **Start guided lesson** for tools with recipes and **Open tool** for tools without them. In a lesson, use **Ctrl+Left** and **Ctrl+Right** to switch between Recipes, Output and Theory.
+
+At 80 columns, the lesson opens with configuration visible and Tutor tucked away. Press **Ctrl+Alt+B** to show Tutor or **Ctrl+B** to show configuration. **Ctrl+I** opens the Tutor prompt and **Ctrl+N** opens Notes. Widen the terminal to restore your preferred pane widths. Panes you explicitly closed stay closed.
+
 <p align="center">
   <img src="../../assets/learning_mode.png" alt="CyGuide Guided Learning Mode" width="100%">
 </p>
@@ -237,6 +241,8 @@ Press `Ctrl+P` from anywhere in CyGuide to open the Command Palette.
 
 ### Configuration Modal (`S` on Home or `Ctrl+P` → `Config`)
 Press **S** on Home or open the Command Palette (`Ctrl+P`) and select **Config** to access the multi-tab settings panel (`F2`–`F5` or `PageUp`/`PageDown` to switch tabs) for local models, cloud API providers, databases, and plugins. Personal preferences (AI settings, sidebar widths, `home_opened`, `home_recipes`, `home_sidebar_width`, and `home_sidebar_hidden`) are persisted to `~/.cyguide/settings.json` (or under `--data-dir`):
+
+Use **Tab** to reach the footer and **Left** or **Right** to move between actions. **Save & Apply** takes you to the first invalid field and keeps your edits in place. Correct the highlighted fields and save again.
 
 #### 1. Local LLM (Ollama)
 Enable/disable local inference, set model names (e.g., `llama3`, `gemma`), configure custom endpoints, and run live connection checks:

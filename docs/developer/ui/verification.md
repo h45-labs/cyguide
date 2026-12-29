@@ -8,10 +8,11 @@
 
 ```sh
 .venv/bin/pytest -q tests/unit/ui/test_design.py tests/integration/test_startup.py
-.venv/bin/pytest -q tests/integration/test_tui_workflow_proof.py
+.venv/bin/pytest -q tests/unit/ui/test_panes.py tests/unit/ui/test_pane_layout.py tests/unit/ui/test_form_controls.py
+.venv/bin/pytest -q tests/integration/test_tui_workflow_proof.py tests/integration/test_provider_lessons.py
 ```
 
-The first command checks palette consistency, contrast, the signature and Home interactions. The second exercises the catalogue, Learn and Power workflows. These are starting points. Screen-wide clipping checks and stable visual baselines remain incremental work.
+The [action snapshots](../../../tests/integration/snapshots/actions.txt) record rendered button cells on first launch at 40 × 16, 80 × 24 and 132 × 42 and the Database footer at 80 × 24. Run `.venv/bin/pytest -vv tests/integration/test_startup.py -k action_row_snapshots` to see the full diff. Inspect the changed cells and update only intentional lines. These snapshots cover label spacing and borders. Use the separate interaction and palette checks for focus, hover and colour.
 
 - [ ] Add or update Textual pilot tests for the affected keyboard journey, including the return path. Check focus, selected identity and scroll visibility through refresh and resize.
 - [ ] Check actual rendered labels and available space. A mounted button can still be clipped. Verify that hover, focus and press preserve bounds, and check the contrast of new colour pairs.
@@ -27,10 +28,10 @@ The first command checks palette consistency, contrast, the signature and Home i
 | Open scope | Required journey and outstanding checks |
 | --- | --- |
 | [ ] [Home · #52](https://github.com/h45-labs/cyguide/issues/52) | Launch empty and returning. Verify a single primary action, one unboxed counts line and usable lists at 40 × 16. Resume, return and confirm no replay. |
-| [ ] [Learn catalogue · #64](https://github.com/h45-labs/cyguide/issues/64) | Search, filter, open and return to the same tool. Keep metadata readable at 80 × 24. Avoid repetitive zero-recipe labels and explain available alternatives. |
-| [ ] [Learning Mode · #64](https://github.com/h45-labs/cyguide/issues/64) | Read the lesson at 80 × 24 with Tutor initially open. Verify collapse order, access to configuration, recovery of pane widths and a usable path without AI or recipes. |
-| [ ] [Practice · #65](https://github.com/h45-labs/cyguide/issues/65) | Select a workspace and session, enter Power and return. Keep long session names identifiable and the launch action readable. Keep unrelated tool alerts secondary. |
-| [ ] [Power Mode · #65](https://github.com/h45-labs/cyguide/issues/65) | Focus command input, inspect output and return while a test job runs. Verify local editing keys, readable shortcut hints and access to the queue. |
+| [ ] [Learn catalogue · #64](https://github.com/h45-labs/cyguide/issues/64) | Search, filter, open and return to the same tool. Check long output types in the 80 × 24 inspector and explain alternatives for tools without recipes. |
+| [ ] [Learning Mode · #64](https://github.com/h45-labs/cyguide/issues/64) | Resize a wide lesson with Tutor open to 80 × 24. Verify collapse order, access to configuration, recovery of pane widths and a usable path without AI or recipes. |
+| [ ] [Practice · #65](https://github.com/h45-labs/cyguide/issues/65) | Select a workspace and session, enter Power and return. Keep long session names identifiable and the launch action readable. Check compact workspace totals and long tool alerts at 80 × 24. |
+| [ ] [Power Mode · #65](https://github.com/h45-labs/cyguide/issues/65) | Focus command input, inspect output and return while a test job runs. Verify local editing keys, long context values, shortcut hints and access to the queue. |
 | [ ] [Command palette · #63](https://github.com/h45-labs/cyguide/issues/63) | Open with Ctrl+P, search, handle no matches, invoke Settings and dismiss back to the opener. Keep command names and explanations readable. |
 | [ ] [Settings · #63](https://github.com/h45-labs/cyguide/issues/63) | Visit Local Ollama, Cloud AI, Database and Tools. Distinguish enabled, configured and reachable states. Check the key editor, validation, long paths and every footer action at 80 × 24. Save a preference and verify it after restart. |
 | [ ] [Help and Tool Health · #63](https://github.com/h45-labs/cyguide/issues/63) | Open, scroll and dismiss each view. Check current shortcuts, missing-tool explanations, readable recovery steps and focus restoration. |

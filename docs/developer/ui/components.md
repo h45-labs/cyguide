@@ -26,11 +26,22 @@
 - Keep dialog actions reachable when the body scrolls. Feedback that requires action must remain available after a notification disappears.
 - Use existing roles from [DESIGN.md](../../../DESIGN.md#colors). For a new role, update the visual reference, stylesheet and contrast checks together.
 
+### Choosing a control
+
+| Need | Implementation |
+| --- | --- |
+| Adjacent dialog actions | Use [ActionBar](../../../cyguide/ui/widgets/controls.py) for Left and Right between available buttons. Movement stops at the ends. Apply `action-primary`, `action-secondary` or `action-danger` and add `action-compact` for a one-row control. |
+| Keyboard guidance | Pass complete key and action pairs to [ShortcutHints](../../../cyguide/ui/widgets/controls.py) in priority order. Give the control a bounded width. |
+| Pane headings and lists | Use [PaneHeader and DashboardRow](../../../cyguide/ui/widgets/panes.py). Pass plain names or Rich Text and keep the count, date or status in the metadata slot. Use `PaneStatusItem` for a non-selectable row and `PaneEmptyState` for a heading with a recovery step. |
+| Form errors | Pair each input with [FormErrorLabel](../../../cyguide/ui/widgets/forms.py). Collect issues in reading order, reveal the first affected tab with `focus_first_invalid` and clear the edited field’s error on change. Scrub credentials before displaying diagnostics. |
+| Lesson sidebars | Use [resolve_two_pane_layout](../../../cyguide/ui/widgets/resizer.py) on resize, drag and keyboard changes. Reserve 40 columns for the lesson, account for each visible divider and keep user preferences separate from temporary widths. |
+
 ## Exceptions
 
 Record the control, reason, scope and verification here when a shared rule cannot apply.
 
 | Scope | Reason and verification |
 | --- | --- |
+| [Course reader](../../../cyguide/ui/screens/courses.py) | Left and Right change lessons even after clicking a button. Keep plain horizontal containers and verify [course navigation](../../../tests/integration/test_provider_lessons.py). |
 | [Terminal output](../../../cyguide/ui/widgets/terminal_stream.py) | ANSI colours and spacing carry tool meaning. Preserve them in the stream and check output with styled and plain fixtures. Keep surrounding controls on the shared palette. |
 | [Markdown and code](../../../cyguide/ui/widgets/markdown.py) | Syntax and reading themes distinguish tokens within lessons. Check rendered headings, code and contrast separately. Keep navigation and focus cues consistent with the app. |

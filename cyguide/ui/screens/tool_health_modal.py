@@ -9,6 +9,8 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Label, ListItem, ListView, Static
 
+from cyguide.ui.widgets.controls import ShortcutHints
+
 
 class ToolHealthModal(ModalScreen[None]):
     """Modal dialog displaying comprehensive tool health and diagnostics."""
@@ -22,7 +24,7 @@ class ToolHealthModal(ModalScreen[None]):
         with Vertical(id="tool_health_card"):
             with Horizontal(id="tool_health_header_row"):
                 yield Label("◆ TOOL HEALTH", id="tool_health_header_title")
-                yield Label("← Left: Back", id="tool_health_nav_hint")
+                yield ShortcutHints("[Esc] Close", "[Left] Palette", id="tool_health_nav_hint")
 
             yield Label("", id="tool_health_summary_label")
 
@@ -30,7 +32,7 @@ class ToolHealthModal(ModalScreen[None]):
                 yield ListView(id="tool_health_items")
 
             with Horizontal(classes="dialog_buttons"):
-                yield Button("Close [Esc]", variant="primary", id="close_btn")
+                yield Button("Close", classes="action-compact", id="close_btn")
 
     def on_mount(self) -> None:
         cached = getattr(self.app, "_cached_tool_health", None)
@@ -121,7 +123,7 @@ class ToolHealthModal(ModalScreen[None]):
                 classes = "tool_status_row status_error"
 
             content = f"{name:<12} {status_glyph:<12} {desc}"
-            item_list.append(ListItem(Static(content, classes=classes)))
+            item_list.append(ListItem(Static(content, classes=classes, markup=False)))
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "close_btn":

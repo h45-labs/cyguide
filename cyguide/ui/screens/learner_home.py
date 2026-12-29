@@ -16,6 +16,7 @@ from textual.widgets import Button, Footer, ListItem, ListView, Static
 from cyguide import __version__
 from cyguide.coordination.dashboard import HomeItem
 from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.widgets.panes import DashboardRow, PaneHeader, PaneStatusItem
 from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS, ResizeHandle
 
 logger = logging.getLogger(__name__)
@@ -30,7 +31,6 @@ SECONDARY_ROW_MIN_WIDTH = 80
 RECENT_PREVIEW_LIMIT = 5
 COMPACT_HEADER_WIDTH = 72
 COMPACT_ACTIONS_WIDTH = 56
-COMPACT_METRICS_HEIGHT = 26
 TIMESTAMP_REFRESH_SECONDS = 60
 
 
@@ -64,12 +64,7 @@ class HomeScreen(Screen[None]):
     def compose(self) -> ComposeResult:
         with Horizontal(id="home_body"):
             with Vertical(id="home_sidebar", classes="dashboard_sidebar"):
-                with Horizontal(classes="pane_header"):
-                    yield Static(
-                        Text("◆ NAVIGATION", style=f"bold {SLATE}"),
-                        classes="pane_title",
-                        markup=False,
-                    )
+                yield PaneHeader(Text("◆ NAVIGATION", style=f"bold {SLATE}"))
                 with ListView(id="home_nav_list"):
                     for label in ("Home", "Learn", "Practice"):
                         prefix = ("▸ ", CYAN) if label == "Home" else ("▪ ", SLATE)
@@ -121,76 +116,39 @@ class HomeScreen(Screen[None]):
                             yield Button(
                                 Text("RESUME"),
                                 id="home_resume_btn",
-                                classes="hidden",
+                                classes="hidden action-secondary",
                             )
                             yield Button(
                                 Text("LEARN"),
                                 id="home_learn_btn",
+                                classes="action-primary",
                             )
                             yield Button(
                                 Text("PRACTICE"),
                                 id="home_practice_btn",
-                            )
-
-                    with Horizontal(id="home_metrics_grid", classes="session_metrics_grid"):
-                        with Vertical(classes="session_stat_box"):
-                            yield Static("TOOLS", classes="session_stat_box_label", markup=False)
-                            yield Static(
-                                "—",
-                                id="home_metric_tools_val",
-                                classes="session_stat_box_val discoveries-val",
-                                markup=False,
-                            )
-                        with Vertical(classes="session_stat_box"):
-                            yield Static(
-                                "WORKSPACES",
-                                classes="session_stat_box_label",
-                                markup=False,
-                            )
-                            yield Static(
-                                "—",
-                                id="home_metric_workspaces_val",
-                                classes="session_stat_box_val",
-                                markup=False,
-                            )
-                        with Vertical(classes="session_stat_box"):
-                            yield Static(
-                                "PRACTICE SESSIONS",
-                                classes="session_stat_box_label",
-                                markup=False,
-                            )
-                            yield Static(
-                                "—",
-                                id="home_metric_sessions_val",
-                                classes="session_stat_box_val active-val",
-                                markup=False,
+                                classes="action-secondary",
                             )
 
                     yield Static(id="home_metrics_inline", classes="hidden", markup=False)
 
                     with Horizontal(id="home_secondary_row"):
                         with Vertical(id="home_recipes_pane", classes="dashboard_pane"):
-                            with Horizontal(classes="pane_header"):
-                                yield Static(
-                                    Text("◆ EXPLORE TOOLS", style=f"bold {SLATE}"),
-                                    id="home_recipes_title",
-                                    classes="pane_title",
-                                    markup=False,
-                                )
+                            yield PaneHeader(
+                                Text("◆ EXPLORE TOOLS", style=f"bold {SLATE}"),
+                                title_id="home_recipes_title",
+                            )
                             yield ListView(id="home_recipes_list")
                             yield Button(
                                 Text("▸ Browse all"),
                                 id="home_browse_all_btn",
+                                classes="action-secondary",
                             )
 
                         with Vertical(id="home_recent_pane", classes="dashboard_pane"):
-                            with Horizontal(classes="pane_header"):
-                                yield Static(
-                                    Text("◆ RECENT SESSIONS", style=f"bold {SLATE}"),
-                                    id="home_recent_title",
-                                    classes="pane_title",
-                                    markup=False,
-                                )
+                            yield PaneHeader(
+                                Text("◆ RECENT SESSIONS", style=f"bold {SLATE}"),
+                                title_id="home_recent_title",
+                            )
                             yield ListView(id="home_recent_list")
                             with Vertical(id="home_recent_guide", classes="hidden"):
                                 yield Static(
@@ -216,7 +174,7 @@ class HomeScreen(Screen[None]):
                             yield Button(
                                 Text("▸ View all sessions"),
                                 id="home_view_all_btn",
-                                classes="hidden",
+                                classes="hidden action-secondary",
                             )
 
         yield Footer()
@@ -320,12 +278,11 @@ class HomeScreen(Screen[None]):
 
     def _apply_responsive_layout(self, width: int, height: int = 0) -> None:
         screen_width = width if width > 0 else max(1, self.size.width)
-        screen_height = height if height > 0 else max(1, self.size.height)
         suffix = f"  v{__version__}" if screen_width >= COMPACT_ACTIONS_WIDTH else None
         self.query_one("#home_brand", Static).update(build_wordmark(suffix))
         wide_sidebar = screen_width >= SIDEBAR_MIN_WIDTH
         wide_panes = screen_width >= SECONDARY_ROW_MIN_WIDTH
-        compact_metrics = screen_height < COMPACT_METRICS_HEIGHT
+        wide_header = screen_width >= COMPACT_HEADER_WIDTH
 
         actions = self.query_one("#home_hero_actions", Horizontal)
         actions.set_class(screen_width < COMPACT_ACTIONS_WIDTH, "compact")
@@ -343,13 +300,9 @@ class HomeScreen(Screen[None]):
                 preferred = 24
             sidebar.styles.width = max(handle.min_size, min(preferred, handle.max_size))
 
-        self.query_one("#home_metrics_grid", Horizontal).set_class(compact_metrics, "hidden")
-        self.query_one("#home_metrics_inline").set_class(
-            not compact_metrics or screen_width >= COMPACT_HEADER_WIDTH, "hidden"
-        )
-        self.query_one("#home_header_metrics").set_class(
-            not compact_metrics or screen_width < COMPACT_HEADER_WIDTH, "hidden"
-        )
+        self._render_metrics()
+        self.query_one("#home_metrics_inline").set_class(wide_header, "hidden")
+        self.query_one("#home_header_metrics").set_class(not wide_header, "hidden")
         if not sidebar.display and self.focused is self.query_one("#home_nav_list"):
             self._focus_control(self._last_content)
 
@@ -419,21 +372,26 @@ class HomeScreen(Screen[None]):
             badge.add_class("hidden")
 
     def _render_metrics(self) -> None:
-        tools, workspaces, practice_sessions = self._metrics
-
         def _fmt(val: int | None) -> str:
             return str(val) if val is not None else "—"
 
-        for name, value in zip(("tools", "workspaces", "sessions"), self._metrics, strict=True):
-            widget = self.query_one(f"#home_metric_{name}_val", Static)
-            widget.update(_fmt(value))
-            widget.set_class(value is None, "dim-val")
         summary = " · ".join(
             f"{_fmt(value)} {noun}{'' if value == 1 else 's'}"
             for value, noun in zip(self._metrics, ("tool", "workspace", "session"), strict=True)
         )
+        if len(summary) > self.size.width - 3:
+            tools, workspaces, sessions = map(_fmt, self._metrics)
+            summary = f"{tools} tools · {workspaces} WS · {sessions} sessions"
         for widget in self.query("#home_header_metrics, #home_metrics_inline"):
             widget.update(Text(summary, style=SLATE))
+
+    def _set_primary_action(self, resume_available: bool) -> None:
+        resume_btn = self.query_one("#home_resume_btn", Button)
+        learn_btn = self.query_one("#home_learn_btn", Button)
+        resume_btn.set_class(resume_available, "action-primary")
+        resume_btn.set_class(not resume_available, "action-secondary")
+        learn_btn.set_class(not resume_available, "action-primary")
+        learn_btn.set_class(resume_available, "action-secondary")
 
     def _format_hero_subtitle(self, latest: HomeItem) -> Text:
         return Text(
@@ -457,6 +415,7 @@ class HomeScreen(Screen[None]):
                 )
             )
             resume_btn.add_class("hidden")
+            self._set_primary_action(False)
             return
 
         if not self._recent_items:
@@ -469,6 +428,7 @@ class HomeScreen(Screen[None]):
                 )
             )
             resume_btn.add_class("hidden")
+            self._set_primary_action(False)
             return
 
         latest = self._recent_items[0]
@@ -487,6 +447,7 @@ class HomeScreen(Screen[None]):
 
         resume_btn.label = Text("RESUME")
         resume_btn.remove_class("hidden")
+        self._set_primary_action(True)
 
     async def _render_recipes(self) -> None:
         list_view = self.query_one("#home_recipes_list", ListView)
@@ -504,20 +465,18 @@ class HomeScreen(Screen[None]):
 
         if unavailable:
             await list_view.append(
-                ListItem(
-                    Static(Text("Tools unavailable.", style=RED), markup=False),
+                PaneStatusItem(
+                    Text("Tools unavailable. Check Settings → Tools.", style=RED),
                     id="home_recipes_error",
-                    disabled=True,
                 )
             )
             return
 
         if not self._recipes:
             await list_view.append(
-                ListItem(
-                    Static(Text("No tools. Check Settings → Tools.", style=SLATE), markup=False),
+                PaneStatusItem(
+                    Text("No tools. Check Settings → Tools.", style=SLATE),
                     id="home_recipes_empty",
-                    disabled=True,
                 )
             )
             return
@@ -530,10 +489,9 @@ class HomeScreen(Screen[None]):
                 (str(category), WHITE),
             )
             rows.append(
-                ListItem(
-                    Static(label, markup=False),
-                    Static(Text(str(count), style=SLATE), classes="dashboard_meta"),
-                    classes="dashboard_row",
+                DashboardRow(
+                    label,
+                    Text(str(count), style=SLATE),
                     id=item_id,
                 )
             )
@@ -556,10 +514,9 @@ class HomeScreen(Screen[None]):
             guide.add_class("hidden")
             list_view.remove_class("hidden")
             await list_view.append(
-                ListItem(
-                    Static(Text("Recent sessions unavailable.", style=RED), markup=False),
+                PaneStatusItem(
+                    Text("Recent sessions unavailable.", style=RED),
                     id="home_recent_error",
-                    disabled=True,
                 )
             )
             return
@@ -597,10 +554,9 @@ class HomeScreen(Screen[None]):
                 (item_title, WHITE),
             )
             rows.append(
-                ListItem(
-                    Static(label, markup=False),
-                    Static(Text(when, style=SLATE), classes="dashboard_meta"),
-                    classes="dashboard_row",
+                DashboardRow(
+                    label,
+                    Text(when, style=SLATE),
                     id=item_id,
                 )
             )

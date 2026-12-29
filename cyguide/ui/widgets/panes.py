@@ -1,0 +1,71 @@
+"""Shared single-line headers, metadata rows and empty states."""
+
+from rich.text import Text
+from textual.containers import Horizontal, Vertical
+from textual.widgets import Label, ListItem, Static
+
+
+class PaneHeader(Horizontal):
+    """Keep the heading and optional filter badge on the same line."""
+
+    def __init__(
+        self,
+        title: Text | str,
+        *,
+        title_id: str | None = None,
+        badge: str = "",
+        badge_id: str | None = None,
+        id: str | None = None,
+    ):
+        children = [Label(title, id=title_id, classes="pane_title", markup=False)]
+        if badge or badge_id:
+            children.append(Label(badge, id=badge_id, classes="pane_filter_badge", markup=False))
+        super().__init__(*children, id=id, classes="pane_header")
+
+
+class DashboardRow(ListItem):
+    """Truncate the name before the metadata. Preserve both children on refresh."""
+
+    def __init__(
+        self,
+        primary: Text | str,
+        meta: Text | str = "",
+        *,
+        markup: bool = False,
+        id: str | None = None,
+    ):
+        self.name_label = Static(primary, markup=markup)
+        self.metadata_label = Static(meta, classes="dashboard_meta", markup=markup)
+        self.metadata_label.display = bool(meta)
+        super().__init__(self.name_label, self.metadata_label, classes="dashboard_row", id=id)
+
+    def update_content(self, primary: Text | str, meta: Text | str = "") -> None:
+        self.name_label.update(primary)
+        self.metadata_label.update(meta)
+        self.metadata_label.display = bool(meta)
+
+
+class PaneStatusItem(ListItem):
+    """Give inline feedback without adding a selectable row."""
+
+    def __init__(self, message: Text | str, *, markup: bool = False, id: str | None = None):
+        super().__init__(Static(message, markup=markup), id=id, disabled=True)
+
+
+class PaneEmptyState(Vertical):
+    """Pair an empty-state heading with a recovery hint."""
+
+    def __init__(
+        self,
+        title: str,
+        hint: str,
+        *,
+        title_classes: str = "session_empty_title",
+        hint_classes: str = "session_empty_hint",
+        classes: str = "session_empty_card",
+    ):
+        super().__init__(
+            Label(title, classes=title_classes, markup=False),
+            Label(hint, classes=hint_classes, markup=False),
+            classes=classes,
+        )
