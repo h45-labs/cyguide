@@ -29,9 +29,11 @@ SHORTCUTS_MD = """
 
 ## Home
 * **`L` / `P`**: Learn or Practice
-* **Arrow keys / Tab**: Move through lists and controls
+* **Arrow keys / Tab**: Move between controls. Below 80 columns, move down through stacked lists.
+* **Up** from the main buttons selects the running Practice jobs indicator when available.
 * **Enter**: Resume or open the selection
 * **`Ctrl+B`**: Toggle the sidebar at 110 columns or wider
+* **`Alt+[` / `Alt+]`** or **`Ctrl+[` / `Ctrl+]`**: Shrink or expand the sidebar
 * **`S`**: Settings
 
 ## Practice Dashboard

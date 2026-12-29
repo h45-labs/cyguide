@@ -39,6 +39,7 @@ from cyguide.ui.widgets.markdown import (
     render_markdown,
 )
 from cyguide.ui.widgets.recipe_deck import RecipeDeck, RecipeListItem
+from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS
 
 DEFAULT_TUTOR_WELCOME_MARKDOWN = (
     "### ✦ AI Copilot Tutor Ready\n\n"
@@ -75,82 +76,7 @@ class LearningModeScreen(Screen):
         Binding("alt+ctrl+r", "reset_session", "Reset Lab", show=False, priority=True),
         Binding("ctrl+g", "toggle_sidebar_graph", "Graph View", priority=True),
         Binding("escape", "nav_tool_browser", "Tool Browser", show=False, priority=True),
-        Binding("ctrl+[", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+{", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+left_curly_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "ctrl+shift+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+]", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+}", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+right_curly_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding(
-            "ctrl+shift+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+[", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "alt+left_square_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding("alt+{", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "alt+left_curly_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "alt+shift+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+]", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "alt+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+}", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "alt+right_curly_bracket", "expand_sidebar", "Expand Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "alt+shift+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
+        *SIDEBAR_BINDINGS,
         Binding("ctrl+alt+[", "expand_copilot", "Expand Copilot", show=False, priority=True),
         Binding(
             "ctrl+alt+left_square_bracket",
@@ -1085,11 +1011,19 @@ class LearningModeScreen(Screen):
         else:
             self.flag_editor.set_target(target_default)
 
+        if getattr(self.app, "chooser_enabled", False):
+            self.active_recipe_idx = self.app.dashboard_service.recipe_index(
+                tool_name, context.recipes
+            )
+            if self.active_recipe_idx is not None:
+                recipe_list.index = self.active_recipe_idx
         self.flag_editor.update_preview()
         self._update_theory_tab(tool_name, self.active_recipe_idx)
 
     async def on_list_view_selected(self, event: ListView.Selected) -> None:
         if isinstance(event.item, RecipeListItem):
+            if self.active_tool and getattr(self.app, "chooser_enabled", False):
+                self.app.dashboard_service.remember_recipe(self.active_tool, event.item.recipe.name)
             # Pre-populate flags from recipe
             self.flag_editor.set_flags(event.item.recipe.flags)
             self.notify(
@@ -1152,6 +1086,8 @@ class LearningModeScreen(Screen):
                 recipes = get_learning_recipes(manifest)
                 if idx < len(recipes):
                     recipe = recipes[idx]
+                    if self.active_tool and getattr(self.app, "chooser_enabled", False):
+                        self.app.dashboard_service.remember_recipe(self.active_tool, recipe.name)
                     self.flag_editor.set_flags(recipe.flags)
                     try:
                         recipe_list = self.query_one("#recipe_list", ListView)
@@ -1559,6 +1495,9 @@ class LearningModeScreen(Screen):
         # 1. Reset underlying engine session state and graph findings
         await self.session.reset_session()
         self.app.learning_session_id = str(self.session.session_id)
+
+        if self.active_tool and getattr(self.app, "chooser_enabled", False):
+            self.app.dashboard_service.remember_recipe(self.active_tool, None)
 
         # 2. Reset UI state variables
         self.log_buffer = []

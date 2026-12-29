@@ -1978,6 +1978,8 @@ Footer > .footer--highlight-key {
     scrollbar-size: 0 0;
 }
 
+#home_sidebar.-resizing,
+#home_sidebar.-fast-stepping,
 #power_sidebar.-resizing,
 #scratchpad_pane.-resizing,
 #lesson_config_pane.-resizing,
@@ -3943,13 +3945,27 @@ LoadCheckpointModal {
 /* Learner Home */
 .dashboard_sidebar {
     width: 24;
-    min-width: 24;
-    max-width: 24;
+    min-width: 20;
+    max-width: 70;
 }
 
 #home_body, #home_content, #home_main_scroll {
     height: 1fr;
     width: 1fr;
+}
+
+#home_nav_list > ListItem.nav_spacer {
+    height: 1fr;
+    min-height: 0;
+    padding: 0;
+    background: transparent !important;
+}
+
+#home_nav_list > ListItem.nav_section_heading {
+    height: 1;
+    padding: 0 1;
+    color: #a8b6ca;
+    background: transparent !important;
 }
 
 #home_brand {
@@ -3958,9 +3974,22 @@ LoadCheckpointModal {
     text-wrap: nowrap;
 }
 
-#home_running_badge {
+Button#home_running_badge {
     height: 1;
     width: auto;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    padding: 0 1;
+    color: #34d399;
+    text-style: bold;
+}
+
+Button#home_running_badge:hover,
+Button#home_running_badge:focus {
+    background: #1e293b;
+    border: none;
+    color: #6ee7b7;
 }
 
 #home_hero_pane {
@@ -3974,6 +4003,7 @@ LoadCheckpointModal {
 
 #home_hero_actions Button {
     width: 1fr;
+    height: 3;
     min-width: 0;
     padding: 0 1;
 }
@@ -3986,6 +4016,18 @@ LoadCheckpointModal {
     padding: 0;
 }
 
+#home_metrics_grid {
+    height: 4;
+    margin-bottom: 0;
+}
+
+#home_metrics_inline {
+    height: auto;
+    width: 1fr;
+    padding: 0 1;
+    align: left middle;
+}
+
 #home_secondary_row {
     height: 1fr;
     min-height: 11;
@@ -3994,6 +4036,7 @@ LoadCheckpointModal {
 #home_recipes_pane, #home_recent_pane {
     width: 1fr;
     height: 1fr;
+    min-height: 11;
 }
 
 #home_secondary_row.stacked {
@@ -4007,6 +4050,7 @@ HomeScreen ListView {
 
 #home_browse_all_btn, #home_view_all_btn {
     width: 100%;
+    height: 3;
 }
 
 #home_recent_guide {
@@ -4018,10 +4062,6 @@ HomeScreen ListView {
     height: 1;
     text-wrap: nowrap;
     text-overflow: ellipsis;
-}
-
-#home_header.compact #home_running_badge {
-    display: none;
 }
 
 .dashboard_row {
@@ -4039,4 +4079,16 @@ HomeScreen ListView {
     height: auto;
     max-height: 2;
     text-wrap: wrap;
+}
+
+#home_header_metrics {
+    width: auto;
+    height: 1;
+    margin-right: 1;
+}
+
+#home_hero_actions Button:focus, #home_browse_all_btn:focus, #home_view_all_btn:focus {
+    background: #1e293b;
+    border: round #7dd3fc;
+    color: #7dd3fc;
 }

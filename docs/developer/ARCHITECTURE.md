@@ -11,7 +11,7 @@ The following map shows the current paths through the application.
 | Entry point | CyGuide responsibility | Downstream contract |
 | --- | --- | --- |
 | [Textual app](../../cyguide/app.py) and [CLI router](../../cyguide/cli/router.py) | Construct local context, select a workflow and present results | Use coordination and pedagogy interfaces for tool work |
-| [Personal Home](../../cyguide/ui/screens/learner_home.py) | Open Learn and Practice, show active destinations and resume without replay | [HomeHistory](../../cyguide/ui/home_history.py) resolves local references against the catalogue and workspace repository |
+| [Personal Home](../../cyguide/ui/screens/learner_home.py) | Open Learn and Practice, show active destinations and resume without replay | [DashboardService](../../cyguide/coordination/dashboard.py) reads the catalogue and active workspaces independently, validates saved destinations and restores recipe selections by name. The Power facade publishes job status changes |
 | [LearningSession](../../cyguide/pedagogy/learning.py) | Prepare a recipe, review inputs, handle preflight, track a running exercise and manage notes | [Supervised execution](../../cyguide/coordination/ether/execution.py) with an explicit caller, target and argument tokens |
 | [PowerWorkspaceFacade](../../cyguide/coordination/power_facade.py) | Associate work with sessions and tabs, handle output, cancellation and interactive prompts | Ether gateway, execution and storage |
 | [WorkspaceRepository](../../cyguide/coordination/workspace_repository.py) | Group personal sessions and manage lifecycle | Ether GraphStore and [local checkpoint rules](DATABASE.md) |

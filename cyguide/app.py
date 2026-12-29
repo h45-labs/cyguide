@@ -25,6 +25,7 @@ from textual.widgets import Button, LoadingIndicator
 from cyguide.common import is_placeholder_key
 
 if TYPE_CHECKING:
+    from cyguide.coordination.dashboard import HomeItem
     from cyguide.pedagogy.courses import CourseSource
 
 
@@ -183,7 +184,7 @@ import subprocess
 from typing import Any, Dict, List, Optional
 
 from cyguide.common.preferences import PreferencesStore
-from cyguide.coordination.ether.discovery import load_registry, tool_names
+from cyguide.coordination.ether.discovery import load_registry
 from cyguide.coordination.ether.execution import local_caller
 from cyguide.coordination.ether.persistence import initialized_store, learning_sandbox
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
@@ -685,9 +686,7 @@ class CyGuideApp(App):
         )
 
         # 2. Setup UI
-        from cyguide.ui.home_history import HomeHistory
-
-        self.home_history = HomeHistory(self)
+        self._configure_dashboard()
         self.push_screen("home" if self.chooser_enabled else "dashboard")
         from cyguide.common.logging import record_breadcrumb
 
@@ -695,7 +694,7 @@ class CyGuideApp(App):
             "workbench",
             "Workbench UI mounted and ready",
             db=str(self.db_path),
-            tools_count=len(tool_names(self.registry)),
+            tools_checked=len(getattr(self, "_cached_tool_health", {}) or {}),
         )
         if not self.animations_enabled:
             self.add_class("no-animations")
@@ -718,6 +717,39 @@ class CyGuideApp(App):
         record_breadcrumb("navigation", f"Pushing screen: {screen_name}")
         return super().push_screen(screen, callback=callback)
 
+    def _configure_dashboard(self) -> None:
+        from cyguide.coordination.dashboard import DashboardService
+
+        self.dashboard_service = DashboardService(
+            self.registry, self.workspaces, lambda: self.settings, self.save_settings
+        )
+        if self.chooser_enabled:
+            self.power_facade.on_job_status_change(self._home_job_changed)
+
+    def _home_job_changed(self, job: Any) -> None:
+        home = self.get_screen("home")
+        if self.screen is home:
+            home.call_later(home.update_running_indicator)
+
+    async def resume_home_item(self, item: "HomeItem", *, jobs: bool = False) -> bool:
+        service = self.dashboard_service
+        resolved = await service.resolve(item)
+        if (
+            not resolved
+            or service is not self.dashboard_service
+            or self.screen is not self.get_screen("home")
+        ):
+            return False
+        if item.kind == "Learn":
+            self.learning_mode_tool = resolved
+            self.switch_screen("learning_mode")
+        else:
+            self.selected_workspace_id = resolved
+            self.selected_session_id = item.key
+            self.get_screen("power_mode").focus_jobs_on_resume = jobs
+            self.switch_screen("power_mode")
+        return True
+
     def open_recipe_category(self, category: str) -> None:
         browser = self.get_screen("tool_browser")
         browser.initial_category = category
@@ -731,9 +763,9 @@ class CyGuideApp(App):
         result = super().switch_screen(screen)
         if self.chooser_enabled:
             if screen == "learning_mode" and self.learning_mode_tool:
-                self.home_history.record("Learn", self.learning_mode_tool)
+                self.dashboard_service.record("Learn", self.learning_mode_tool)
             elif screen == "power_mode" and self.selected_session_id:
-                self.home_history.record("Practice", self.selected_session_id)
+                self.dashboard_service.record("Practice", self.selected_session_id)
         return result
 
     def reload_explainer(self) -> None:
@@ -776,6 +808,7 @@ class CyGuideApp(App):
         self.registry = load_registry(self.tools_dir)
         if hasattr(self, "power_facade") and self.power_facade is not None:
             self.power_facade.replace_registry(self.registry)
+            self._configure_dashboard()
         if hasattr(self, "learning_session") and self.learning_session is not None:
             self.learning_session.replace_registry(self.registry)
         self._async_refresh_tool_health_cache()
@@ -886,7 +919,9 @@ class CyGuideApp(App):
         self.learning_ws_id, self.learning_session_id = workspace, session
         self.learning_session = learning
         self.power_facade, self.executor = power, power.executor
+        old_power.remove_job_status_change(self._home_job_changed)
         self.workspace_repo = self.workspaces = power.workspaces
+        self._configure_dashboard()
         self.selected_session_id = self.selected_workspace_id = None
         self.save_settings({"db_path": new_db_path})
         await old_power.shutdown()

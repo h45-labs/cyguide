@@ -24,7 +24,7 @@
 
 CyGuide is an open-source terminal application for learning and practising cybersecurity independently. Ether powers tool execution. Explore registered tools in Learning Mode, practice independently in Power Mode, and optionally ask an AI tutor for explanations. You can start without an account or AI subscription.
 
-**Open [Home](docs/user/USER_MANUAL.md#personal-home)** with `uv run cyg`. Press **L** for Learn, **P** for Practice, **S** for Settings, or **F1** for Help. **Esc** returns from either dashboard to Home. Once you have a recent tool or active session, press **Enter** to resume it.
+**Open [Home](docs/user/USER_MANUAL.md#personal-home)** with `uv run cyg`. Press **L** for Learn, **P** for Practice, **S** for Settings, or **F1** for Help. **Esc** returns from either dashboard to Home. Use the arrows to choose a tool category or recent session. On later launches, press **Enter** on **Resume** to reopen your latest work.
 
 Learn opens the tool catalogue. Practice opens the workspace dashboard. See the [roadmap](docs/developer/ROADMAP.md) for the personal learning priorities.
 

@@ -25,13 +25,18 @@ cyg doctor
 
 ### Personal Home
 
-Run `uv run cyg` from the checkout or `cyg` after installation. On first launch, press **Enter** to explore the tool catalogue. Home groups recipes by category. If the catalogue has no recipes, it groups the available tools instead.
+Run `uv run cyg` from the checkout or `cyg` after installation. On first launch, press **Enter** to explore the tool catalogue. **Explore Tools** groups learning tools by category. Select a category to filter the catalogue, or choose **Browse all**. The totals count registered learning tools, active workspaces and active Practice sessions. A dash means a source was unavailable.
 
-After you open a learning tool or create a practice session, **Enter** reopens the latest available destination. **Recent Sessions** shows up to five entries. Choose **View all sessions** for older work. Home saves tool names, session IDs, opening times and sidebar visibility in your local preferences. Older practice sessions use their creation time. Resuming never reruns a command.
+On later launches, **Resume** opens the latest available tool or Practice session. Use the arrow keys to move between actions, lists and the sidebar. Press **Enter** to open the highlighted choice. Below 80 columns, move down past **Browse all** to reach recent sessions.
+
+When Practice jobs are queued or running, press **Up** from the main buttons and **Enter** to open the job queue in the most recently used session with active jobs.
+
+**Recent Sessions** shows up to five entries. Choose **View all sessions** for older work. Home saves tool names, selected recipe names, session IDs, opening times and sidebar visibility in your local preferences. Older practice sessions use their creation time. Resuming never reruns a command.
 
 - Press **L** for Learn or **P** for Practice. **Esc** backs up one screen at a time.
 - Use **Tab** between controls and the arrow keys inside lists. Press **Enter** on a category to filter the catalogue or on a recent session to reopen it.
-- Press **S** for Settings, **F1** for Help or **Q** to quit. At 110 columns or wider, **Ctrl+B** toggles the sidebar. Narrower terminals stack the panes.
+- Press **S** for Settings, **F1** for Help or **Q** to quit. At 110 columns or wider, **Ctrl+B** toggles the sidebar.
+- Drag the divider or use **Alt+[** and **Alt+]** to shrink or expand the sidebar by four columns per keypress. **Ctrl+[** and **Ctrl+]** also work in terminals that distinguish these keys. Home remembers its own width and temporarily narrows the sidebar to keep both panes visible.
 
 ### Container
 
@@ -231,7 +236,7 @@ Press `Ctrl+P` from anywhere in CyGuide to open the Command Palette.
 </p>
 
 ### Configuration Modal (`S` on Home or `Ctrl+P` → `Config`)
-Press **S** on Home or open the Command Palette (`Ctrl+P`) and select **Config** to access the multi-tab settings panel (`F2`–`F5` or `PageUp`/`PageDown` to switch tabs) for local models, cloud API providers, databases, and plugins. Personal preferences (AI settings, sidebar widths, `home_opened`, and `home_sidebar_hidden`) are persisted to `~/.cyguide/settings.json` (or under `--data-dir`):
+Press **S** on Home or open the Command Palette (`Ctrl+P`) and select **Config** to access the multi-tab settings panel (`F2`–`F5` or `PageUp`/`PageDown` to switch tabs) for local models, cloud API providers, databases, and plugins. Personal preferences (AI settings, sidebar widths, `home_opened`, `home_recipes`, `home_sidebar_width`, and `home_sidebar_hidden`) are persisted to `~/.cyguide/settings.json` (or under `--data-dir`):
 
 #### 1. Local LLM (Ollama)
 Enable/disable local inference, set model names (e.g., `llama3`, `gemma`), configure custom endpoints, and run live connection checks:

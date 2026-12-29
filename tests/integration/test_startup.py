@@ -97,7 +97,8 @@ async def test_home_navigation_and_category_filter(launched_app):
         await pilot.press("down", "enter")
         assert app.screen is app.get_screen("tool_browser")
         assert (
-            app.screen.query_one("#search_input", Input).value == app.home_history.recipes()[1][0]
+            app.screen.query_one("#search_input", Input).value
+            == (await app.dashboard_service.snapshot()).categories[1][0]
         )
         assert app.screen.query_one("#tool_list", ListView).children
         await pilot.press("escape", "l")
@@ -123,7 +124,7 @@ async def test_home_resumes_only_active_personal_sessions(launched_app):
 
     restarted = CyGuideApp(data_dir=app.data_dir, chooser_enabled=True)
     async with restarted.run_test(size=(40, 16)) as pilot:
-        assert "Resume" in restarted.export_screenshot()
+        assert "RESUME" in restarted.export_screenshot()
         assert "opened" in restarted.export_screenshot()
         await restarted.workspaces.close_session(session)
         await pilot.press("enter")
@@ -201,3 +202,135 @@ async def test_home_recent_view_all_and_browse_all(launched_app):
 
         assert await pilot.click("#home_browse_all_btn")
         assert app.screen is app.get_screen("tool_browser")
+
+
+async def test_home_arrows_preserve_selection_and_skip_headings(launched_app):
+    app = launched_app
+    async with app.run_test(size=(132, 42)) as pilot:
+        home = app.screen
+        await pilot.press("left", "up")
+        assert home.focused.highlighted_child.id == "nav_help_item"
+        await pilot.press("up", "up")
+        assert home.focused.highlighted_child.id == "nav_practice_item"
+        await pilot.press("down", "enter", "escape")
+        assert home.focused.highlighted_child.id == "nav_settings_item"
+        await pilot.press("right", "right", "right")
+        assert home.focused.id == "home_practice_btn"
+        await pilot.press("left", "down", "down")
+        assert home.focused.id == "home_recipes_list"
+        assert home.focused.index == 1
+        await pilot.press("left", "ctrl+b")
+        assert home.focused.id == "home_recipes_list"
+        await pilot.press("enter", "escape")
+        assert home.focused.id == "home_recipes_list"
+        assert home.focused.index == 1
+        await pilot.resize_terminal(40, 16)
+        await pilot.press("up", "up")
+        assert home.focused.id == "home_learn_btn"
+
+
+async def test_home_lists_and_live_practice_jobs(launched_app):
+    from uuid import UUID, uuid4
+
+    from ether.schemas.power import JobStatus, JobStatusEnum
+
+    app = launched_app
+    async with app.run_test(size=(110, 34)) as pilot:
+        home = app.screen
+        ws = await app.workspaces.create_workspace("Labs")
+        first = await app.workspaces.create_session(ws, "First")
+        second = await app.workspaces.create_session(ws, "Second")
+        app.dashboard_service.record("Practice", first)
+        await pilot.press("p", "escape", "down", "down", "right", "down")
+        assert home.focused.id == "home_recent_list"
+        assert home.focused.index == 1
+        await pilot.press("left")
+        assert home.focused.index == 1
+        app.dashboard_service.record("Practice", second)
+        await pilot.press("right", "f1", "escape")
+        assert home.focused.id == "home_recent_list"
+        assert home.focused.index == 0
+        await pilot.resize_terminal(40, 16)
+        await pilot.press("up")
+        assert home.focused.id == "home_browse_all_btn"
+        await pilot.press("down")
+        assert home.focused.id == "home_recent_list"
+        badge = home.query_one("#home_running_badge", Button)
+        assert not badge.display
+        job = JobStatus(
+            job_id=uuid4(), session_id=UUID(first), tool_name="test", status=JobStatusEnum.RUNNING
+        )
+        app.power_facade.register_job(job)
+        await pilot.pause()
+        assert badge.display
+        await pilot.resize_terminal(80, 24)
+        await pilot.press("up", "up")
+        assert badge.has_focus
+        app.power_facade.register_job(job.model_copy(update={"status": JobStatusEnum.DONE}))
+        await pilot.pause()
+        assert not badge.display
+        assert home.focused.id == "home_resume_btn"
+        app.power_facade.register_job(job)
+        await pilot.pause()
+        await pilot.press("up", "enter")
+        assert app.screen is app.get_screen("power_mode")
+        assert app.selected_session_id == first
+        assert app.screen.focused.id == "power_job_list"
+
+
+async def test_home_partial_data_keeps_practice_usable(launched_app, monkeypatch):
+    app = launched_app
+    async with app.run_test(size=(110, 34)) as pilot:
+        ws = await app.workspaces.create_workspace("Labs")
+        await app.workspaces.create_session(ws, "Available")
+
+        def unavailable():
+            raise RuntimeError("catalogue unavailable")
+
+        await pilot.press("f1")
+        monkeypatch.setattr(app.registry, "list_tools", unavailable)
+        await pilot.press("escape")
+        assert "Available" in app.export_screenshot()
+        assert "unavailable" in app.export_screenshot()
+        assert str(app.screen.query_one("#home_metric_tools_val").content) == "—"
+        await pilot.press("down")
+        assert app.screen.focused.id == "home_browse_all_btn"
+        await pilot.press("enter")
+        assert app.screen is app.get_screen("home")
+        await pilot.press("right", "enter")
+        assert app.screen is app.get_screen("power_mode")
+
+
+async def test_home_sidebar_drag_keys_and_restore(launched_app):
+    from cyguide.app import CyGuideApp
+
+    app = launched_app
+    async with app.run_test(size=(132, 42)) as pilot:
+        sidebar = app.screen.query_one("#home_sidebar")
+        handle = app.screen.query_one("#home_sidebar_resizer")
+        assert sidebar.region.width == 24
+        await pilot.press("alt+right_square_bracket")
+        assert sidebar.region.width == 28
+        await pilot.press("ctrl+left_square_bracket")
+        assert sidebar.region.width == 24
+        await pilot.mouse_down(handle, offset=(0, 4))
+        await pilot.hover(offset=(40, 4))
+        await pilot.mouse_up(offset=(40, 4))
+        assert sidebar.region.width == 40
+        assert app.settings["home_sidebar_width"] == 40
+        await pilot.resize_terminal(110, 34)
+        assert sidebar.region.width == 29
+        assert app.screen.query_one("#home_content").region.width == 80
+        await pilot.resize_terminal(80, 24)
+        assert not handle.display
+        await pilot.press("alt+left_square_bracket")
+        await pilot.resize_terminal(132, 42)
+        assert sidebar.region.width == 40
+        await pilot.press("ctrl+b")
+        assert not handle.display
+        await pilot.press("ctrl+b")
+        assert handle.display and sidebar.region.width == 40
+
+    restarted = CyGuideApp(data_dir=app.data_dir, chooser_enabled=True)
+    async with restarted.run_test(size=(132, 42)):
+        assert restarted.screen.query_one("#home_sidebar").region.width == 40

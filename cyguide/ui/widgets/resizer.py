@@ -4,8 +4,28 @@ from typing import Optional
 
 from rich.text import Text
 from textual import events
+from textual.binding import Binding
 from textual.message import Message
 from textual.widget import Widget
+
+# Terminals report brackets either literally or by their Textual key names.
+SIDEBAR_BINDINGS = [
+    Binding(f"{modifier}+{key}", action, label, show=False, priority=True)
+    for modifier in ("ctrl", "alt")
+    for action, label, keys in (
+        (
+            "shrink_sidebar",
+            "Shrink Sidebar",
+            ("[", "{", "left_square_bracket", "left_curly_bracket", "shift+left_square_bracket"),
+        ),
+        (
+            "expand_sidebar",
+            "Expand Sidebar",
+            ("]", "}", "right_square_bracket", "right_curly_bracket", "shift+right_square_bracket"),
+        ),
+    )
+    for key in keys
+]
 
 
 class ResizeHandle(Widget):

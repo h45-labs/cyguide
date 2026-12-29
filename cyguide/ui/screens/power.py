@@ -35,7 +35,7 @@ from cyguide.paths import get_default_exports_dir, get_default_reports_dir
 from cyguide.ui.dialogs import RenameDialog
 from cyguide.ui.widgets.markdown import render_markdown
 from cyguide.ui.widgets.power import CommandPalette, EntityBrowser, JobQueue
-from cyguide.ui.widgets.resizer import ResizeHandle
+from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS, ResizeHandle
 
 
 class PowerModeScreen(Screen):
@@ -58,48 +58,7 @@ class PowerModeScreen(Screen):
         Binding("ctrl+pageup", "prev_tab", "Prev Tab"),
         Binding("ctrl+pagedown", "next_tab", "Next Tab"),
         Binding("f2", "rename_entity", "Set Alias / Name"),
-        Binding("ctrl+[", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+{", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+left_curly_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "ctrl+shift+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+]", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+}", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+right_curly_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding(
-            "ctrl+shift+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
+        *SIDEBAR_BINDINGS,
         Binding("ctrl+alt+[", "expand_scratchpad", "Expand Scratchpad", show=False, priority=True),
         Binding(
             "ctrl+alt+left_square_bracket",
@@ -145,40 +104,6 @@ class PowerModeScreen(Screen):
             "alt+ctrl+right_square_bracket",
             "shrink_scratchpad",
             "Shrink Scratchpad",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+[", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "alt+left_square_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding("alt+{", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "alt+left_curly_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "alt+shift+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+]", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "alt+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+}", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "alt+right_curly_bracket", "expand_sidebar", "Expand Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "alt+shift+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
             show=False,
             priority=True,
         ),
@@ -291,7 +216,7 @@ class PowerModeScreen(Screen):
                 except Exception:
                     pass
                 cmd_input = self.query_one("#command_input", Input)
-                if cmd_input:
+                if cmd_input and not self.query_one("#power_job_list").has_focus:
                     cmd_input.focus()
         except Exception:
             pass
@@ -392,6 +317,8 @@ class PowerModeScreen(Screen):
 
         self.run_worker(self.refresh_ui(), exclusive=True, group="refresh_ui")
 
+    focus_jobs_on_resume = False
+
     async def on_screen_resume(self) -> None:
         """Triggered when the screen is resumed (switched back to)."""
         target_id = self.app.selected_session_id or self.active_session_id
@@ -434,6 +361,11 @@ class PowerModeScreen(Screen):
             pass
 
         await self.refresh_ui()
+        if self.focus_jobs_on_resume:
+            self.focus_jobs_on_resume = False
+            if self.query_one("#power_sidebar").has_class("collapsed"):
+                self.action_toggle_sidebar()
+            self.call_after_refresh(self.set_focus, self.query_one("#power_job_list"))
 
     async def _restore_tabs(self) -> None:
         """Restore previous job tabs from the event log and active running jobs."""
@@ -717,7 +649,11 @@ class PowerModeScreen(Screen):
         try:
             scratchpad = self.query_one("#scratchpad_textarea", TextArea)
             browser = self.query_one("#entity_browser")
-            if not scratchpad.has_focus and not browser.has_focus:
+            if not (
+                scratchpad.has_focus
+                or browser.has_focus
+                or self.query_one("#power_job_list").has_focus
+            ):
                 cmd_input.focus()
         except NoMatches:
             cmd_input.focus()
@@ -761,10 +697,15 @@ class PowerModeScreen(Screen):
         except asyncio.CancelledError:
             pass
 
+    async def _switch_session(self, session_id: str) -> None:
+        self.app.selected_session_id = session_id
+        await self.on_screen_resume()
+        if self.app.chooser_enabled and self.active_session_id == session_id:
+            self.app.dashboard_service.record("Practice", session_id)
+
     async def on_job_queue_job_selected(self, event: JobQueue.JobSelected) -> None:
         if event.session_id != self.active_session_id:
-            self.app.selected_session_id = event.session_id
-            await self.on_screen_resume()
+            await self._switch_session(event.session_id)
             session_data = await self.app.workspaces.get_session(event.session_id)
             if session_data:
                 self.notify(f"Switched to session: {session_data['name']}")
@@ -1210,8 +1151,7 @@ class PowerModeScreen(Screen):
             next_idx = (current_idx + 1) % len(sessions)
             next_session_id = sessions[next_idx]["id"]
 
-            self.app.selected_session_id = next_session_id
-            await self.on_screen_resume()
+            await self._switch_session(next_session_id)
             self.notify(f"Switched to session: {sessions[next_idx]['name']}")
 
     async def action_prev_session(self) -> None:
@@ -1238,8 +1178,7 @@ class PowerModeScreen(Screen):
             prev_idx = (current_idx - 1) % len(sessions)
             prev_session_id = sessions[prev_idx]["id"]
 
-            self.app.selected_session_id = prev_session_id
-            await self.on_screen_resume()
+            await self._switch_session(prev_session_id)
             self.notify(f"Switched to session: {sessions[prev_idx]['name']}")
 
     async def action_close_terminal_tab(self) -> None:

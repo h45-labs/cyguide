@@ -366,6 +366,14 @@ class PowerWorkspaceFacade:
             except Exception:
                 pass
 
+    def running_session_ids(self) -> list[str]:
+        """One session ID per queued or running job, including concurrent jobs."""
+        return [
+            str(job.session_id)
+            for job in self.execution.get_active_jobs()
+            if job.status in (JobStatusEnum.RUNNING, JobStatusEnum.QUEUED)
+        ]
+
     def get_active_jobs_count(self, session_id: Optional[str] = None) -> int:
         """Get count of active (running/queued) jobs for a session."""
         return self.execution.get_active_jobs_count(session_id)
