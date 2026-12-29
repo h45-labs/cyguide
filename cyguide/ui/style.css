@@ -286,7 +286,7 @@ ScrollBarCorner {
 .session_stat_box {
     width: 1fr;
     height: 100%;
-    background: #181b22;
+    background: transparent;
     border: round #334155;
     padding: 0 1;
     content-align: center middle;
@@ -453,13 +453,13 @@ Screen > .screen--selection {
 }
 
 #reopen_session_btn:hover {
-    background: #133a29;
+    background: transparent;
     border: round #34d399;
     color: #f0fdf4;
 }
 
 #reopen_session_btn:focus {
-    background: #059669;
+    background: transparent;
     border: round #6ee7b7;
     color: #ffffff;
 }
@@ -472,13 +472,13 @@ Screen > .screen--selection {
 }
 
 #view_audit_btn:hover {
-    background: #1e293b;
+    background: transparent;
     border: round #475569;
     color: #e2e8f0;
 }
 
 #view_audit_btn:focus {
-    background: #253346;
+    background: transparent;
     border: round #64748b;
     color: #f1f5f9;
 }
@@ -616,7 +616,12 @@ ListItem:hover > Static {
     color: #e2e8f0;
 }
 
-/* Both blurred and focused highlight: subtle neutral graphite pill with soft white text */
+/* Keep the cursor position in each Home list, but paint only the active one. */
+HomeScreen ListView > ListItem.-highlight {
+    background: transparent !important;
+}
+
+HomeScreen ListView:focus > ListItem.-highlight,
 ListItem.-highlight,
 ListItem.--highlight,
 ListView > ListItem.-highlight,
@@ -664,7 +669,18 @@ ListView:focus > ListItem.--highlight Label {
     color: #e2e8f0 !important;
 }
 
-/* --- Buttons --- */
+/* Rounded glyphs sit inside rectangular terminal cells. Use the outline and
+   label for feedback, leaving the parent surface visible around the glyph. */
+Button:focus {
+    text-style: bold underline !important;
+    background-tint: transparent;
+}
+
+Button.-active {
+    tint: transparent;
+    text-style: bold underline;
+}
+
 Button,
 Button.-style-default,
 Button.-style-flat,
@@ -684,16 +700,17 @@ Button.-style-default:hover,
 Button.-style-flat:hover,
 Button.-primary:hover,
 Button.-style-default.-primary:hover {
-    background: #222630;
-    border: round #3e4451;
+    background: transparent;
+    border: round #64748b;
     color: #f1f5f9;
 }
 
 Button:focus,
-Button.-style-default:focus {
-    background: #222630;
-    border: round #3e4451;
-    color: #f1f5f9;
+Button.-style-default:focus,
+Button.-style-default.-primary:focus {
+    background: transparent;
+    border: round #7dd3fc;
+    color: #7dd3fc;
 }
 
 .enter_session_btn {
@@ -706,13 +723,13 @@ Button.-style-default:focus {
 }
 
 .enter_session_btn:hover {
-    background: #1e293b;
+    background: transparent;
     border: round #7dd3fc;
     color: #f0f9ff;
 }
 
 .enter_session_btn:focus {
-    background: #0284c7;
+    background: transparent;
     border: round #38bdf8;
     color: #ffffff;
 }
@@ -725,7 +742,7 @@ Button.-error {
 
 Button.-error:hover,
 Button.-error:focus {
-    background: #3c1a1e;
+    background: transparent;
     border: round #f87171;
     color: #fca5a5;
 }
@@ -800,7 +817,7 @@ ConfirmationDialog {
 }
 
 #confirm:hover, #confirm:focus {
-    background: #3c1a1e;
+    background: transparent;
     border: round #f87171;
     color: #fca5a5;
 }
@@ -813,7 +830,7 @@ ConfirmationDialog {
 }
 
 #cancel:hover, #cancel:focus {
-    background: #222630;
+    background: transparent;
     border: round #3e4451;
     color: #e2e8f0;
 }
@@ -2746,7 +2763,7 @@ ToolListItem.--highlight .tool_summary_label {
 
 #start_lesson_btn:hover,
 #start_lesson_btn:focus {
-    background: #1a3c27;
+    background: transparent;
     border: round #4ade80;
     color: #86efac;
 }
@@ -4085,10 +4102,4 @@ HomeScreen ListView {
     width: auto;
     height: 1;
     margin-right: 1;
-}
-
-#home_hero_actions Button:focus, #home_browse_all_btn:focus, #home_view_all_btn:focus {
-    background: #1e293b;
-    border: round #7dd3fc;
-    color: #7dd3fc;
 }

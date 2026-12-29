@@ -334,3 +334,48 @@ async def test_home_sidebar_drag_keys_and_restore(launched_app):
     restarted = CyGuideApp(data_dir=app.data_dir, chooser_enabled=True)
     async with restarted.run_test(size=(132, 42)):
         assert restarted.screen.query_one("#home_sidebar").region.width == 40
+
+
+async def test_rounded_controls_leave_border_cells_unpainted(launched_app):
+    app = launched_app
+    async with app.run_test(size=(132, 42)) as pilot:
+        home = app.screen
+        ws = await app.workspaces.create_workspace("Personal")
+        await app.workspaces.create_session(ws, "Study")
+        await pilot.press("p", "escape")
+        metrics = list(home.query("#home_metrics_grid .session_stat_box"))
+        assert len(metrics) == 3
+        assert all(box.styles.background.a == 0 for box in metrics)
+
+        await pilot.press("down")
+        for view in home.query("ListView"):
+            if view.highlighted_child:
+                assert bool(view.highlighted_child.styles.background.a) == view.has_focus
+        await pilot.press("up")
+
+        async def check_button(selector):
+            button = app.screen.query_one(selector, Button)
+            bounds = button.region
+            await pilot.hover(button)
+            assert button.styles.background.a == 0
+            button.focus()
+            await pilot.pause()
+            assert button.styles.background.a == 0
+            assert button.styles.background_tint.a == 0
+            assert button.styles.border.top[0] == "round"
+            assert button.region == bounds
+
+        for selector in ("#home_resume_btn", "#home_practice_btn", "#home_browse_all_btn"):
+            await check_button(selector)
+        await pilot.press("p")
+        await check_button(".enter_session_btn")
+        await pilot.press("escape", "l")
+        await check_button("#start_lesson_btn")
+
+        await pilot.press("escape", "s")
+        save = app.screen.query_one("#cfg_save_btn", Button)
+        save.focus()
+        await pilot.pause()
+        assert save.region.height == 1
+        assert save.styles.text_style.underline
+        assert save.styles.background.a == 1
