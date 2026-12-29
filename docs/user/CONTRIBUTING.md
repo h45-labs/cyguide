@@ -15,6 +15,8 @@ Security tool plugins (`manifest.toml`, `adapter.py`) and Pydantic `BaseFinding`
 
 ## 3. Headless-First Development Workflow
 
+For terminal changes, use the [shared control rules](../developer/ui/components.md) and [verification checklist](../developer/ui/verification.md). Include test results and rendered evidence for each affected screen.
+
 Before testing UI changes inside the Textual TUI, verify coordination and pedagogy behavior in headless isolation using `ether.GraphStore(":memory:")`, `FakeCommandRunner`, `FastMockExplainer`, and `isolate_cyguide_data_dir` (see [`tests/conftest.py`](../../tests/conftest.py) and [`tests/integration/conftest.py`](../../tests/integration/conftest.py)). Keep tests independent of installed scanner binaries, `~/.cyguide`, and live network calls.
 
 ## 4. Code Governance & Tiered Protection Policy

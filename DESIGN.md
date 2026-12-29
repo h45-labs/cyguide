@@ -35,6 +35,8 @@ A learner should be able to glance away from a lesson, return to the terminal an
 
 Use the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.
 
+The [implementation standards](docs/developer/ui/README.md) define behaviour and [verification](docs/developer/ui/verification.md) for new and changed controls. The rules below describe the target design.
+
 ## Colors
 
 The [Textual stylesheet](cyguide/ui/style.css) implements the roles above. Use a dollar prefix in TCSS. For example, `border: round $border-focus;` gives the keyboard destination a cyan edge. [Rich text helpers](cyguide/ui/presentation.py) handle styled content such as the signature.
@@ -49,7 +51,7 @@ The [Textual stylesheet](cyguide/ui/style.css) implements the roles above. Use a
 | `semantic-green`, `semantic-amber`, `semantic-red` | Running or successful, attention needed, failure or destructive action |
 | `semantic-gold` | Supporting technical annotations in learning content |
 
-Pair state colours with a word or distinct glyph. Keep text contrast at least 4.5 to 1 and focus edges at least 3 to 1 against their surfaces. Preserve the meaning of tool output, ANSI streams and syntax highlighting.
+Pair status symbols and colours with readable text. Keep text contrast at least 4.5 to 1 and focus edges at least 3 to 1 against their surfaces. Preserve the meaning of tool output, ANSI streams and syntax highlighting.
 
 ## Typography
 
@@ -57,19 +59,19 @@ Use the terminal’s own monospace font. A title earns weight through its positi
 
 ## Layout
 
-Measure in terminal cells. Use one column between an edge and its contents, one row per list entry and one blank row between unrelated groups. Keep a control beside the data it changes. Put secondary actions in the footer or command palette when space is tight.
+Measure in terminal cells. Use one column between an edge and its contents, one row per list entry and one blank row between groups of controls. Keep a control beside the data it changes. Put secondary actions in the footer or command palette when space is tight.
 
 | Review size | Acceptance target |
 | --- | --- |
 | 40 × 16 | Home keeps the signature, launch actions and running indicator available. Stack the lists and scroll to focus. |
-| 80 × 24 | Keep the task readable. In Learn, collapse optional panes before the lesson disappears. In Settings, keep the focused field and primary action reachable. |
+| 80 × 24 | Complete all core workflows on the five screens, in Settings and in the command palette. Collapse Tutor before configuration in Learn. |
 | 132 × 42 | Use the extra width for useful detail. Preserve one clear keyboard destination across panes. |
 
-Home shows its sidebar from 110 columns and keeps 80 columns for content. Respect the saved width when the terminal grows again. The Learn and Settings targets above guide their upcoming layout work.
+Home shows its sidebar from 110 columns and keeps 80 columns for content. Respect the saved width when the terminal grows again. Follow the [collapse and restoration rules](docs/developer/ui/responsive.md) when a pane competes with the main task.
 
 ## Elevation & Depth
 
-Use a change in surface tone or a single quiet divider to group related information. Reserve full outlines for independent panes, dialogs and controls. Avoid drawing a separate box around each label or read-only value.
+Use a change in surface tone or a single quiet divider to group related information. Outline the focused pane and dialogs. Keep inactive sections quiet. Avoid drawing a separate box around each label or read-only value.
 
 ## Shapes
 
@@ -77,11 +79,11 @@ A rounded terminal border occupies rectangular cells. Keep outlined button backg
 
 ## Components
 
-- **Home** gives the next action priority. Offer Learn on first launch and Resume when a real destination exists. Keep counts visually secondary.
+- **Home** gives the next action priority. Offer Learn on first launch and Resume when a real destination exists. Keep counts secondary in one unboxed line.
 - **Catalogue and Learn** put the selected tool and actual lesson content first. When no recipe exists, describe what the learner can still do.
 - **Practice and Power** keep the session, command input and live output visible. Place diagnostics near the affected tool.
 - **Lists** retain each pane’s cursor. Highlight only the focused selection in graphite. Use arrow keys for spatial movement and Tab as an alternative.
-- **Actions** use a quiet outline at rest, a brighter outline on hover and an underline on keyboard focus. A destructive action keeps its warning colour.
+- **Actions** use a quiet outline at rest, a brighter outline on hover and an underline on keyboard focus. Give at most one action primary emphasis. Separate destructive actions and keep their warning colour.
 - **Settings and the command palette** name the current context and show the exit key. Distinguish a configured preference from a service that is actually available.
 
 ## Do's and Don'ts
