@@ -7,13 +7,28 @@ labeling, bullet symbols, colors, and human-readable activity formatting.
 import json
 from typing import Any, Dict, List, Optional, Tuple
 
+from rich.text import Text
+
 __all__ = [
     "SCHEMA_DISPLAY_MAP",
+    "build_wordmark",
     "get_schema_display_meta",
     "format_activity_entry",
     "format_node_label",
     "build_ip_to_name_map",
 ]
+
+
+def build_wordmark(suffix: Optional[str] = None) -> Text:
+    """Build the single-line CyGuide wordmark with an optional contextual suffix."""
+    parts: List[Tuple[str, str]] = [
+        ("›_", "bold #7dd3fc"),
+        (" CyGuide", "bold #e2e8f0"),
+    ]
+    if suffix:
+        parts.append((suffix, "#94a3b8"))
+    return Text.assemble(*parts)
+
 
 # schema_type: (bullet_symbol, color_hex, display_name)
 SCHEMA_DISPLAY_MAP: Dict[str, Tuple[str, str, str]] = {

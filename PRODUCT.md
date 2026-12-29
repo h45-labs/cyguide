@@ -10,7 +10,7 @@ Home brings Learn and Practice sessions together. A returning learner should see
 
 ## Interface
 
-Use CyGuide’s current pane headings, graphite list selection, blue focus border and keyboard hints. Keep the session list and primary action visible together when space allows. On narrow terminals, place the overview above the list. Use available space for useful context from the local catalogue and session history. Use the same learner wording in the dashboard and detail screens.
+Follow the [terminal design system](DESIGN.md) for the `›_ CyGuide` signature, graphite selection, cyan focus and quiet dividers. Keep the session list and primary action visible together when space allows. On narrow terminals, place the overview above the list. Use available space for useful context from the local catalogue and session history. Use the same learner wording in the dashboard and detail screens.
 
 ## Boundaries
 

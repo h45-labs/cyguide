@@ -15,6 +15,7 @@ from textual.widgets import Button, Footer, ListItem, ListView, Static
 
 from cyguide import __version__
 from cyguide.coordination.dashboard import HomeItem
+from cyguide.ui.presentation import build_wordmark
 from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS, ResizeHandle
 
 logger = logging.getLogger(__name__)
@@ -221,7 +222,6 @@ class HomeScreen(Screen[None]):
         yield Footer()
 
     def on_mount(self) -> None:
-        self._update_brand()
         self.query_one("#home_view_all_btn", Button).active_effect_duration = 0
         self.set_interval(TIMESTAMP_REFRESH_SECONDS, self._refresh_timestamps)
 
@@ -318,16 +318,11 @@ class HomeScreen(Screen[None]):
     def on_resize(self, event: events.Resize) -> None:
         self._apply_responsive_layout(event.size.width, event.size.height)
 
-    def _update_brand(self) -> None:
-        brand = Text.assemble(
-            ("◆ CyGuide", f"bold {CYAN}"),
-            (f"  v{__version__}", SLATE),
-        )
-        self.query_one("#home_brand", Static).update(brand)
-
     def _apply_responsive_layout(self, width: int, height: int = 0) -> None:
         screen_width = width if width > 0 else max(1, self.size.width)
         screen_height = height if height > 0 else max(1, self.size.height)
+        suffix = f"  v{__version__}" if screen_width >= COMPACT_ACTIONS_WIDTH else None
+        self.query_one("#home_brand", Static).update(build_wordmark(suffix))
         wide_sidebar = screen_width >= SIDEBAR_MIN_WIDTH
         wide_panes = screen_width >= SECONDARY_ROW_MIN_WIDTH
         compact_metrics = screen_height < COMPACT_METRICS_HEIGHT

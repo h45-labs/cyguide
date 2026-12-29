@@ -15,6 +15,7 @@ from textual.widgets import Button, Input, Label, Select, Switch, Tab, TabbedCon
 from cyguide.common import is_placeholder_key
 from cyguide.coordination.ether.discovery import load_error_count, tool_names
 from cyguide.paths import get_default_db_path, get_default_exports_dir, get_default_reports_dir
+from cyguide.ui.presentation import build_wordmark
 
 
 def format_key_status_pill(raw_key: Optional[str], is_active: bool) -> str:
@@ -780,8 +781,16 @@ class ConfigModal(ModalScreen[None]):
 
         with Vertical(id="config_card"):
             with Horizontal(id="config_header_row"):
-                yield Label("◆ CYGUIDE CONFIGURATION", id="config_header_title")
-                yield Label("[Esc] Close  ·  [PgUp/PgDn] Tabs", id="config_nav_hint")
+                yield Label(
+                    build_wordmark("  /  Settings"),
+                    id="config_header_title",
+                    markup=False,
+                )
+                yield Label(
+                    "[Esc] Close  ·  [PgUp/PgDn] Tabs",
+                    id="config_nav_hint",
+                    markup=False,
+                )
 
             yield Label(self._get_active_status_text(), id="config_status_label")
             yield Label("", id="config_feedback_banner")

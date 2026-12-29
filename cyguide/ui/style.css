@@ -1,27 +1,23 @@
-/* ==========================================================================
-   CyGuide - Human-Factors Eye Comfort Theme & Design Tokens
-   Unified Deep Canvas, Low-Glare Slate Typography, Warm Antique Sand Badges
-   ========================================================================== */
+/* CyGuide graphite and cyan. See DESIGN.md for roles and contrast limits. */
 
 $bg-base: #0c0d10;
-$bg-surface: #101318;
-$bg-elevated: #141820;
-$bg-active: #1e2633;
+$bg-surface: #14161b;
+$bg-elevated: #181c24;
+$bg-active: #282e3a;
+$bg-hover: #334155;
+$bg-inset: #0f1114;
 $border-subtle: #283344;
+$border-default: #334155;
 $border-focus: #38bdf8;
-$text-primary: #cbd5e1;
+$text-primary: #e2e8f0;
+$text-body: #cbd5e1;
 $text-secondary: #94a3b8;
-$text-muted: #64748b;
 $accent-primary: #38bdf8;
 $accent-cyan: #7dd3fc;
-$semantic-gold: #c5a059;
-$semantic-gold-bg: #1e1b14;
 $semantic-green: #34d399;
-$semantic-green-bg: #0d1e17;
 $semantic-red: #f87171;
-$semantic-red-bg: #271415;
 $semantic-amber: #f59e0b;
-$semantic-amber-bg: #241d0f;
+$semantic-gold: #c5a059;
 
 * {
     scrollbar-size: 1 1;
@@ -30,9 +26,9 @@ $semantic-amber-bg: #241d0f;
     scrollbar-background: transparent;
     scrollbar-background-hover: transparent;
     scrollbar-background-active: transparent;
-    scrollbar-color: #334155;
+    scrollbar-color: $border-default;
     scrollbar-color-hover: #475569;
-    scrollbar-color-active: #38bdf8;
+    scrollbar-color-active: $accent-primary;
     scrollbar-corner-color: transparent;
 }
 
@@ -45,20 +41,20 @@ Input, CommandInput, .input {
 /* Modern thin underline cursor for input and text areas */
 Input > .input--cursor, CommandInput > .input--cursor {
     background: transparent !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     text-style: underline !important;
 }
 
 TextArea .text-area--cursor {
     background: transparent !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     text-style: underline !important;
 }
 
 
 Screen {
-    background: #0c0d10;
-    color: #e2e8f0;
+    background: $bg-base;
+    color: $text-primary;
     padding: 0;
     margin: 0;
 }
@@ -103,8 +99,8 @@ ScrollBarCorner {
     min-width: 34;
     max-width: 34;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0;
     margin-right: 0;
     transition: width 200ms in_out_cubic;
@@ -113,7 +109,7 @@ ScrollBarCorner {
 }
 
 #sidebar:focus-within, #learning_sidebar:focus-within, #workspace_sidebar:focus-within, .dashboard_sidebar:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #workspace_details {
@@ -124,14 +120,14 @@ ScrollBarCorner {
 #ws_header, .dashboard_header {
     height: 3;
     padding: 0 1;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     margin-bottom: 0;
     align: left middle;
 }
 
 #ws_header:focus-within, .dashboard_header:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #ws_title_group {
@@ -141,12 +137,12 @@ ScrollBarCorner {
 }
 
 #ws_brand_icon {
-    color: #94a3b8;
+    color: $text-secondary;
     margin-right: 1;
 }
 
 #ws_title {
-    color: #e2e8f0;
+    color: $text-primary;
     width: auto;
 }
 
@@ -167,7 +163,7 @@ ScrollBarCorner {
 }
 
 #ws_status_badge {
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
     dock: right;
 }
@@ -179,8 +175,8 @@ ScrollBarCorner {
 }
 
 #session_sidebar, #session_details_area, .dashboard_pane {
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0 1;
     margin-right: 0;
 }
@@ -197,7 +193,7 @@ ScrollBarCorner {
 
 #session_sidebar:focus-within, #session_details_area:focus-within,
 .dashboard_pane:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #session_details_content {
@@ -209,7 +205,7 @@ ScrollBarCorner {
 }
 
 .placeholder_text, #session_placeholder {
-    color: #94a3b8;
+    color: $text-secondary;
     height: auto;
     padding: 1 1;
     text-style: italic;
@@ -222,7 +218,7 @@ ScrollBarCorner {
 }
 
 .session_empty_title {
-    color: #cbd5e1;
+    color: $text-body;
     text-style: bold;
     margin-bottom: 0;
 }
@@ -236,7 +232,7 @@ ScrollBarCorner {
 .session_id_card {
     height: auto;
     background: #181b22;
-    border: round #334155;
+    border: round $border-default;
     padding: 0 1;
     margin-bottom: 1;
 }
@@ -262,13 +258,13 @@ ScrollBarCorner {
 .session_meta_row {
     height: 1;
     width: 100%;
-    color: #94a3b8;
+    color: $text-secondary;
     margin-bottom: 0;
 }
 
 .session_meta_text {
     width: 1fr;
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 .session_meta_id {
@@ -287,7 +283,7 @@ ScrollBarCorner {
     width: 1fr;
     height: 100%;
     background: transparent;
-    border: round #334155;
+    border: round $border-default;
     padding: 0 1;
     content-align: center middle;
     margin-right: 1;
@@ -300,27 +296,27 @@ ScrollBarCorner {
 .session_stat_box_label {
     width: 100%;
     text-align: center;
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
 }
 
 .session_stat_box_val {
     width: 100%;
     text-align: center;
-    color: #cbd5e1;
+    color: $text-body;
     text-style: bold;
 }
 
 .session_stat_box_val.active-val {
-    color: #34d399;
+    color: $semantic-green;
 }
 
 .session_stat_box_val.dim-val {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 .session_stat_box_val.discoveries-val {
-    color: #38bdf8;
+    color: $accent-primary;
 }
 
 /* High-contrast terminal text selection */
@@ -334,7 +330,7 @@ Screen > .screen--selection {
     height: auto;
     max-height: 12;
     background: #181b22;
-    border: round #334155;
+    border: round $border-default;
     padding: 0 1;
     margin-bottom: 1;
 }
@@ -355,13 +351,13 @@ Screen > .screen--selection {
 
 .session_graph_header_title {
     width: 1fr;
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
 }
 
 .session_graph_header_badge {
     width: auto;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
 }
 
@@ -382,7 +378,7 @@ Screen > .screen--selection {
 
 .entity_stat_label {
     width: auto;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 .entity_stat_dots {
@@ -405,7 +401,7 @@ Screen > .screen--selection {
 }
 
 .entity_empty_notice {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: italic;
     padding: 0;
 }
@@ -421,11 +417,11 @@ Screen > .screen--selection {
     dock: bottom;
     padding-top: 1;
     padding-bottom: 0;
-    background: #14161b;
+    background: $bg-surface;
 }
 
 .pane_filter_badge {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     dock: right;
 }
@@ -448,13 +444,13 @@ Screen > .screen--selection {
 #reopen_session_btn {
     background: transparent;
     border: round #10b981;
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
 }
 
 #reopen_session_btn:hover {
     background: transparent;
-    border: round #34d399;
+    border: round $semantic-green;
     color: #f0fdf4;
 }
 
@@ -466,15 +462,15 @@ Screen > .screen--selection {
 
 #view_audit_btn {
     background: transparent;
-    border: round #334155;
-    color: #94a3b8;
+    border: round $border-default;
+    color: $text-secondary;
     text-style: bold;
 }
 
 #view_audit_btn:hover {
     background: transparent;
     border: round #475569;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 #view_audit_btn:focus {
@@ -486,7 +482,7 @@ Screen > .screen--selection {
 .session_quick_hint {
     width: 100%;
     text-align: center;
-    color: #94a3b8;
+    color: $text-secondary;
     margin-bottom: 1;
 }
 
@@ -500,8 +496,8 @@ Screen > .screen--selection {
 #tool_health_container {
     height: auto;
     max-height: 8;
-    background: #14161b;
-    border-top: solid #334155;
+    background: $bg-surface;
+    border-top: solid $border-default;
     padding: 0;
 }
 
@@ -515,19 +511,19 @@ Screen > .screen--selection {
 }
 
 .diagnostics_error {
-    color: #f87171;
+    color: $semantic-red;
 }
 
 /* Activity drawer spanning bottom */
 #activity_container {
     height: 8;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0 1;
 }
 
 #activity_container:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #activity_list {
@@ -539,7 +535,7 @@ Screen > .screen--selection {
 
 #activity_list Static {
     text-wrap: nowrap;
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 /* Collapse State */
@@ -566,7 +562,7 @@ Screen > .screen--selection {
 }
 
 .section_header {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
     margin: 1 0 0 0;
     padding: 0 1;
@@ -580,7 +576,7 @@ Screen > .screen--selection {
 }
 
 .pane_title {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
 }
 
@@ -599,21 +595,21 @@ ListItem {
     padding: 0 1;
     height: 1;
     background: transparent;
-    color: #cbd5e1;
+    color: $text-body;
 }
 
 ListItem > Static {
-    color: #cbd5e1;
+    color: $text-body;
     text-wrap: nowrap;
 }
 
 ListItem:hover {
     background: #191c24;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 ListItem:hover > Static {
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 /* Keep the cursor position in each Home list, but paint only the active one. */
@@ -628,8 +624,8 @@ ListView > ListItem.-highlight,
 ListView > ListItem.--highlight,
 ListView:focus > ListItem.-highlight,
 ListView:focus > ListItem.--highlight {
-    background: #282e3a !important;
-    color: #e2e8f0 !important;
+    background: $bg-active !important;
+    color: $text-primary !important;
 }
 
 ListItem.-highlight Static,
@@ -644,7 +640,7 @@ ListView:focus > ListItem.-highlight Static,
 ListView:focus > ListItem.-highlight Label,
 ListView:focus > ListItem.--highlight Static,
 ListView:focus > ListItem.--highlight Label {
-    color: #e2e8f0 !important;
+    color: $text-primary !important;
 }
 
 /* Session list: do not show highlight pill when unfocused (e.g. browsing workspaces) */
@@ -655,18 +651,18 @@ ListView:focus > ListItem.--highlight Label {
 
 #session_list > ListItem.-highlight Static,
 #session_list > ListItem.--highlight Static {
-    color: #cbd5e1 !important;
+    color: $text-body !important;
 }
 
 #session_list:focus > ListItem.-highlight,
 #session_list:focus > ListItem.--highlight {
-    background: #282e3a !important;
-    color: #e2e8f0 !important;
+    background: $bg-active !important;
+    color: $text-primary !important;
 }
 
 #session_list:focus > ListItem.-highlight Static,
 #session_list:focus > ListItem.--highlight Static {
-    color: #e2e8f0 !important;
+    color: $text-primary !important;
 }
 
 /* Rounded glyphs sit inside rectangular terminal cells. Use the outline and
@@ -689,7 +685,7 @@ Button.-style-default.-primary {
     height: 3;
     background: transparent;
     border: round #2b303c;
-    color: #cbd5e1;
+    color: $text-body;
     text-style: bold;
     content-align: center middle;
     padding: 0 2;
@@ -709,41 +705,41 @@ Button:focus,
 Button.-style-default:focus,
 Button.-style-default.-primary:focus {
     background: transparent;
-    border: round #7dd3fc;
-    color: #7dd3fc;
+    border: round $accent-cyan;
+    color: $accent-cyan;
 }
 
 .enter_session_btn {
     width: 100%;
     margin-top: 0;
     background: transparent;
-    border: round #38bdf8;
-    color: #38bdf8;
+    border: round $accent-primary;
+    color: $accent-primary;
     text-style: bold;
 }
 
 .enter_session_btn:hover {
     background: transparent;
-    border: round #7dd3fc;
+    border: round $accent-cyan;
     color: #f0f9ff;
 }
 
 .enter_session_btn:focus {
     background: transparent;
-    border: round #38bdf8;
+    border: round $border-focus;
     color: #ffffff;
 }
 
 Button.-error {
     background: transparent;
     border: round #ef4444;
-    color: #f87171;
+    color: $semantic-red;
 }
 
 Button.-error:hover,
 Button.-error:focus {
     background: transparent;
-    border: round #f87171;
+    border: round $semantic-red;
     color: #fca5a5;
 }
 
@@ -767,7 +763,7 @@ Button.-error:focus {
 }
 
 .organize-status {
-    color: #c5a059;
+    color: $semantic-gold;
     background: #1e1b14;
 }
 
@@ -785,7 +781,7 @@ ConfirmationDialog {
     height: auto;
     padding: 1 2;
     border: round #ef4444;
-    background: #14161b;
+    background: $bg-surface;
 }
 
 #dialog_message {
@@ -793,7 +789,7 @@ ConfirmationDialog {
     margin-bottom: 1;
     content-align: center middle;
     text-align: center;
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
 }
 
@@ -812,27 +808,27 @@ ConfirmationDialog {
 #confirm {
     background: transparent;
     border: round #ef4444;
-    color: #f87171;
+    color: $semantic-red;
     text-style: bold;
 }
 
 #confirm:hover, #confirm:focus {
     background: transparent;
-    border: round #f87171;
+    border: round $semantic-red;
     color: #fca5a5;
 }
 
 #cancel {
     background: transparent;
     border: round #2b303c;
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
 }
 
 #cancel:hover, #cancel:focus {
     background: transparent;
     border: round #3e4451;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 /* ==========================================================================
@@ -844,7 +840,7 @@ ConfirmationDialog {
     width: 1fr;
     padding: 0;
     margin: 0;
-    background: #0c0d10;
+    background: $bg-base;
 }
 
 #lesson_config_pane {
@@ -852,8 +848,8 @@ ConfirmationDialog {
     min-width: 0;
     max-width: 70;
     height: 100%;
-    border: round #334155;
-    background: #14161b;
+    border: round $border-default;
+    background: $bg-surface;
     padding: 0 1;
     margin-right: 0;
     overflow-x: hidden;
@@ -861,7 +857,7 @@ ConfirmationDialog {
 }
 
 #lesson_config_pane:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #lesson_config_pane.collapsed {
@@ -876,7 +872,7 @@ ConfirmationDialog {
 
 #tool_context_zone {
     height: auto;
-    border-bottom: solid #283344;
+    border-bottom: solid $border-subtle;
     padding: 0;
     margin-top: 0;
     margin-bottom: 0;
@@ -891,7 +887,7 @@ ConfirmationDialog {
 }
 
 #tool_name_header {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: 1fr;
     min-width: 6;
@@ -909,7 +905,7 @@ ConfirmationDialog {
 }
 
 .pane_section_title {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
     margin-top: 0;
     margin-bottom: 0;
@@ -944,13 +940,13 @@ Button.sidebar_toggle_btn {
 
 Button.sidebar_toggle_btn:hover {
     background: #1e2636;
-    color: #cbd5e1;
+    color: $text-body;
     border: none !important;
 }
 
 Button.sidebar_toggle_btn.active_view {
     background: #1e3a5f;
-    color: #38bdf8;
+    color: $accent-primary;
     border: none !important;
     text-style: bold;
 }
@@ -974,7 +970,7 @@ Button.sidebar_toggle_btn.active_view {
     margin-top: 0;
     margin-bottom: 1;
     padding: 0 1;
-    color: #cbd5e1;
+    color: $text-body;
     overflow-x: auto;
     overflow-y: auto;
     scrollbar-size: 1 1;
@@ -990,35 +986,35 @@ RecipeListItem {
     height: auto;
     min-height: 1;
     padding: 0 1;
-    color: #94a3b8;
+    color: $text-secondary;
     background: transparent;
     margin-bottom: 0;
 }
 
 RecipeListItem:hover {
     background: #1e293b;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 RecipeListItem.-highlight,
 RecipeListItem.--highlight {
     background: #1e293b !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
 }
 
 RecipeListItem.-highlight .recipe_name,
 RecipeListItem.--highlight .recipe_name {
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     text-style: bold;
 }
 
 RecipeListItem.-highlight .recipe_desc,
 RecipeListItem.--highlight .recipe_desc {
-    color: #94a3b8 !important;
+    color: $text-secondary !important;
 }
 
 .recipe_name {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: 100%;
     text-wrap: nowrap;
@@ -1027,7 +1023,7 @@ RecipeListItem.--highlight .recipe_desc {
 }
 
 .recipe_desc {
-    color: #94a3b8;
+    color: $text-secondary;
     width: 100%;
 }
 
@@ -1063,7 +1059,7 @@ RecipeListItem.--highlight .recipe_desc {
 }
 
 .tool_ref_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: auto;
 }
@@ -1071,7 +1067,7 @@ RecipeListItem.--highlight .recipe_desc {
 .tool_ref_category_badge {
     dock: right;
     background: #1e1b14;
-    color: #c5a059;
+    color: $semantic-gold;
     text-style: none;
     padding: 0 1;
     height: 1;
@@ -1086,7 +1082,7 @@ RecipeListItem.--highlight .recipe_desc {
 }
 
 .tool_ref_desc {
-    color: #94a3b8;
+    color: $text-secondary;
     height: auto;
     width: 100%;
     padding-left: 2;
@@ -1104,7 +1100,7 @@ RecipeListItem.--highlight .recipe_desc {
 
 .recipe_card:focus-within,
 .recipe_card:hover {
-    border: round #38bdf8;
+    border: round $border-focus;
     background: #131722;
 }
 
@@ -1117,7 +1113,7 @@ RecipeListItem.--highlight .recipe_desc {
 }
 
 .recipe_card_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: auto;
     margin-right: 1;
@@ -1125,7 +1121,7 @@ RecipeListItem.--highlight .recipe_desc {
 
 .recipe_card_flags_badge {
     background: #1e1b14;
-    color: #c5a059;
+    color: $semantic-gold;
     text-style: none;
     padding: 0 1;
     border: none;
@@ -1168,7 +1164,7 @@ Button.recipe_card_btn,
 Button.recipe_ask_btn,
 .recipe_card Button.recipe_ask_btn {
     background: #1e3a5f !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     margin-right: 1 !important;
 }
 
@@ -1205,7 +1201,7 @@ Button.recipe_load_btn:focus,
 Button.recipe_stop_btn,
 .recipe_card Button.recipe_stop_btn {
     background: #4c1d24 !important;
-    color: #f87171 !important;
+    color: $semantic-red !important;
 }
 
 Button.recipe_stop_btn:hover,
@@ -1219,7 +1215,7 @@ Button.recipe_stop_btn:focus,
 
 #launchpad_container {
     height: auto;
-    border-top: solid #283344;
+    border-top: solid $border-subtle;
     padding-top: 1;
     margin-top: 0;
     margin-bottom: 0;
@@ -1248,7 +1244,7 @@ Button.recipe_stop_btn:focus,
 #flags_input, #target_input {
     background: #090c10;
     border: none !important;
-    color: #e2e8f0;
+    color: $text-primary;
     height: 1;
     min-height: 1;
     max-height: 1;
@@ -1266,7 +1262,7 @@ Button.recipe_stop_btn:focus,
 #command_preview {
     background: #090c10;
     border: none !important;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     padding: 0 1;
     height: auto;
@@ -1326,7 +1322,7 @@ Button.sidebar_action_btn:focus {
     padding: 0 1;
     background: #1e3a5f;
     border: none !important;
-    color: #38bdf8;
+    color: $accent-primary;
 }
 
 #sidebar_ask_btn:hover,
@@ -1362,7 +1358,7 @@ Button.sidebar_action_btn:focus {
     padding: 0 1;
     background: #4c1d24;
     border: none !important;
-    color: #f87171;
+    color: $semantic-red;
 }
 
 #stop_btn:hover,
@@ -1384,38 +1380,38 @@ Button.sidebar_action_btn:focus {
 #learning_tabs {
     width: 100%;
     height: 100%;
-    border: round #334155;
-    background: #14161b;
+    border: round $border-default;
+    background: $bg-surface;
     margin: 0;
     overflow: hidden hidden;
 }
 
 #learning_tabs:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #learning_tabs Tabs {
-    background: #14161b;
+    background: $bg-surface;
 }
 
 #learning_tabs Tabs .underline--bar {
-    color: #38bdf8;
-    background: #283344;
+    color: $accent-primary;
+    background: $border-subtle;
 }
 
 #learning_tabs Tab {
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 0 2;
 }
 
 #learning_tabs Tab:hover {
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 #learning_tabs Tab.-active {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     background: transparent;
     border: none;
@@ -1423,11 +1419,11 @@ Button.sidebar_action_btn:focus {
 
 #learning_tabs > ContentSwitcher {
     border: none;
-    background: #0f1114;
+    background: $bg-inset;
 }
 
 #learning_tabs TabPane {
-    background: #0f1114;
+    background: $bg-inset;
     padding: 0;
     border: none;
 }
@@ -1435,7 +1431,7 @@ Button.sidebar_action_btn:focus {
 .pane_toolbar {
     height: 1;
     padding: 0 1;
-    background: #0f1114;
+    background: $bg-inset;
     align: right middle;
     margin: 0;
 }
@@ -1444,7 +1440,7 @@ Button.pane_action_btn {
     height: 1;
     border: none;
     background: #1e2430;
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     padding: 0 1;
     min-width: 0;
@@ -1462,7 +1458,7 @@ Button.pane_action_btn:focus {
 .pane_status_label {
     width: 1fr;
     height: 1;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: none;
     padding-left: 1;
     content-align: left middle;
@@ -1483,7 +1479,7 @@ Button.ai_toggle_on,
 Button.ai_toggle_on:hover,
 Button.ai_toggle_on:focus {
     background: #064e3b !important;
-    color: #34d399 !important;
+    color: $semantic-green !important;
     border: none !important;
 }
 
@@ -1506,7 +1502,7 @@ Button.ai_toggle_off:focus {
 #export_notes_btn:hover,
 #export_notes_btn:focus {
     background: #1e3a5f !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     border: none !important;
 }
 
@@ -1517,13 +1513,13 @@ Button.ai_toggle_off:focus {
 #clear_notes_btn:hover,
 #clear_notes_btn:focus {
     background: #3b1d22 !important;
-    color: #f87171 !important;
+    color: $semantic-red !important;
     border: none !important;
 }
 
 #explanation_scroll, #output_scroll, #power_guide_scroll {
     height: 1fr;
-    background: #0f1114;
+    background: $bg-inset;
     border: none;
     padding: 0 0 1 1;
     margin: 0;
@@ -1534,7 +1530,7 @@ Button.ai_toggle_off:focus {
 
 #active_cmd_card, #findings_summary_card, #explanation_card {
     background: #141720;
-    border: solid #283344;
+    border: solid $border-subtle;
     padding: 1 2;
     margin-bottom: 1;
     height: auto;
@@ -1548,7 +1544,7 @@ Button.ai_toggle_off:focus {
 #active_cmd_card .card_title,
 #findings_summary_card .card_title,
 #explanation_card .card_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     padding-bottom: 0;
     border-bottom: solid #1e293b;
@@ -1556,17 +1552,17 @@ Button.ai_toggle_off:focus {
 }
 
 #active_cmd_info {
-    color: #cbd5e1;
+    color: $text-body;
     height: auto;
 }
 
 #findings_summary_text {
-    color: #cbd5e1;
+    color: $text-body;
     height: auto;
 }
 
 #explanation_text, #power_guide_text {
-    color: #e2e8f0;
+    color: $text-primary;
     height: auto;
     padding: 0 1 0 0;
 }
@@ -1577,8 +1573,8 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 }
 
 #raw_output_text, #raw_output_terminal {
-    color: #cbd5e1;
-    background: #0f1114;
+    color: $text-body;
+    background: $bg-inset;
     height: 1fr;
     width: 100%;
     border: none;
@@ -1590,8 +1586,8 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 /* Bottom Chat Dock (docked bar identical to Power Mode command dock) */
 #chat_dock {
     height: 3;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0 1;
     margin: 0;
     align: left middle;
@@ -1599,11 +1595,11 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 }
 
 #chat_dock:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #chat_prompt_symbol {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: 2;
     margin-right: 1;
@@ -1613,7 +1609,7 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
     height: 1;
     border: none;
     background: transparent;
-    color: #e2e8f0;
+    color: $text-primary;
     width: 1fr;
     min-width: 0;
     padding: 0;
@@ -1629,7 +1625,7 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
     height: 1;
     border: none;
     background: #1e2430;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     padding: 0 1;
     min-width: 0;
@@ -1638,19 +1634,19 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 
 #ask_btn:hover, #ask_btn:focus {
     background: #2b3345;
-    color: #7dd3fc;
+    color: $accent-cyan;
 }
 
 #expanded_output_container {
-    background: #0f1114;
-    border: round #334155;
+    background: $bg-inset;
+    border: round $border-default;
     margin: 1 2;
     padding: 1 2;
     scrollbar-size: 0 0;
 }
 
 #expanded_raw_output, #expanded_markdown_output {
-    color: #e2e8f0;
+    color: $text-primary;
     height: auto;
 }
 
@@ -1658,15 +1654,15 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 #learning_copilot_pane {
     width: 44;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0;
     margin: 0;
     transition: width 200ms in_out_cubic;
 }
 
 #learning_copilot_pane:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #learning_copilot_pane.hidden_sidebar {
@@ -1690,7 +1686,7 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 }
 
 #copilot_model_badge {
-    color: #94a3b8;
+    color: $text-secondary;
     width: auto;
     text-align: left;
     text-wrap: nowrap;
@@ -1709,7 +1705,7 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 }
 
 .academic_card_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     height: 1;
     margin-top: 0;
@@ -1732,29 +1728,29 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 }
 
 #copilot_tabs Tabs {
-    background: #14161b;
+    background: $bg-surface;
     height: 2;
 }
 
 #copilot_tabs Tabs .underline--bar {
-    color: #38bdf8;
-    background: #283344;
+    color: $accent-primary;
+    background: $border-subtle;
 }
 
 #copilot_tabs Tab {
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 0 1;
 }
 
 #copilot_tabs Tab.-active {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
 }
 
 #copilot_tabs TabPane {
-    background: #0f1114;
+    background: $bg-inset;
     padding: 0;
 }
 
@@ -1769,8 +1765,8 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 #learning_scratchpad_textarea {
     height: 1fr;
     border: none;
-    background: #0f1114;
-    color: #cbd5e1;
+    background: $bg-inset;
+    color: $text-body;
     padding: 0;
     scrollbar-size: 1 1;
 }
@@ -1780,17 +1776,17 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 }
 
 #learning_scratchpad_textarea .text-area--cursor-line {
-    background: #0f1114;
+    background: $bg-inset;
 }
 
 #learning_scratchpad_textarea .text-area--gutter {
     color: #475569;
-    background: #0f1114;
+    background: $bg-inset;
 }
 
 #learning_scratchpad_textarea .text-area--cursor-gutter {
-    color: #38bdf8;
-    background: #0f1114;
+    color: $accent-primary;
+    background: $bg-inset;
 }
 
 #learning_scratchpad_textarea .text-area--selection {
@@ -1806,7 +1802,7 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 }
 
 #theory_markdown_view {
-    color: #cbd5e1;
+    color: $text-body;
     height: auto;
     padding: 0;
 }
@@ -1814,11 +1810,11 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 Checkbox {
     margin-bottom: 0;
     height: 1;
-    color: #cbd5e1;
+    color: $text-body;
 }
 
 Checkbox > .textual-checkbox--label {
-    color: #cbd5e1;
+    color: $text-body;
 }
 
 Checkbox:focus {
@@ -1828,14 +1824,14 @@ Checkbox:focus {
 /* --- Global Header & Footer --- */
 Header {
     background: #0d1117;
-    color: #94a3b8;
+    color: $text-secondary;
     border: none;
     height: 1;
 }
 
 Footer {
     background: #0d1117;
-    color: #94a3b8;
+    color: $text-secondary;
     border: none;
     margin: 0;
     padding: 0 1;
@@ -1846,7 +1842,7 @@ Footer {
 
 FooterKey {
     background: #161b22;
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 0 1;
 }
 
@@ -1867,7 +1863,7 @@ FooterKey .footer-key--key {
 .footer-key--description,
 FooterKey .footer-key--description {
     background: #161b22;
-    color: #94a3b8;
+    color: $text-secondary;
     margin-right: 1;
 }
 
@@ -1880,7 +1876,7 @@ Footer > .footer--key {
 }
 
 Footer > .footer--description {
-    color: #94a3b8;
+    color: $text-secondary;
     background: transparent;
     margin-right: 1;
 }
@@ -1915,8 +1911,8 @@ Footer > .footer--highlight-key {
     min-width: 0;
     max-width: 80;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     margin-right: 0;
     padding: 0;
     transition: width 200ms in_out_cubic;
@@ -1925,7 +1921,7 @@ Footer > .footer--highlight-key {
 }
 
 #power_sidebar:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #power_sidebar.collapsed {
@@ -1942,9 +1938,9 @@ Footer > .footer--highlight-key {
 #session_label {
     height: 2;
     content-align: left middle;
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
-    border-bottom: solid #283344;
+    border-bottom: solid $border-subtle;
     padding: 0 1;
     margin-bottom: 0;
 }
@@ -1953,9 +1949,9 @@ Footer > .footer--highlight-key {
     height: 3;
     min-height: 3;
     max-height: 3;
-    border: round #334155;
-    background: #0f1114;
-    color: #cbd5e1;
+    border: round $border-default;
+    background: $bg-inset;
+    color: $text-body;
     margin: 1 1 0 1;
     padding: 0 1;
     scrollbar-size: 0 0;
@@ -1963,14 +1959,14 @@ Footer > .footer--highlight-key {
 
 #entity_search_input:focus {
     background: #161b22;
-    color: #38bdf8;
-    border: round #38bdf8;
+    color: $accent-primary;
+    border: round $border-focus;
 }
 
 #entity_browser {
     height: 1fr;
     background: transparent;
-    color: #cbd5e1;
+    color: $text-body;
     padding-left: 0;
     overflow-x: auto;
     overflow-y: auto;
@@ -1982,7 +1978,7 @@ Footer > .footer--highlight-key {
 #job_queue {
     height: auto;
     max-height: 8;
-    border-top: solid #283344;
+    border-top: solid $border-subtle;
     padding: 0;
     margin-top: 0;
 }
@@ -2012,14 +2008,14 @@ ResizeHandle {
     width: 1;
     height: 100%;
     background: transparent;
-    color: #283344;
+    color: $border-subtle;
     content-align: center middle;
     pointer: ew-resize;
 }
 
 ResizeHandle:hover {
     background: #181b22;
-    color: #38bdf8;
+    color: $accent-primary;
 }
 
 ResizeHandle.-dragging {
@@ -2045,36 +2041,36 @@ ResizeHandle.-dragging {
 
 #job_tabs {
     height: 1fr;
-    border: round #334155;
-    background: #14161b;
+    border: round $border-default;
+    background: $bg-surface;
 }
 
 #job_tabs:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #job_tabs Tabs {
-    background: #14161b;
+    background: $bg-surface;
 }
 
 #job_tabs Tabs .underline--bar {
-    color: #38bdf8;
-    background: #283344;
+    color: $accent-primary;
+    background: $border-subtle;
 }
 
 #job_tabs Tab {
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 0 2;
 }
 
 #job_tabs Tab:hover {
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 #job_tabs Tab.-active {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     background: transparent;
     border: none;
@@ -2082,11 +2078,11 @@ ResizeHandle.-dragging {
 
 #job_tabs > ContentSwitcher {
     border: none;
-    background: #0f1114;
+    background: $bg-inset;
 }
 
 TabPane, #tab_overview {
-    background: #0f1114;
+    background: $bg-inset;
     padding: 0;
     border: none;
     scrollbar-size: 1 1;
@@ -2095,8 +2091,8 @@ TabPane, #tab_overview {
 }
 
 RichLog {
-    background: #0f1114;
-    color: #e2e8f0;
+    background: $bg-inset;
+    color: $text-primary;
     border: none;
     padding: 0 1;
     scrollbar-size: 1 1;
@@ -2111,8 +2107,8 @@ RichLog {
     min-height: 6;
     max-height: 6;
     overflow: hidden hidden;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0 1;
     margin: 0;
 }
@@ -2125,7 +2121,7 @@ RichLog {
 }
 
 #command_palette:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #palette_header {
@@ -2144,13 +2140,13 @@ RichLog {
 }
 
 #mode_status {
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
     margin-right: 2;
 }
 
 #mode_status.shell-mode {
-    color: #c5a059;
+    color: $semantic-gold;
 }
 
 #lock_icon {
@@ -2160,12 +2156,12 @@ RichLog {
 }
 
 #lock_icon.locked {
-    color: #c5a059;
+    color: $semantic-gold;
     text-style: none;
 }
 
 #lhost_badge {
-    color: #38bdf8;
+    color: $accent-primary;
     margin-right: 2;
     text-style: bold;
 }
@@ -2176,12 +2172,12 @@ RichLog {
 }
 
 .pwd_label {
-    color: #94a3b8;
+    color: $text-secondary;
     margin-right: 1;
 }
 
 #pwd_line {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: italic;
     max-width: 24;
     overflow: hidden;
@@ -2190,7 +2186,7 @@ RichLog {
 }
 
 #palette_header_sep {
-    color: #334155;
+    color: $border-default;
     margin-right: 1;
 }
 
@@ -2206,25 +2202,25 @@ RichLog {
 #command_input {
     height: 3;
     min-height: 3;
-    border: round #334155;
-    background: #0f1114;
+    border: round $border-default;
+    background: $bg-inset;
     margin: 0;
     padding: 0 1;
     width: 1fr;
-    color: #e2e8f0;
+    color: $text-primary;
     scrollbar-size: 0 0;
 }
 
 
 #command_input:focus {
-    border: round #38bdf8;
-    background: #14161b;
+    border: round $border-focus;
+    background: $bg-surface;
     color: #f8fafc;
 }
 
 #context_line {
     height: 1;
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: italic;
 }
 
@@ -2238,28 +2234,28 @@ Tree > .tree--guides-hover {
 }
 
 Tree > .tree--guides-selected {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 #scratchpad_pane {
     width: 38;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0 1;
     margin: 0;
     transition: width 200ms in_out_cubic;
 }
 
 #scratchpad_pane:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #scratchpad_textarea {
     height: 1fr;
     border: none;
-    background: #0f1114;
-    color: #cbd5e1;
+    background: $bg-inset;
+    color: $text-body;
     padding: 0;
     scrollbar-size: 1 1;
     scrollbar-size-vertical: 1;
@@ -2271,17 +2267,17 @@ Tree > .tree--guides-selected {
 }
 
 #scratchpad_textarea .text-area--cursor-line {
-    background: #0f1114;
+    background: $bg-inset;
 }
 
 #scratchpad_textarea .text-area--gutter {
     color: #475569;
-    background: #0f1114;
+    background: $bg-inset;
 }
 
 #scratchpad_textarea .text-area--cursor-gutter {
-    color: #38bdf8;
-    background: #0f1114;
+    color: $accent-primary;
+    background: $bg-inset;
 }
 
 #scratchpad_textarea .text-area--selection {
@@ -2294,7 +2290,7 @@ Tree > .tree--guides-selected {
     height: 100%;
     content-align: center middle;
     text-align: center;
-    background: #0c0d10;
+    background: $bg-base;
     color: #ef4444;
     text-style: bold;
 }
@@ -2313,23 +2309,23 @@ RenameDialog {
     height: auto;
     padding: 1 2;
     border: round #3e4451;
-    background: #14161b;
+    background: $bg-surface;
 }
 
 #rename_prompt {
     margin-bottom: 1;
     text-align: center;
     width: 100%;
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
 }
 
 #rename_dialog Input {
     width: 100%;
     margin-bottom: 1;
-    background: #0f1114;
+    background: $bg-inset;
     border: round #23272f;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 #rename_dialog Input:focus {
@@ -2356,7 +2352,7 @@ ShortcutsDialog {
     height: 80%;
     padding: 1 2;
     border: round #3e4451;
-    background: #14161b;
+    background: $bg-surface;
 }
 
 #shortcuts_dialog #shortcuts_scroll {
@@ -2388,7 +2384,7 @@ ShortcutsDialog {
     height: 1fr;
     width: 1fr;
     padding: 0 1;
-    background: #0c0d10;
+    background: $bg-base;
 }
 
 #browser_header_bar {
@@ -2404,20 +2400,20 @@ ShortcutsDialog {
 }
 
 #browser_title {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     margin-bottom: 0;
 }
 
 #browser_subtitle {
-    color: #94a3b8;
+    color: $text-secondary;
     margin-bottom: 0;
 }
 
 #browser_stats_badge {
     dock: right;
     background: transparent;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     padding: 0 1;
     height: 1;
@@ -2427,13 +2423,13 @@ ShortcutsDialog {
 #search_input {
     margin-top: 0;
     margin-bottom: 1;
-    background: #0f1114;
-    border: round #334155;
-    color: #e2e8f0;
+    background: $bg-inset;
+    border: round $border-default;
+    color: $text-primary;
 }
 
 #search_input:focus {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #browser_workspace {
@@ -2446,22 +2442,22 @@ ShortcutsDialog {
     min-width: 30;
     max-width: 44;
     height: 1fr;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0;
     margin-right: 1;
 }
 
 #tool_catalog_pane:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #catalog_header_row {
     height: 1;
     width: 100%;
-    background: #181c24;
+    background: $bg-elevated;
     padding: 0 1;
-    border-bottom: solid #283344;
+    border-bottom: solid $border-subtle;
 }
 
 #tool_list {
@@ -2485,7 +2481,7 @@ ShortcutsDialog {
 }
 
 .category_header_title {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
     width: 100%;
 }
@@ -2495,31 +2491,31 @@ ToolListItem {
     min-height: 1;
     padding: 0 1;
     background: transparent;
-    color: #94a3b8;
+    color: $text-secondary;
     margin-bottom: 0;
 }
 
 ToolListItem:hover {
-    background: #181c24;
-    color: #e2e8f0;
+    background: $bg-elevated;
+    color: $text-primary;
 }
 
 ToolListItem.-highlight,
 ToolListItem.--highlight {
     background: #1e293b !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
 }
 
 ToolListItem.-highlight .tool_name_label,
 ToolListItem.--highlight .tool_name_label {
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     text-style: bold;
 }
 
 ToolListItem.-highlight .tool_recipe_badge,
 ToolListItem.--highlight .tool_recipe_badge {
     background: transparent !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
 }
 
 .tool_item_card {
@@ -2534,7 +2530,7 @@ ToolListItem.--highlight .tool_recipe_badge {
 }
 
 .tool_name_label {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: auto;
 }
@@ -2558,7 +2554,7 @@ ToolListItem.--highlight .tool_recipe_badge {
 
 ToolListItem.-highlight .tool_summary_label,
 ToolListItem.--highlight .tool_summary_label {
-    color: #94a3b8 !important;
+    color: $text-secondary !important;
 }
 
 .no_tools_found {
@@ -2570,22 +2566,22 @@ ToolListItem.--highlight .tool_summary_label {
 #tool_inspector_pane {
     width: 1fr;
     height: 1fr;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0;
     overflow-y: hidden;
 }
 
 #tool_inspector_pane:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #inspector_header_card {
     height: auto;
     width: 100%;
-    background: #181c24;
+    background: $bg-elevated;
     padding: 1 2;
-    border-bottom: solid #283344;
+    border-bottom: solid $border-subtle;
 }
 
 #inspector_title_row {
@@ -2597,7 +2593,7 @@ ToolListItem.--highlight .tool_summary_label {
 }
 
 #inspector_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: auto;
 }
@@ -2605,7 +2601,7 @@ ToolListItem.--highlight .tool_summary_label {
 #inspector_category_badge {
     dock: right;
     background: transparent;
-    color: #c5a059;
+    color: $semantic-gold;
     text-style: none;
     padding: 0;
     height: 1;
@@ -2620,8 +2616,8 @@ ToolListItem.--highlight .tool_summary_label {
 }
 
 .meta_badge {
-    background: #181c24;
-    color: #94a3b8;
+    background: $bg-elevated;
+    color: $text-secondary;
     padding: 0 1;
     margin-right: 1;
     text-style: bold;
@@ -2630,13 +2626,13 @@ ToolListItem.--highlight .tool_summary_label {
 
 .meta_badge.status_ready {
     background: #0d1e17;
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
 }
 
 .meta_badge.status_missing {
     background: #271415;
-    color: #f87171;
+    color: $semantic-red;
     text-style: bold;
 }
 
@@ -2651,7 +2647,7 @@ ToolListItem.--highlight .tool_summary_label {
     width: 1fr;
     height: 100%;
     background: #101318;
-    border: round #283344;
+    border: round $border-subtle;
     padding: 0 1;
     margin-right: 1;
     margin-top: 0;
@@ -2662,7 +2658,7 @@ ToolListItem.--highlight .tool_summary_label {
     width: 1fr;
     height: 100%;
     background: #101318;
-    border: round #283344;
+    border: round $border-subtle;
     padding: 0 1;
     margin-left: 0;
     margin-top: 0;
@@ -2688,7 +2684,7 @@ ToolListItem.--highlight .tool_summary_label {
 }
 
 .inspector_card_title {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
     width: 100%;
     border-bottom: solid #1e293b;
@@ -2696,7 +2692,7 @@ ToolListItem.--highlight .tool_summary_label {
 }
 
 #inspector_desc_text {
-    color: #cbd5e1;
+    color: $text-body;
     margin-top: 0;
     margin-bottom: 0;
     height: auto;
@@ -2718,11 +2714,11 @@ ToolListItem.--highlight .tool_summary_label {
 }
 
 .inspector_recipe_row:hover {
-    background: #181c24;
+    background: $bg-elevated;
 }
 
 .inspector_recipe_row_name {
-    color: #cbd5e1;
+    color: $text-body;
     width: 1fr;
     text-overflow: ellipsis;
     text-wrap: nowrap;
@@ -2732,7 +2728,7 @@ ToolListItem.--highlight .tool_summary_label {
 .inspector_recipe_row_flags {
     width: auto;
     background: transparent;
-    color: #c5a059;
+    color: $semantic-gold;
     text-style: none;
     padding: 0 0 0 1;
     height: 1;
@@ -2746,8 +2742,8 @@ ToolListItem.--highlight .tool_summary_label {
     padding: 1 2;
     margin-top: 0;
     margin-bottom: 0;
-    border-top: solid #283344;
-    background: #181c24;
+    border-top: solid $border-subtle;
+    background: $bg-elevated;
     dock: bottom;
 }
 
@@ -2790,32 +2786,32 @@ CyGuideCommandPalette #--container {
     max-width: 85%;
     height: auto;
     max-height: 22;
-    background: #14161b !important;
-    border: round #334155;
+    background: $bg-surface !important;
+    border: round $border-default;
     padding: 1;
     margin-top: 3;
     visibility: visible;
 }
 
 CyGuideCommandPalette #--container:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 CyGuideCommandPalette #--input {
-    background: #0f1114;
-    border: round #334155;
-    color: #e2e8f0;
+    background: $bg-inset;
+    border: round $border-default;
+    color: $text-primary;
     height: 3;
     padding: 0 1;
     margin-bottom: 1;
 }
 
 CyGuideCommandPalette #--input:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 CyGuideCommandPalette SearchIcon {
-    color: #94a3b8;
+    color: $text-secondary;
     margin-top: 0;
     margin-left: 0;
 }
@@ -2823,19 +2819,19 @@ CyGuideCommandPalette SearchIcon {
 CyGuideCommandPalette CommandInput, CyGuideCommandPalette CommandInput:focus {
     background: transparent;
     border: none;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 CyGuideCommandPalette Button {
     background: #1e293b;
     border: none;
-    color: #38bdf8;
+    color: $accent-primary;
     min-width: 5;
     height: 1;
 }
 
 CyGuideCommandPalette Button:hover {
-    background: #334155;
+    background: $bg-hover;
     color: #f1f5f9;
 }
 
@@ -2846,7 +2842,7 @@ CyGuideCommandPalette .command-palette--help-text {
 }
 
 CyGuideCommandPalette .command-palette--highlight {
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     text-style: underline;
 }
 
@@ -2858,7 +2854,7 @@ CyGuideCommandPalette #--results {
 
 CyGuideCommandPalette LoadingIndicator {
     border-bottom: none;
-    color: #38bdf8;
+    color: $accent-primary;
     height: auto;
 }
 
@@ -2878,7 +2874,7 @@ CommandList:focus {
 
 CommandList > .option-list--option {
     padding: 0 1;
-    color: #cbd5e1;
+    color: $text-body;
     background: transparent;
     text-style: not bold;
     min-height: 1;
@@ -2886,7 +2882,7 @@ CommandList > .option-list--option {
 
 CommandList > .option-list--option:hover {
     background: #191c24;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 CommandList > .option-list--option-highlighted {
@@ -2915,15 +2911,15 @@ ToolHealthModal {
     max-width: 85%;
     height: auto;
     max-height: 22;
-    background: #14161b !important;
-    border: round #334155;
+    background: $bg-surface !important;
+    border: round $border-default;
     padding: 1;
     margin-top: 3;
     visibility: visible;
 }
 
 #tool_health_card:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #tool_health_header_row {
@@ -2932,13 +2928,13 @@ ToolHealthModal {
 }
 
 #tool_health_header_title {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: 1fr;
 }
 
 #tool_health_nav_hint {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 #tool_health_summary_label {
@@ -2948,18 +2944,18 @@ ToolHealthModal {
 }
 
 .summary_green {
-    color: #34d399;
+    color: $semantic-green;
 }
 
 .summary_red {
-    color: #f87171;
+    color: $semantic-red;
 }
 
 #tool_health_list_container {
     height: auto;
     max-height: 12;
-    background: #0f1114;
-    border: round #282e3a;
+    background: $bg-inset;
+    border: round $border-subtle;
     padding: 0;
     margin-bottom: 1;
 }
@@ -2992,15 +2988,15 @@ ToolHealthModal {
 }
 
 .status_ok {
-    color: #34d399;
+    color: $semantic-green;
 }
 
 .status_missing {
-    color: #f87171;
+    color: $semantic-red;
 }
 
 .status_error {
-    color: #f59e0b;
+    color: $semantic-amber;
 }
 
 #tool_health_card .dialog_buttons {
@@ -3011,14 +3007,14 @@ ToolHealthModal {
 #tool_health_card Button {
     background: #1e293b;
     border: none;
-    color: #38bdf8;
+    color: $accent-primary;
     min-width: 12;
     height: 1;
     margin: 0;
 }
 
 #tool_health_card Button:hover {
-    background: #334155;
+    background: $bg-hover;
     color: #f1f5f9;
 }
 
@@ -3036,14 +3032,14 @@ ConfigModal {
     max-width: 95%;
     height: 35;
     max-height: 95%;
-    background: #14161b !important;
-    border: round #334155;
+    background: $bg-surface !important;
+    border: round $border-default;
     padding: 1 2;
     visibility: visible;
 }
 
 #config_card:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #config_header_row {
@@ -3052,13 +3048,13 @@ ConfigModal {
 }
 
 #config_header_title {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: 1fr;
 }
 
 #config_nav_hint {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 #config_status_label {
@@ -3066,7 +3062,7 @@ ConfigModal {
     width: 100%;
     margin-bottom: 1;
     padding: 0 1;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     text-overflow: ellipsis;
     overflow-x: hidden;
@@ -3082,7 +3078,7 @@ ConfigModal {
     min-height: 1;
     padding: 0 1;
     margin-bottom: 1;
-    color: #94a3b8;
+    color: $text-secondary;
     background: #0f172a;
     border: round #1e293b;
     text-overflow: ellipsis;
@@ -3096,7 +3092,7 @@ ConfigModal {
 }
 
 .config_tab_banner.status_warn {
-    color: #f59e0b;
+    color: $semantic-amber;
     background: #241d0f;
     border: round #d97706;
 }
@@ -3114,29 +3110,29 @@ ConfigModal {
 
 #config_tabs Tabs {
     background: #101318;
-    border-bottom: solid #282e3a;
+    border-bottom: solid $border-subtle;
     margin-bottom: 1;
 }
 
 #config_tabs Tabs .underline--bar {
-    color: #38bdf8;
-    background: #38bdf8;
+    color: $accent-primary;
+    background: $accent-primary;
 }
 
 #config_tabs Tab {
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 0 2;
 }
 
 #config_tabs Tab:hover {
-    color: #e2e8f0;
+    color: $text-primary;
     background: #1a202c;
 }
 
 #config_tabs Tab.-active {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     background: #182234;
     border: none;
@@ -3152,7 +3148,7 @@ ConfigModal {
 }
 
 .config_field_label {
-    color: #cbd5e1;
+    color: $text-body;
     margin-top: 0;
     margin-bottom: 0;
     height: 1;
@@ -3172,7 +3168,7 @@ ConfigModal {
 .config_switch_label {
     width: auto;
     height: 1;
-    color: #cbd5e1;
+    color: $text-body;
     margin-right: 1;
     margin-top: 0;
     margin-bottom: 0;
@@ -3230,7 +3226,7 @@ ConfigModal {
 }
 
 .cfg_section_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: 1fr;
     height: 1;
@@ -3246,7 +3242,7 @@ ConfigModal {
     margin-left: 1;
     border: none;
     background: #082f49;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
 }
 
@@ -3260,7 +3256,7 @@ ConfigModal {
     min-width: 12;
     height: 1;
     padding: 0 1;
-    color: #34d399;
+    color: $semantic-green;
     background: #064e3b;
     border: none;
     margin-left: 1;
@@ -3275,7 +3271,7 @@ ConfigModal {
     min-width: 9;
     height: 1;
     padding: 0 1;
-    color: #f87171;
+    color: $semantic-red;
     background: #451a1a;
     border: none;
     margin-left: 1;
@@ -3294,10 +3290,10 @@ ConfigModal {
 }
 
 .cfg_empty_keys_msg {
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 1 1;
     text-style: italic;
-    background: #0f1114;
+    background: $bg-inset;
     border: round #1e293b;
     margin-bottom: 1;
     width: 100%;
@@ -3305,8 +3301,8 @@ ConfigModal {
 
 .cfg_key_card {
     height: auto;
-    background: #0f1114;
-    border: round #282e3a;
+    background: $bg-inset;
+    border: round $border-subtle;
     padding: 0 1;
     margin-bottom: 1;
     width: 100%;
@@ -3317,7 +3313,7 @@ ConfigModal {
 }
 
 .cfg_key_card.cfg_key_card_selected {
-    border: round #38bdf8;
+    border: round $accent-primary;
     background: #141a24;
 }
 
@@ -3355,18 +3351,18 @@ ConfigModal {
     height: 1;
     width: 100%;
     align: left middle;
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 .cfg_key_meta_text {
     width: 1fr;
-    color: #94a3b8;
+    color: $text-secondary;
     text-overflow: ellipsis;
 }
 
 .cfg_key_masked_text {
     width: auto;
-    color: #94a3b8;
+    color: $text-secondary;
     text-overflow: ellipsis;
 }
 
@@ -3384,17 +3380,17 @@ ConfigModal {
     margin-left: 1;
     border: none;
     background: #1e293b;
-    color: #cbd5e1;
+    color: $text-body;
     padding: 0 1;
 }
 
 .cfg_key_action_btn:hover {
-    background: #334155;
+    background: $bg-hover;
     color: #ffffff;
 }
 
 .cfg_key_edit_btn {
-    color: #38bdf8;
+    color: $accent-primary;
     background: #082f49;
 }
 
@@ -3404,7 +3400,7 @@ ConfigModal {
 }
 
 .cfg_key_activate_btn {
-    color: #34d399;
+    color: $semantic-green;
     background: #064e3b;
     min-width: 12;
 }
@@ -3420,7 +3416,7 @@ ConfigModal {
 }
 
 .cfg_key_delete_btn {
-    color: #f87171;
+    color: $semantic-red;
     background: #451a1a;
 }
 
@@ -3432,7 +3428,7 @@ ConfigModal {
 #cfg_key_editor {
     height: auto;
     background: #101318;
-    border: round #334155;
+    border: round $border-default;
     padding: 1 1;
     margin-top: 1;
     margin-bottom: 1;
@@ -3440,7 +3436,7 @@ ConfigModal {
 }
 
 #cfg_editor_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: 100%;
     height: 1;
@@ -3472,11 +3468,11 @@ ConfigModal {
     margin-right: 0;
     border: none;
     background: #1e293b;
-    color: #cbd5e1;
+    color: $text-body;
 }
 
 #cfg_editor_footer_row .key_action_btn:hover {
-    background: #334155;
+    background: $bg-hover;
     color: #ffffff;
 }
 
@@ -3493,20 +3489,20 @@ ConfigModal {
 
 #cfg_editor_cancel_btn {
     background: #1e293b;
-    color: #cbd5e1;
+    color: $text-body;
 }
 
 #cfg_editor_cancel_btn:hover {
-    background: #334155;
+    background: $bg-hover;
     color: #ffffff;
 }
 
 #config_tabs Input {
     width: 100%;
     height: 3;
-    background: #0f1114;
-    border: round #282e3a;
-    color: #e2e8f0;
+    background: $bg-inset;
+    border: round $border-subtle;
+    color: $text-primary;
     margin-bottom: 0;
     padding: 0 1;
     overflow-x: hidden;
@@ -3514,7 +3510,7 @@ ConfigModal {
 }
 
 #config_tabs Input:focus {
-    border: round #38bdf8;
+    border: round $border-focus;
     color: #f8fafc;
 }
 
@@ -3528,14 +3524,14 @@ ConfigModal {
 #config_card Button {
     background: #1e293b;
     border: none;
-    color: #cbd5e1;
+    color: $text-body;
     min-width: 13;
     height: 1;
     margin-left: 1;
 }
 
 #config_card Button:hover {
-    background: #334155;
+    background: $bg-hover;
     color: #f1f5f9;
 }
 
@@ -3551,7 +3547,7 @@ ConfigModal {
 
 #config_card #cfg_test_btn {
     background: #1e293b;
-    color: #38bdf8;
+    color: $accent-primary;
 }
 
 #config_card #cfg_test_btn:hover {
@@ -3560,7 +3556,7 @@ ConfigModal {
 }
 
 #config_card #cfg_reset_btn {
-    color: #f87171;
+    color: $semantic-red;
 }
 
 #config_card #cfg_reset_btn:hover {
@@ -3607,9 +3603,9 @@ Toast {
     height: auto;
     padding: 0 1;
     margin: 0;
-    border: round #334155;
+    border: round $border-default;
     background: #11141c;
-    color: #e2e8f0;
+    color: $text-primary;
     text-wrap: wrap;
 }
 
@@ -3626,12 +3622,12 @@ Toast.-information {
 }
 
 Toast.-information .toast--title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
 }
 
 Toast.-information:hover {
-    border: round #38bdf8;
+    border: round $accent-primary;
 }
 
 /* --- Category 2: Warning (Warm Amber) --- */
@@ -3642,7 +3638,7 @@ Toast.-warning {
 }
 
 Toast.-warning .toast--title {
-    color: #f59e0b;
+    color: $semantic-amber;
     text-style: bold;
 }
 
@@ -3658,12 +3654,12 @@ Toast.-error {
 }
 
 Toast.-error .toast--title {
-    color: #f87171;
+    color: $semantic-red;
     text-style: bold;
 }
 
 Toast.-error:hover {
-    border: round #f87171;
+    border: round $semantic-red;
 }
 
 /* --- Category 4: Success (Emerald Mint) --- */
@@ -3674,12 +3670,12 @@ Toast.-success {
 }
 
 Toast.-success .toast--title {
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
 }
 
 Toast.-success:hover {
-    border: round #34d399;
+    border: round $semantic-green;
 }
 
 /* ==========================================================================
@@ -3702,7 +3698,7 @@ Button.checkpoint_btn {
     min-width: 3;
     background: #1e3a5f;
     border: none !important;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     margin: 0;
     padding: 0;
@@ -3731,7 +3727,7 @@ Button.checkpoint_btn:focus,
 #reset_session_btn {
     margin-left: 1;
     background: #2d1417;
-    color: #f87171;
+    color: $semantic-red;
 }
 
 #reset_session_btn:hover,
@@ -3748,8 +3744,8 @@ LoadCheckpointModal {
 }
 
 #checkpoint_modal_card {
-    background: #14161b !important;
-    border: round #38bdf8;
+    background: $bg-surface !important;
+    border: round $accent-primary;
     padding: 1 2;
     visibility: visible;
 }
@@ -3776,13 +3772,13 @@ LoadCheckpointModal {
 }
 
 #checkpoint_modal_title {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: 1fr;
 }
 
 #checkpoint_modal_hint {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 #checkpoint_modal_meta_row {
@@ -3792,39 +3788,39 @@ LoadCheckpointModal {
 }
 
 #checkpoint_modal_meta_target {
-    color: #cbd5e1;
+    color: $text-body;
     width: 1fr;
     margin-left: 1;
 }
 
 .checkpoint_sec_badge {
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
 }
 
 #checkpoint_modal_desc {
-    color: #94a3b8;
+    color: $text-secondary;
     width: 100%;
     height: auto;
     margin-bottom: 1;
 }
 
 .checkpoint_input_label {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     margin-bottom: 1;
 }
 
 #checkpoint_name_input {
-    background: #0f1114;
-    border: tall #334155;
+    background: $bg-inset;
+    border: tall $border-default;
     color: #f1f5f9;
     margin-bottom: 1;
     height: 3;
 }
 
 #checkpoint_name_input:focus {
-    border: tall #38bdf8;
+    border: tall $border-focus;
 }
 
 #checkpoint_list_subbar {
@@ -3834,7 +3830,7 @@ LoadCheckpointModal {
 }
 
 .checkpoint_subheading {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: 1fr;
 }
@@ -3846,8 +3842,8 @@ LoadCheckpointModal {
 #checkpoint_list_container {
     height: 1fr;
     min-height: 8;
-    background: #0f1114;
-    border: round #282e3a;
+    background: $bg-inset;
+    border: round $border-subtle;
     padding: 0;
     margin-top: 1;
     margin-bottom: 1;
@@ -3875,7 +3871,7 @@ LoadCheckpointModal {
 #checkpoint_list_view > ListItem.-highlight,
 #checkpoint_list_view > ListItem.--highlight {
     background: #182234 !important;
-    border-left: thick #38bdf8 !important;
+    border-left: thick $accent-primary !important;
 }
 
 .checkpoint_item_content {
@@ -3893,7 +3889,7 @@ LoadCheckpointModal {
 
 .checkpoint_tool_badge {
     background: #132238;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     padding: 0 1;
     margin-right: 1;
@@ -3910,7 +3906,7 @@ LoadCheckpointModal {
 }
 
 .checkpoint_filesize {
-    color: #94a3b8;
+    color: $text-secondary;
     margin-right: 2;
     content-align: right middle;
 }
@@ -3921,7 +3917,7 @@ LoadCheckpointModal {
 }
 
 .checkpoint_item_meta {
-    color: #94a3b8;
+    color: $text-secondary;
     height: 1;
     width: 100%;
     margin-top: 0;
@@ -3946,14 +3942,14 @@ LoadCheckpointModal {
 }
 
 .checkpoint_empty_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     text-align: center;
     width: 100%;
 }
 
 .checkpoint_empty_label {
-    color: #94a3b8;
+    color: $text-secondary;
     text-align: center;
     width: 100%;
     margin-top: 1;
@@ -3985,6 +3981,18 @@ LoadCheckpointModal {
     background: transparent !important;
 }
 
+/* Keep the signature on a single line, separated from the task below. */
+#home_header {
+    background: $bg-base;
+    border: none;
+    border-bottom: solid $border-subtle;
+    padding: 1 1 0 1;
+}
+
+#home_header:focus-within {
+    border-bottom: solid $border-focus;
+}
+
 #home_brand {
     width: 1fr;
     height: 1;
@@ -3998,7 +4006,7 @@ Button#home_running_badge {
     border: none;
     background: transparent;
     padding: 0 1;
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
 }
 

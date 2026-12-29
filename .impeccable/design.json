@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T02:31:45.294699+00:00",
+  "title": "Design System: CyGuide",
+  "extensions": {
+    "breakpoints": [
+      {
+        "name": "Home version",
+        "value": "56ch"
+      },
+      {
+        "name": "Inline header counts",
+        "value": "72ch"
+      },
+      {
+        "name": "Side-by-side lists",
+        "value": "80ch"
+      },
+      {
+        "name": "Navigation sidebar",
+        "value": "110ch"
+      }
+    ]
+  },
+  "components": [],
+  "narrative": {
+    "northStar": "Keep the next keystroke visible",
+    "overview": "A learner should be able to glance away from a lesson, return to the terminal and immediately see where the next keystroke will go. Give the current task the most space. Give keyboard focus the clearest edge. Keep supporting information close to what it describes.\n\nUse the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.",
+    "keyCharacteristics": [
+      "Graphite surfaces",
+      "Cyan keyboard focus",
+      "Quiet dividers",
+      "Compact prompt signature"
+    ],
+    "rules": [
+      {
+        "name": "Terminal contrast",
+        "body": "Use 4.5 to 1 for reading text and 3 to 1 for focus outlines.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Keep the current task readable when the terminal shrinks."
+    ],
+    "donts": [
+      "Avoid opaque fills behind rounded border glyphs."
+    ]
+  }
+}

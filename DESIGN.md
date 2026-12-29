@@ -1,0 +1,91 @@
+---
+name: CyGuide
+description: A graphite and cyan terminal workspace for independent cybersecurity learners.
+colors:
+  bg-base: "#0c0d10"
+  bg-surface: "#14161b"
+  bg-elevated: "#181c24"
+  bg-active: "#282e3a"
+  bg-hover: "#334155"
+  bg-inset: "#0f1114"
+  border-subtle: "#283344"
+  border-default: "#334155"
+  border-focus: "#38bdf8"
+  text-primary: "#e2e8f0"
+  text-body: "#cbd5e1"
+  text-secondary: "#94a3b8"
+  accent-primary: "#38bdf8"
+  accent-cyan: "#7dd3fc"
+  semantic-green: "#34d399"
+  semantic-red: "#f87171"
+  semantic-amber: "#f59e0b"
+  semantic-gold: "#c5a059"
+components:
+  selected-row:
+    backgroundColor: "{colors.bg-active}"
+    textColor: "{colors.text-primary}"
+  pane:
+    backgroundColor: "{colors.bg-surface}"
+    textColor: "{colors.text-body}"
+---
+
+## Overview
+
+A learner should be able to glance away from a lesson, return to the terminal and immediately see where the next keystroke will go. Give the current task the most space. Give keyboard focus the clearest edge. Keep supporting information close to what it describes.
+
+Use the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.
+
+## Colors
+
+The [Textual stylesheet](cyguide/ui/style.css) implements the roles above. Use a dollar prefix in TCSS. For example, `border: round $border-focus;` gives the keyboard destination a cyan edge. [Rich text helpers](cyguide/ui/presentation.py) handle styled content such as the signature.
+
+| Role | Use |
+| --- | --- |
+| `bg-base`, `bg-surface`, `bg-inset`, `bg-elevated` | Canvas, working pane, field and raised control |
+| `bg-active`, `bg-hover` | Current list row and compact control hover |
+| `border-subtle`, `border-default`, `border-focus` | Divider, pane boundary and focused pane |
+| `text-primary`, `text-body`, `text-secondary` | Current destination, reading text and metadata |
+| `accent-primary`, `accent-cyan` | Interactive cues and the brightest prompt or action |
+| `semantic-green`, `semantic-amber`, `semantic-red` | Running or successful, attention needed, failure or destructive action |
+| `semantic-gold` | Supporting technical annotations in learning content |
+
+Pair state colours with a word or distinct glyph. Keep text contrast at least 4.5 to 1 and focus edges at least 3 to 1 against their surfaces. Preserve the meaning of tool output, ANSI streams and syntax highlighting.
+
+## Typography
+
+Use the terminal’s own monospace font. A title earns weight through its position and bold text. Keep names in their original case and short section labels in capitals. Show shortcuts as the actual keys. Render bracketed hints literally. Right-align counts and relative times so they stay easy to compare.
+
+## Layout
+
+Measure in terminal cells. Use one column between an edge and its contents, one row per list entry and one blank row between unrelated groups. Keep a control beside the data it changes. Put secondary actions in the footer or command palette when space is tight.
+
+| Review size | Acceptance target |
+| --- | --- |
+| 40 × 16 | Home keeps the signature, launch actions and running indicator available. Stack the lists and scroll to focus. |
+| 80 × 24 | Keep the task readable. In Learn, collapse optional panes before the lesson disappears. In Settings, keep the focused field and primary action reachable. |
+| 132 × 42 | Use the extra width for useful detail. Preserve one clear keyboard destination across panes. |
+
+Home shows its sidebar from 110 columns and keeps 80 columns for content. Respect the saved width when the terminal grows again. The Learn and Settings targets above guide their upcoming layout work.
+
+## Elevation & Depth
+
+Use a change in surface tone or a single quiet divider to group related information. Reserve full outlines for independent panes, dialogs and controls. Avoid drawing a separate box around each label or read-only value.
+
+## Shapes
+
+A rounded terminal border occupies rectangular cells. Keep outlined button backgrounds and focus tints transparent so the fill cannot protrude beyond the glyphs. A one-row action can use a solid background. Keep the same dimensions on hover, focus and press.
+
+## Components
+
+- **Home** gives the next action priority. Offer Learn on first launch and Resume when a real destination exists. Keep counts visually secondary.
+- **Catalogue and Learn** put the selected tool and actual lesson content first. When no recipe exists, describe what the learner can still do.
+- **Practice and Power** keep the session, command input and live output visible. Place diagnostics near the affected tool.
+- **Lists** retain each pane’s cursor. Highlight only the focused selection in graphite. Use arrow keys for spatial movement and Tab as an alternative.
+- **Actions** use a quiet outline at rest, a brighter outline on hover and an underline on keyboard focus. A destructive action keeps its warning colour.
+- **Settings and the command palette** name the current context and show the exit key. Distinguish a configured preference from a service that is actually available.
+
+## Do's and Don'ts
+
+Check the real application with empty and populated local data. Follow a keyboard path through a resize and back. Verify that focus remains visible, hover leaves the layout still and long names preserve the adjacent status. Avoid fictional progress, unavailable actions and decorative telemetry.
+
+Run `.venv/bin/pytest tests/unit/ui/test_design.py tests/integration/test_startup.py` when changing the palette or signature. The checks cover the declared palette, the Rich wordmark and real Home interactions. Inspect screen-specific styles separately.

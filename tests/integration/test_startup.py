@@ -158,6 +158,10 @@ async def test_home_sidebar_settings_help_and_responsive_layout(launched_app):
         home = app.screen
         assert await pilot.click("#nav_settings_item")
         assert isinstance(app.screen, ConfigModal)
+        assert "›_ CyGuide  /  Settings" in str(
+            app.screen.query_one("#config_header_title").content
+        )
+        assert "[Esc]" in app.export_screenshot()
         await pilot.press("escape")
         assert app.screen is home
 
@@ -263,6 +267,8 @@ async def test_home_lists_and_live_practice_jobs(launched_app):
         app.power_facade.register_job(job)
         await pilot.pause()
         assert badge.display
+        assert "›_ CyGuide" in str(home.query_one("#home_brand").content)
+        assert home.query_one("#home_brand").region.width >= len("›_ CyGuide")
         await pilot.resize_terminal(80, 24)
         await pilot.press("up", "up")
         assert badge.has_focus
