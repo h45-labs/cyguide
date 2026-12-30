@@ -7,7 +7,7 @@
 **Q17 · Combine automated tests with rendered review.** Start from the repository root with the development environment installed.
 
 ```sh
-.venv/bin/pytest -q tests/unit/ui/test_design.py tests/integration/test_startup.py
+.venv/bin/pytest -q tests/unit/ui/test_design.py tests/integration/test_startup.py tests/integration/test_home_focus.py
 .venv/bin/pytest -q tests/unit/ui/test_panes.py tests/unit/ui/test_pane_layout.py tests/unit/ui/test_form_controls.py
 .venv/bin/pytest -q tests/integration/test_tui_workflow_proof.py tests/integration/test_provider_lessons.py
 ```
@@ -21,13 +21,23 @@ The [action snapshots](../../../tests/integration/snapshots/actions.txt) record 
 - [ ] Inspect the rendered app at the [review sizes](responsive.md). Check keyboard-only operation, pointer feedback, long labels and [accessible cues](accessibility.md). Test with animations disabled.
 - [ ] Record the screen, state, dimensions, keys, expected result, observed result and test or capture reference in the change description. Record outstanding gaps below.
 
+## Personal Home review
+
+Run the [startup journeys](../../../tests/integration/test_startup.py) and [focus journeys](../../../tests/integration/test_home_focus.py) together. The restart test runs a local formatter through a process double, removes it from the next launch’s catalogue and resumes the previous Practice session. The launch count must stay at one.
+
+- At 40 × 16, press Down from the launch actions. Traverse the stacked lists and open Help, then press Esc. Check that the same selected row is visible.
+- At 80 × 24, use six sessions and long names. Check that Browse all and View all sessions fit and that relative times remain visible. Resize through 79 and 80 columns with Recent Sessions focused.
+- At 132 × 42, use Left to reach navigation and Up to wrap to Help. Resize through 109 and 110 columns and check that the saved width returns. With a running job, check the gap between the signature and counts at 72 columns.
+
+Local headless review on 2026-12-30 covered first launch and returning learners with animations off. Learn had initial focus on an empty Home, and Resume reopened the available Practice session without replaying its command. The selected row remained visible after stacking. Both list actions fit at 80 × 24, and the 72-column header dropped the version when the running indicator needed room. Maintainer review is still required before merging #52.
+
 ## Screen checklist
 
 **Q18 · Apply immediately to new and changed controls.** Exercise every consuming screen when changing a shared control. Keep existing gaps open until verified. To finish a redesigned screen, pass the common checks above and every applicable item in its row. Replace the open marker with a link to the evidence and date. A passing subset of tests alone cannot close a row.
 
 | Open scope | Required journey and outstanding checks |
 | --- | --- |
-| [ ] [Home · #52](https://github.com/h45-labs/cyguide/issues/52) | Launch empty and returning. Verify a single primary action, one unboxed counts line and usable lists at 40 × 16. Resume, return and confirm no replay. |
+| [Home · #52](https://github.com/h45-labs/cyguide/issues/52) | [Local review · 2026-12-30](#personal-home-review) · Maintainer review pending. |
 | [ ] [Learn catalogue · #64](https://github.com/h45-labs/cyguide/issues/64) | Search, filter, open and return to the same tool. Check long output types in the 80 × 24 inspector and explain alternatives for tools without recipes. |
 | [ ] [Learning Mode · #64](https://github.com/h45-labs/cyguide/issues/64) | Resize a wide lesson with Tutor open to 80 × 24. Verify collapse order, access to configuration, recovery of pane widths and a usable path without AI or recipes. |
 | [ ] [Practice · #65](https://github.com/h45-labs/cyguide/issues/65) | Select a workspace and session, enter Power and return. Keep long session names identifiable and the launch action readable. Check compact workspace totals and long tool alerts at 80 × 24. |

@@ -63,9 +63,11 @@ class PaneEmptyState(Vertical):
         title_classes: str = "session_empty_title",
         hint_classes: str = "session_empty_hint",
         classes: str = "session_empty_card",
+        id: str | None = None,
     ):
         super().__init__(
             Label(title, classes=title_classes, markup=False),
             Label(hint, classes=hint_classes, markup=False),
+            id=id,
             classes=classes,
         )

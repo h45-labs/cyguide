@@ -27,7 +27,9 @@ cyg doctor
 
 Run `uv run cyg` from the checkout or `cyg` after installation. On first launch, press **Enter** to explore the tool catalogue. **Explore Tools** groups learning tools by category. Select a category to filter the catalogue, or choose **Browse all**. Home shows registered learning tools, active workspaces and active Practice sessions on one line. On narrow screens, WS means workspaces. A dash means a source was unavailable.
 
-On later launches, **Resume** opens the latest available tool or Practice session. Use the arrow keys to move between actions, lists and the sidebar. Press **Enter** to open the highlighted choice. Below 80 columns, move down past **Browse all** to reach recent sessions.
+On later launches, **Resume** opens the latest available tool or active Practice session. Home skips tools that have been removed and sessions that have been archived. Press **Enter** to resume, or choose **Learn** or **Practice** to start somewhere else.
+
+Use **Tab** and **Shift+Tab** to move between controls. From **Explore Tools**, press **Right** to reach **Recent Sessions**. Below 80 columns the lists stack, so move down past **Browse all** instead. Returning from Settings or Help restores your place. If a session disappears, Home selects a nearby entry.
 
 When Practice jobs are queued or running, press **Up** from the main buttons and **Enter** to open the job queue in the most recently used session with active jobs.
 

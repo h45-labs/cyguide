@@ -1,21 +1,9 @@
 """Exercise the real CLI launch and both routes back to Home."""
 
 import pytest
-from textual.app import App
 from textual.widgets import Button
 
 from cyguide.cli import main
-
-
-@pytest.fixture
-def launched_app(monkeypatch, tmp_path):
-    monkeypatch.setenv("CYGUIDE_DATA_DIR", str(tmp_path))
-    launches = []
-    monkeypatch.setattr(App, "run", lambda app: launches.append(app))
-    assert main([]) == 0
-    (app,) = launches
-    return app
-
 
 pytestmark = [pytest.mark.proof, pytest.mark.asyncio]
 
@@ -469,3 +457,124 @@ async def test_action_row_snapshots(launched_app):
     actual = "\n".join(rows) + "\n"
     expected = Path(__file__).with_name("snapshots") / "actions.txt"
     assert actual == expected.read_text(encoding="utf-8")
+
+
+async def test_home_keeps_running_status_separate_from_counts(launched_app):
+    from uuid import UUID, uuid4
+
+    from ether.schemas.power import JobStatus, JobStatusEnum
+    from rich.cells import cell_len
+
+    app = launched_app
+    async with app.run_test(size=(80, 24)) as pilot:
+        ws = await app.workspaces.create_workspace("Personal")
+        await app.workspaces.create_session(ws, "Notes")
+        session = await app.workspaces.create_session(ws, "Reading logs")
+        await pilot.press("p", "escape")
+        home = app.screen
+        brand = home.query_one("#home_brand")
+        badge = home.query_one("#home_running_badge", Button)
+        app.power_facade.register_job(
+            JobStatus(
+                job_id=uuid4(),
+                session_id=UUID(session),
+                tool_name="test",
+                status=JobStatusEnum.RUNNING,
+            )
+        )
+        await pilot.pause()
+        for width in (72, 79, 80, 109, 110, 132, 40):
+            await pilot.resize_terminal(width, 16 if width == 40 else 24)
+            await pilot.pause()
+            assert badge.display and home.region.contains_region(badge.region)
+            assert badge.content_region.width >= cell_len(str(badge.label))
+            assert brand.content_region.width >= cell_len(str(brand.content))
+            (counts,) = [
+                w for w in home.query("#home_metrics_inline, #home_header_metrics") if w.display
+            ]
+            assert counts.region.height == 1
+            assert counts.content_region.width >= cell_len(str(counts.content))
+            if brand.region.y == counts.region.y:
+                assert (
+                    brand.content_region.x + cell_len(str(brand.content)) < counts.content_region.x
+                )
+            assert home.focused.id == "home_resume_btn"
+
+
+async def test_restart_skips_missing_tool_and_reopens_practice_without_replay(
+    tmp_path, formatter, monkeypatch
+):
+    from textual.widgets import Input
+
+    from cyguide.app import CyGuideApp
+    from cyguide.ui.widgets.power import CommandPalette
+
+    _, launch = formatter
+    monkeypatch.setenv("ETHER_PLUGIN_TRUST_MODE", "dev")
+    monkeypatch.setattr(CommandPalette, "_async_update_git_branch", lambda self: None)
+    monkeypatch.setattr(CommandPalette, "_update_lhost_badge", lambda self: None)
+    app = CyGuideApp(
+        data_dir=str(tmp_path), tools_dir=str(tmp_path / "tools"), chooser_enabled=True
+    )
+    async with app.run_test(size=(80, 24)) as pilot:
+        ws = await app.workspaces.create_workspace("Personal")
+        session = await app.workspaces.create_session(ws, "Formatting exercise")
+        await pilot.press("p", "escape", "enter")
+        assert app.screen is app.get_screen("power_mode")
+        field = app.screen.query_one("#command_input", Input)
+        field.value = "> formatter --label example"
+        await field.action_submit()
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        (job,) = app.power_facade.get_session_active_jobs(session)
+        task = app.power_facade.get_running_task(job.job_id)
+        if task:
+            await task
+        launch.assert_awaited_once()
+        await pilot.press("escape", "escape", "l", "enter")
+        assert app.learning_mode_tool == "formatter"
+        await pilot.press("escape", "escape")
+        assert "formatter" in str(app.screen.query_one("#home_hero_title").content)
+
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    restarted = CyGuideApp(data_dir=str(tmp_path), tools_dir=str(empty), chooser_enabled=True)
+    async with restarted.run_test(size=(80, 24)) as pilot:
+        assert "Formatting exercise" in str(restarted.screen.query_one("#home_hero_title").content)
+        assert restarted.focused.id == "home_resume_btn"
+        await pilot.press("enter")
+        assert restarted.screen is restarted.get_screen("power_mode")
+        assert restarted.selected_session_id == session
+        await restarted.workers.wait_for_complete()
+        await pilot.press("escape", "escape")
+        assert restarted.screen is restarted.get_screen("home")
+        launch.assert_awaited_once()
+
+
+async def test_home_lists_keep_actions_and_selected_row_in_view(launched_app):
+    from textual.widgets import ListView
+
+    app = launched_app
+    async with app.run_test(size=(80, 24)) as pilot:
+        workspace = await app.workspaces.create_workspace("Personal")
+        for index in range(6):
+            await app.workspaces.create_session(workspace, f"Notes {index} " + "長" * 24)
+        await pilot.press("p", "escape")
+        home = app.screen
+        viewport = home.query_one("#home_main_scroll")
+        for selector in ("#home_browse_all_btn", "#home_view_all_btn"):
+            button = home.query_one(selector, Button)
+            assert viewport.region.contains_region(button.region)
+            assert button.parent.region.contains_region(button.region)
+        await pilot.press("right", "right", "down", "down", "down", "down", "down")
+        recent = home.query_one("#home_recent_list", ListView)
+        assert recent.has_focus
+        for width, height in ((80, 24), (79, 24), (40, 16), (132, 42)):
+            await pilot.resize_terminal(width, height)
+            await pilot.pause()
+            assert recent.has_focus
+            assert recent.index == 4
+            selected = recent.highlighted_child
+            assert viewport.region.contains_region(selected.region)
+            assert recent.region.contains_region(selected.region)
+            assert selected.region.contains_region(selected.query_one(".dashboard_meta").region)
