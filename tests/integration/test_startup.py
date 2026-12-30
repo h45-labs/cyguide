@@ -596,10 +596,16 @@ async def test_home_orchid_accents_leave_focus_cyan(launched_app):
         home = launched_app.screen
         orchid = rendered_colours(home.query_one("#home_brand"))["›_"]
         assert orchid == "#f472b6"
-        for selector in ("#home_recipes_title", "#home_recent_title"):
+        for selector, title in (
+            ("#home_recipes_title", "EXPLORE TOOLS"),
+            ("#home_recent_title", "RECENT SESSIONS"),
+        ):
             heading = rendered_colours(home.query_one(selector))
-            assert heading["◆"] == orchid
-            assert any(text.isdigit() and colour == orchid for text, colour in heading.items())
+            assert (
+                " ".join(text for text, colour in heading.items() if colour == orchid)
+                == f"◆ {title}"
+            )
+            assert any(text.isdigit() and colour == "#94a3b8" for text, colour in heading.items())
         shortcuts = {
             key: colour
             for w in home.query("FooterKey")
@@ -616,3 +622,13 @@ async def test_home_orchid_accents_leave_focus_cyan(launched_app):
         learn = home.query_one("#home_learn_btn", Button)
         assert learn.has_focus
         assert rendered_colours(learn)["╭"] == "#38bdf8"
+
+        await pilot.resize_terminal(132, 42)
+        await pilot.press("left", "down")
+        nav = home.query_one("#home_nav_list")
+        assert nav.has_focus and nav.highlighted_child.id == "nav_learn_item"
+        pointer = rendered_colours(home.query_one("#nav_home_item Static"))
+        assert pointer["▸"] == orchid
+        assert pointer["Home"] != orchid
+        for selector in ("#home_sidebar PaneHeader Label", "#nav_application_heading Static"):
+            assert set(rendered_colours(home.query_one(selector)).values()) == {orchid}

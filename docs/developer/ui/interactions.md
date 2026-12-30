@@ -6,6 +6,8 @@
 
 **Q10 · Follow the layout.** Up and Down move between rows. Left and Right move between adjacent panes or actions and stop at the outer edges. Stacked panes follow vertical order. The navigation sidebar wraps vertically and skips headings and spacers. Tab and Shift+Tab visit actionable controls in reading order and reverse order. Enter activates the current choice.
 
+On Home, the orchid `▸` stays beside the current screen. The graphite row follows the keyboard selection and clears when focus leaves the sidebar. Keep navigation labels off-white.
+
 Let text fields, editors and interactive terminals handle their editing keys. Keep a discoverable keyboard route out of the control. Pointer hover never moves keyboard focus. Footer keys use orchid for their shortcut text. Keep the focused control identifiable by its cyan edge even when shortcuts are visible.
 
 ## Back and cancel

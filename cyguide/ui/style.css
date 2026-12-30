@@ -3826,8 +3826,12 @@ LoadCheckpointModal {
 #home_nav_list > ListItem.nav_section_heading {
     height: 1;
     padding: 0 1;
-    color: #a8b6ca;
     background: transparent !important;
+}
+
+#nav_application_heading > Static {
+    color: $accent-orchid;
+    text-style: bold;
 }
 
 /* Keep the signature on a single line, separated from the task below. */

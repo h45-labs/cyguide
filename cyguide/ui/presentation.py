@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from rich.text import Text
 
 __all__ = [
+    "ORCHID",
     "SCHEMA_DISPLAY_MAP",
     "build_section_heading",
     "build_wordmark",
@@ -19,13 +20,13 @@ __all__ = [
     "build_ip_to_name_map",
 ]
 
-_ORCHID = "#f472b6"
+ORCHID = "#f472b6"
 
 
 def build_wordmark(suffix: Optional[str] = None) -> Text:
     """Build the single-line CyGuide wordmark with an optional contextual suffix."""
     parts: List[Tuple[str, str]] = [
-        ("›_", f"bold {_ORCHID}"),
+        ("›_", f"bold {ORCHID}"),
         (" CyGuide", "bold #e2e8f0"),
     ]
     if suffix:
@@ -35,17 +36,17 @@ def build_wordmark(suffix: Optional[str] = None) -> Text:
 
 def build_section_heading(
     title: str,
-    title_style: str,
+    title_style: str = f"bold {ORCHID}",
     count: Optional[str] = None,
     count_style: Optional[str] = None,
 ) -> Text:
     """Build a section heading with a shared orchid diamond and optional count."""
     parts: List[Tuple[str, str]] = [
-        ("◆ ", f"bold {_ORCHID}"),
+        ("◆ ", f"bold {ORCHID}"),
         (title, title_style),
     ]
     if count is not None:
-        parts.append((f"  {count}", count_style or _ORCHID))
+        parts.append((f"  {count}", count_style or "#94a3b8"))
     return Text.assemble(*parts)
 
 

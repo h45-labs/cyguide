@@ -25,7 +25,7 @@ The [action snapshots](../../../tests/integration/snapshots/actions.txt) record 
 
 Run the [palette checks](../../../tests/unit/ui/test_design.py) and the [rendered Home test](../../../tests/integration/test_startup.py) with colour enabled. At 80 × 24, hover over the Learn shortcut. The description should brighten while the key stays orchid and the Learn button keeps its cyan focus edge. Press S to check the Settings prompt, then Esc to return.
 
-Local headless review on 2026-12-30 covered Home at 40 × 16, 80 × 24 and 132 × 42. The orchid prompt, section diamonds and heading counts stayed distinct from the cyan primary action and green running indicator. At 80 × 24, Learn and Practice shared the footer colours. Their existing inspector and alert clipping remains tracked below.
+Local headless review on 2026-12-30 covered Home at 40 × 16, 80 × 24 and 132 × 42. Check that Explore Tools and Recent Sessions have bold orchid titles and muted numeric counts. At 132 × 42, press Left and Down from the first action. Check that Navigation and Application are bold orchid, the orchid pointer stays beside Home and the graphite highlight moves to Learn. At 80 × 24, Learn and Practice shared the footer colours. Their existing inspector and alert clipping remains tracked below.
 
 ## Personal Home review
 

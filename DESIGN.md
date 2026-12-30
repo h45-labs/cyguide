@@ -48,12 +48,12 @@ The [Textual stylesheet](cyguide/ui/style.css) implements the roles above. Use a
 | `bg-active`, `bg-hover` | Current list row and compact control hover |
 | `border-subtle`, `border-default`, `border-focus` | Divider, pane boundary and focused pane |
 | `text-primary`, `text-body`, `text-secondary` | Current destination, reading text and metadata |
-| `accent-primary`, `accent-cyan` | Keyboard focus, active navigation and primary actions |
-| `accent-orchid` | Signature prompt, footer key glyphs, Home section diamonds and available Explore Tools and Recent Sessions heading counts |
+| `accent-primary`, `accent-cyan` | Keyboard focus and primary actions |
+| `accent-orchid` | Signature prompt, footer keys, Home section diamonds, section titles and current-screen pointer |
 | `semantic-green`, `semantic-amber`, `semantic-red` | Running or successful, attention needed, failure or destructive action |
 | `semantic-gold` | Supporting technical annotations in learning content |
 
-Use orchid sparingly so cyan focus remains easy to find. Keep heading words, row metadata and the overview counts in their existing text roles. Preserve the colour of mode labels and status messages, including unavailable counts. Keep orchid off backgrounds, borders and tool output.
+On Home, use bold orchid for Navigation, Application, Explore Tools and Recent Sessions. Keep the existing diamonds in the same colour. Use muted slate (`text-secondary`) for numeric section counts, including zero. Keep the overview counts and row metadata unchanged. The orchid `▸` marks Home while the graphite highlight follows keyboard selection. Preserve the colour of mode labels and status messages, including unavailable counts. Keep orchid off backgrounds, borders and tool output.
 
 Pair status symbols and colours with readable text. Keep text contrast at least 4.5 to 1 and focus edges at least 3 to 1 against their surfaces. Preserve the meaning of tool output, ANSI streams and syntax highlighting.
 

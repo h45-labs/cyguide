@@ -15,7 +15,7 @@ from textual.widgets import Button, Footer, ListItem, ListView, Static
 
 from cyguide import __version__
 from cyguide.coordination.dashboard import HomeItem
-from cyguide.ui.presentation import build_section_heading, build_wordmark
+from cyguide.ui.presentation import ORCHID, build_section_heading, build_wordmark
 from cyguide.ui.widgets.panes import DashboardRow, PaneEmptyState, PaneHeader, PaneStatusItem
 from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS, ResizeHandle
 
@@ -65,10 +65,10 @@ class HomeScreen(Screen[None]):
     def compose(self) -> ComposeResult:
         with Horizontal(id="home_body"):
             with Vertical(id="home_sidebar", classes="dashboard_sidebar"):
-                yield PaneHeader(build_section_heading("NAVIGATION", f"bold {SLATE}"))
+                yield PaneHeader(build_section_heading("NAVIGATION"))
                 with ListView(id="home_nav_list"):
                     for label in ("Home", "Learn", "Practice"):
-                        prefix = ("▸ ", CYAN) if label == "Home" else ("▪ ", SLATE)
+                        prefix = ("▸ ", ORCHID) if label == "Home" else ("▪ ", SLATE)
                         yield ListItem(
                             Static(Text.assemble(prefix, label), markup=False),
                             id=f"nav_{label.lower()}_item",
@@ -80,7 +80,7 @@ class HomeScreen(Screen[None]):
                         disabled=True,
                     )
                     yield ListItem(
-                        Static(Text("APPLICATION", style=f"bold {SLATE}"), markup=False),
+                        Static("APPLICATION", markup=False),
                         id="nav_application_heading",
                         classes="nav_section_heading",
                         disabled=True,
@@ -135,7 +135,7 @@ class HomeScreen(Screen[None]):
                     with Horizontal(id="home_secondary_row"):
                         with Vertical(id="home_recipes_pane", classes="dashboard_pane"):
                             yield PaneHeader(
-                                build_section_heading("EXPLORE TOOLS", f"bold {SLATE}"),
+                                build_section_heading("EXPLORE TOOLS"),
                                 title_id="home_recipes_title",
                             )
                             yield ListView(id="home_recipes_list")
@@ -147,7 +147,7 @@ class HomeScreen(Screen[None]):
 
                         with Vertical(id="home_recent_pane", classes="dashboard_pane"):
                             yield PaneHeader(
-                                build_section_heading("RECENT SESSIONS", f"bold {SLATE}"),
+                                build_section_heading("RECENT SESSIONS"),
                                 title_id="home_recent_title",
                             )
                             yield ListView(id="home_recent_list")
@@ -525,9 +525,8 @@ class HomeScreen(Screen[None]):
         self.query_one("#home_recipes_title", Static).update(
             build_section_heading(
                 "EXPLORE TOOLS",
-                f"bold {SLATE}",
-                total_text,
-                RED if unavailable else None,
+                count=total_text,
+                count_style=RED if unavailable else None,
             )
         )
 
@@ -578,7 +577,9 @@ class HomeScreen(Screen[None]):
         partial = None in self._metrics
         list_view.disabled = not self._recent_items
         if partial and not self._recent_items:
-            title_widget.update(build_section_heading("RECENT SESSIONS", f"bold {SLATE}", "—", RED))
+            title_widget.update(
+                build_section_heading("RECENT SESSIONS", count="—", count_style=RED)
+            )
             view_all_btn.add_class("hidden")
             guide.add_class("hidden")
             list_view.remove_class("hidden")
@@ -591,7 +592,7 @@ class HomeScreen(Screen[None]):
             return
 
         if not self._recent_items:
-            title_widget.update(build_section_heading("RECENT SESSIONS", f"bold {SLATE}", "0"))
+            title_widget.update(build_section_heading("RECENT SESSIONS", count="0"))
             view_all_btn.add_class("hidden")
             list_view.add_class("hidden")
             guide.remove_class("hidden")
@@ -600,9 +601,8 @@ class HomeScreen(Screen[None]):
         title_widget.update(
             build_section_heading(
                 "RECENT SESSIONS",
-                f"bold {SLATE}",
-                "partial" if partial else str(len(self._recent_items)),
-                CYAN if partial else None,
+                count="partial" if partial else str(len(self._recent_items)),
+                count_style=CYAN if partial else None,
             )
         )
         guide.add_class("hidden")
