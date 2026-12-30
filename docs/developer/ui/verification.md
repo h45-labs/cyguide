@@ -21,6 +21,12 @@ The [action snapshots](../../../tests/integration/snapshots/actions.txt) record 
 - [ ] Inspect the rendered app at the [review sizes](responsive.md). Check keyboard-only operation, pointer feedback, long labels and [accessible cues](accessibility.md). Test with animations disabled.
 - [ ] Record the screen, state, dimensions, keys, expected result, observed result and test or capture reference in the change description. Record outstanding gaps below.
 
+## Phase 3.5 colour review
+
+Run the [palette checks](../../../tests/unit/ui/test_design.py) and the [rendered Home test](../../../tests/integration/test_startup.py) with colour enabled. At 80 × 24, hover over the Learn shortcut. The description should brighten while the key stays orchid and the Learn button keeps its cyan focus edge. Press S to check the Settings prompt, then Esc to return.
+
+Local headless review on 2026-12-30 covered Home at 40 × 16, 80 × 24 and 132 × 42. The orchid prompt, section diamonds and heading counts stayed distinct from the cyan primary action and green running indicator. At 80 × 24, Learn and Practice shared the footer colours. Their existing inspector and alert clipping remains tracked below.
+
 ## Personal Home review
 
 Run the [startup journeys](../../../tests/integration/test_startup.py) and [focus journeys](../../../tests/integration/test_home_focus.py) together. The restart test runs a local formatter through a process double, removes it from the next launch’s catalogue and resumes the previous Practice session. The launch count must stay at one.

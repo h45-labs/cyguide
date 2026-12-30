@@ -1,19 +1,20 @@
-/* CyGuide graphite and cyan. See DESIGN.md for roles and contrast limits. */
+/* CyGuide graphite, cyan, and orchid. See DESIGN.md for roles and contrast limits. */
 
 $bg-base: #0c0d10;
-$bg-surface: #14161b;
-$bg-elevated: #181c24;
-$bg-active: #282e3a;
-$bg-hover: #334155;
-$bg-inset: #0f1114;
-$border-subtle: #283344;
-$border-default: #334155;
+$bg-surface: #16161a;
+$bg-elevated: #1d1d22;
+$bg-active: #292a30;
+$bg-hover: #34353b;
+$bg-inset: #101014;
+$border-subtle: #2b2c32;
+$border-default: #34353b;
 $border-focus: #38bdf8;
 $text-primary: #e2e8f0;
 $text-body: #cbd5e1;
 $text-secondary: #94a3b8;
 $accent-primary: #38bdf8;
 $accent-cyan: #7dd3fc;
+$accent-orchid: #f472b6;
 $semantic-green: #34d399;
 $semantic-red: #f87171;
 $semantic-amber: #f59e0b;
@@ -1781,7 +1782,7 @@ Header {
 }
 
 Footer {
-    background: #0d1117;
+    background: $bg-inset;
     color: $text-secondary;
     border: none;
     margin: 0;
@@ -1792,20 +1793,20 @@ Footer {
 }
 
 FooterKey {
-    background: #161b22;
+    background: $bg-surface;
     color: $text-secondary;
     padding: 0 1;
 }
 
 FooterKey:hover {
-    background: #21262d;
-    color: #f0f6fc;
+    background: $bg-hover;
+    color: $text-primary;
 }
 
 .footer-key--key,
 FooterKey .footer-key--key {
-    background: #21262d;
-    color: #58a6ff;
+    background: $bg-active;
+    color: $accent-orchid;
     text-style: bold;
     padding: 0 1;
     margin-right: 1;
@@ -1813,14 +1814,19 @@ FooterKey .footer-key--key {
 
 .footer-key--description,
 FooterKey .footer-key--description {
-    background: #161b22;
+    background: $bg-surface;
     color: $text-secondary;
     margin-right: 1;
 }
 
+FooterKey:hover .footer-key--description {
+    background: $bg-hover;
+    color: $text-primary;
+}
+
 Footer > .footer--key {
-    color: #58a6ff;
-    background: #21262d;
+    color: $accent-orchid;
+    background: $bg-active;
     text-style: bold;
     padding: 0 1;
     margin-right: 1;
@@ -1833,13 +1839,13 @@ Footer > .footer--description {
 }
 
 Footer > .footer--highlight {
-    background: #1f242c;
-    color: #f0f6fc;
+    background: $bg-hover;
+    color: $text-primary;
 }
 
 Footer > .footer--highlight-key {
-    background: #388bfd;
-    color: #ffffff;
+    background: $bg-active;
+    color: $accent-orchid;
     text-style: bold;
 }
 

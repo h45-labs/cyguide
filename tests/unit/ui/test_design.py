@@ -12,13 +12,15 @@ pytestmark = pytest.mark.fast
 
 STYLE_CSS = Path(__file__).resolve().parents[3] / "cyguide" / "ui" / "style.css"
 
-BACKGROUND_TOKENS = ("bg-base", "bg-surface", "bg-active")
+BACKGROUND_TOKENS = ("bg-base", "bg-inset", "bg-surface", "bg-active")
+FOOTER_SURFACES = ("bg-inset", "bg-surface", "bg-active", "bg-hover")
 FOREGROUND_TOKENS = (
     "text-primary",
     "text-body",
     "text-secondary",
     "accent-primary",
     "accent-cyan",
+    "accent-orchid",
     "semantic-green",
     "semantic-red",
     "semantic-amber",
@@ -51,10 +53,17 @@ def test_signature_uses_the_terminal_palette():
     mark = build_wordmark("  /  Settings")
     assert mark.plain == "›_ CyGuide  /  Settings"
     assert [span.style for span in mark.spans] == [
-        "bold " + _TOKENS["accent-cyan"],
+        "bold " + _TOKENS["accent-orchid"],
         "bold " + _TOKENS["text-primary"],
         _TOKENS["text-secondary"],
     ]
+
+
+@pytest.mark.parametrize("surface", FOOTER_SURFACES)
+def test_orchid_contrast_on_footer_surfaces(surface: str):
+    lighter = _relative_luminance(_TOKENS["accent-orchid"])
+    darker = _relative_luminance(_TOKENS[surface])
+    assert (lighter + 0.05) / (darker + 0.05) >= 4.5
 
 
 @pytest.mark.parametrize("background", BACKGROUND_TOKENS)

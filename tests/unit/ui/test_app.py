@@ -678,6 +678,7 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
 
     from textual.widgets import Static
 
+    active_background = "#292A30"  # bg-active in DESIGN.md
     db_path = str(tmp_path / f"test_highlight_{uuid.uuid4().hex}.db")
     app = CyGuideApp(db_path=db_path)
     async with app.run_test(size=(120, 45)) as pilot:
@@ -749,7 +750,7 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
         assert sess_list.has_focus is True
         assert sess_list.index == 0
         # When focused, session list SHOULD have the gray highlight pill
-        assert sess_list.children[0].styles.background.hex == "#282E3A"
+        assert sess_list.children[0].styles.background.hex == active_background
         # The workspace pointer remains visible without a second focus highlight.
         assert ws_list.children[ws_list.index].styles.background.a == 0
         assert "▸" in str(ws_list.children[ws_list.index].query_one(Static).render())
@@ -758,7 +759,7 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
         await pilot.press("down")
         await pilot.pause(0.1)
         assert sess_list.index == 1
-        assert sess_list.children[1].styles.background.hex == "#282E3A"
+        assert sess_list.children[1].styles.background.hex == active_background
 
         # 4. Move back out to workspaces via left arrow
         await pilot.press("left")
@@ -782,7 +783,7 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
         await settle()
         assert sess_list.has_focus is True
         assert sess_list.index == 0
-        assert sess_list.children[0].styles.background.hex == "#282E3A"
+        assert sess_list.children[0].styles.background.hex == active_background
         await pilot.pause(0.1)
 
 

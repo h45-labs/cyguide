@@ -1,21 +1,22 @@
 ---
 name: CyGuide
-description: A graphite and cyan terminal workspace for independent cybersecurity learners.
+description: A graphite workspace with cyan and orchid accents for independent cybersecurity learners.
 colors:
   bg-base: "#0c0d10"
-  bg-surface: "#14161b"
-  bg-elevated: "#181c24"
-  bg-active: "#282e3a"
-  bg-hover: "#334155"
-  bg-inset: "#0f1114"
-  border-subtle: "#283344"
-  border-default: "#334155"
+  bg-surface: "#16161a"
+  bg-elevated: "#1d1d22"
+  bg-active: "#292a30"
+  bg-hover: "#34353b"
+  bg-inset: "#101014"
+  border-subtle: "#2b2c32"
+  border-default: "#34353b"
   border-focus: "#38bdf8"
   text-primary: "#e2e8f0"
   text-body: "#cbd5e1"
   text-secondary: "#94a3b8"
   accent-primary: "#38bdf8"
   accent-cyan: "#7dd3fc"
+  accent-orchid: "#f472b6"
   semantic-green: "#34d399"
   semantic-red: "#f87171"
   semantic-amber: "#f59e0b"
@@ -33,7 +34,7 @@ components:
 
 A learner should be able to glance away from a lesson, return to the terminal and immediately see where the next keystroke will go. Give the current task the most space. Give keyboard focus the clearest edge. Keep supporting information close to what it describes.
 
-Use the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.
+Use the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is orchid, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.
 
 The [implementation standards](docs/developer/ui/README.md) define behaviour and [verification](docs/developer/ui/verification.md) for new and changed controls. The rules below describe the target design.
 
@@ -47,9 +48,12 @@ The [Textual stylesheet](cyguide/ui/style.css) implements the roles above. Use a
 | `bg-active`, `bg-hover` | Current list row and compact control hover |
 | `border-subtle`, `border-default`, `border-focus` | Divider, pane boundary and focused pane |
 | `text-primary`, `text-body`, `text-secondary` | Current destination, reading text and metadata |
-| `accent-primary`, `accent-cyan` | Interactive cues and the brightest prompt or action |
+| `accent-primary`, `accent-cyan` | Keyboard focus, active navigation and primary actions |
+| `accent-orchid` | Signature prompt, footer key glyphs, Home section diamonds and available Explore Tools and Recent Sessions heading counts |
 | `semantic-green`, `semantic-amber`, `semantic-red` | Running or successful, attention needed, failure or destructive action |
 | `semantic-gold` | Supporting technical annotations in learning content |
+
+Use orchid sparingly so cyan focus remains easy to find. Keep heading words, row metadata and the overview counts in their existing text roles. Preserve the colour of mode labels and status messages, including unavailable counts. Keep orchid off backgrounds, borders and tool output.
 
 Pair status symbols and colours with readable text. Keep text contrast at least 4.5 to 1 and focus edges at least 3 to 1 against their surfaces. Preserve the meaning of tool output, ANSI streams and syntax highlighting.
 

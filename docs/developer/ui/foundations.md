@@ -6,7 +6,7 @@
 
 **Q1 · One task.** Give the current task the most space and the next useful action the strongest emphasis. A blocking problem takes priority where it occurs. Keep counts and unrelated diagnostics secondary.
 
-**Q2 · One identity.** Keep typography, focus treatment and colour meanings consistent. Identify Learn or Practice in words alongside the current tool or session. Give learners room to read in Learn and preserve consecutive output lines in Power.
+**Q2 · One identity.** Keep typography, focus treatment and colour meanings consistent. Use the [palette roles](../../../DESIGN.md#colors) to distinguish orchid wayfinding cues from cyan focus. Identify Learn or Practice in words alongside the current tool or session. Give learners room to read in Learn and preserve consecutive output lines in Power.
 
 **Q3 · Guidance at the point of need.** Give an empty view one useful instruction. During work, show short hints for the current context. Put the full explanation in Help. Name the problem and recovery step next to the affected control. Preserve the learner’s input.
 

@@ -578,3 +578,41 @@ async def test_home_lists_keep_actions_and_selected_row_in_view(launched_app):
             assert viewport.region.contains_region(selected.region)
             assert recent.region.contains_region(selected.region)
             assert selected.region.contains_region(selected.query_one(".dashboard_meta").region)
+
+
+async def test_home_orchid_accents_leave_focus_cyan(launched_app):
+    from textual.geometry import Region
+
+    def rendered_colours(widget):
+        return {
+            segment.text.strip(): segment.style.color.name
+            for line in widget.render_lines(Region(0, 0, *widget.region.size))
+            for segment in line
+            if segment.text.strip() and segment.style and segment.style.color
+        }
+
+    async with launched_app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        home = launched_app.screen
+        orchid = rendered_colours(home.query_one("#home_brand"))["›_"]
+        assert orchid == "#f472b6"
+        for selector in ("#home_recipes_title", "#home_recent_title"):
+            heading = rendered_colours(home.query_one(selector))
+            assert heading["◆"] == orchid
+            assert any(text.isdigit() and colour == orchid for text, colour in heading.items())
+        shortcuts = {
+            key: colour
+            for w in home.query("FooterKey")
+            for key, colour in rendered_colours(w).items()
+        }
+        assert shortcuts["l"] == shortcuts["^p"] == orchid
+        assert shortcuts["Learn"] != orchid
+        shortcut = home.query_one("FooterKey")
+        await pilot.hover(shortcut, offset=(2, 0))
+        await pilot.pause()
+        hovered = rendered_colours(shortcut)
+        assert hovered["l"] == orchid
+        assert hovered["Learn"] != shortcuts["Learn"]
+        learn = home.query_one("#home_learn_btn", Button)
+        assert learn.has_focus
+        assert rendered_colours(learn)["╭"] == "#38bdf8"

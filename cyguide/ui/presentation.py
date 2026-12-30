@@ -11,6 +11,7 @@ from rich.text import Text
 
 __all__ = [
     "SCHEMA_DISPLAY_MAP",
+    "build_section_heading",
     "build_wordmark",
     "get_schema_display_meta",
     "format_activity_entry",
@@ -18,15 +19,33 @@ __all__ = [
     "build_ip_to_name_map",
 ]
 
+_ORCHID = "#f472b6"
+
 
 def build_wordmark(suffix: Optional[str] = None) -> Text:
     """Build the single-line CyGuide wordmark with an optional contextual suffix."""
     parts: List[Tuple[str, str]] = [
-        ("›_", "bold #7dd3fc"),
+        ("›_", f"bold {_ORCHID}"),
         (" CyGuide", "bold #e2e8f0"),
     ]
     if suffix:
         parts.append((suffix, "#94a3b8"))
+    return Text.assemble(*parts)
+
+
+def build_section_heading(
+    title: str,
+    title_style: str,
+    count: Optional[str] = None,
+    count_style: Optional[str] = None,
+) -> Text:
+    """Build a section heading with a shared orchid diamond and optional count."""
+    parts: List[Tuple[str, str]] = [
+        ("◆ ", f"bold {_ORCHID}"),
+        (title, title_style),
+    ]
+    if count is not None:
+        parts.append((f"  {count}", count_style or _ORCHID))
     return Text.assemble(*parts)
 
 
