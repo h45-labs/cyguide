@@ -20,7 +20,6 @@ FOREGROUND_TOKENS = (
     "text-secondary",
     "accent-primary",
     "accent-cyan",
-    "accent-orchid",
     "semantic-green",
     "semantic-red",
     "semantic-amber",
@@ -53,15 +52,15 @@ def test_signature_uses_the_terminal_palette():
     mark = build_wordmark("  /  Settings")
     assert mark.plain == "›_ CyGuide  /  Settings"
     assert [span.style for span in mark.spans] == [
-        "bold " + _TOKENS["accent-orchid"],
+        "bold " + _TOKENS["accent-cyan"],
         "bold " + _TOKENS["text-primary"],
         _TOKENS["text-secondary"],
     ]
 
 
 @pytest.mark.parametrize("surface", FOOTER_SURFACES)
-def test_orchid_contrast_on_footer_surfaces(surface: str):
-    lighter = _relative_luminance(_TOKENS["accent-orchid"])
+def test_cyan_contrast_on_footer_surfaces(surface: str):
+    lighter = _relative_luminance(_TOKENS["accent-cyan"])
     darker = _relative_luminance(_TOKENS[surface])
     assert (lighter + 0.05) / (darker + 0.05) >= 4.5
 

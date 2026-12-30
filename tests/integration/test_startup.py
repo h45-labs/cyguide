@@ -580,7 +580,7 @@ async def test_home_lists_keep_actions_and_selected_row_in_view(launched_app):
             assert selected.region.contains_region(selected.query_one(".dashboard_meta").region)
 
 
-async def test_home_orchid_accents_leave_focus_cyan(launched_app):
+async def test_home_slate_headings_and_cyan_accents(launched_app):
     from textual.geometry import Region
 
     def rendered_colours(widget):
@@ -594,30 +594,31 @@ async def test_home_orchid_accents_leave_focus_cyan(launched_app):
     async with launched_app.run_test(size=(80, 24)) as pilot:
         await pilot.pause()
         home = launched_app.screen
-        orchid = rendered_colours(home.query_one("#home_brand"))["›_"]
-        assert orchid == "#f472b6"
+        cyan = rendered_colours(home.query_one("#home_brand"))["›_"]
+        assert cyan == "#7dd3fc"
+        slate = "#a8b6ca"
         for selector, title in (
             ("#home_recipes_title", "EXPLORE TOOLS"),
             ("#home_recent_title", "RECENT SESSIONS"),
         ):
             heading = rendered_colours(home.query_one(selector))
             assert (
-                " ".join(text for text, colour in heading.items() if colour == orchid)
+                " ".join(text for text, colour in heading.items() if colour == slate)
                 == f"◆ {title}"
             )
-            assert any(text.isdigit() and colour == "#94a3b8" for text, colour in heading.items())
+            assert any(text.isdigit() and colour == cyan for text, colour in heading.items())
         shortcuts = {
             key: colour
             for w in home.query("FooterKey")
             for key, colour in rendered_colours(w).items()
         }
-        assert shortcuts["l"] == shortcuts["^p"] == orchid
-        assert shortcuts["Learn"] != orchid
+        assert shortcuts["l"] == shortcuts["^p"] == cyan
+        assert shortcuts["Learn"] != cyan
         shortcut = home.query_one("FooterKey")
         await pilot.hover(shortcut, offset=(2, 0))
         await pilot.pause()
         hovered = rendered_colours(shortcut)
-        assert hovered["l"] == orchid
+        assert hovered["l"] == cyan
         assert hovered["Learn"] != shortcuts["Learn"]
         learn = home.query_one("#home_learn_btn", Button)
         assert learn.has_focus
@@ -628,7 +629,7 @@ async def test_home_orchid_accents_leave_focus_cyan(launched_app):
         nav = home.query_one("#home_nav_list")
         assert nav.has_focus and nav.highlighted_child.id == "nav_learn_item"
         pointer = rendered_colours(home.query_one("#nav_home_item Static"))
-        assert pointer["▸"] == orchid
-        assert pointer["Home"] != orchid
+        assert pointer["▸"] == cyan
+        assert pointer["Home"] != cyan
         for selector in ("#home_sidebar PaneHeader Label", "#nav_application_heading Static"):
-            assert set(rendered_colours(home.query_one(selector)).values()) == {orchid}
+            assert set(rendered_colours(home.query_one(selector)).values()) == {slate}

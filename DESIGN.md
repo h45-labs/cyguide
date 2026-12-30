@@ -1,6 +1,6 @@
 ---
 name: CyGuide
-description: A graphite workspace with cyan and orchid accents for independent cybersecurity learners.
+description: A graphite workspace with cyan accents for independent cybersecurity learners.
 colors:
   bg-base: "#0c0d10"
   bg-surface: "#16161a"
@@ -16,7 +16,6 @@ colors:
   text-secondary: "#94a3b8"
   accent-primary: "#38bdf8"
   accent-cyan: "#7dd3fc"
-  accent-orchid: "#f472b6"
   semantic-green: "#34d399"
   semantic-red: "#f87171"
   semantic-amber: "#f59e0b"
@@ -34,7 +33,7 @@ components:
 
 A learner should be able to glance away from a lesson, return to the terminal and immediately see where the next keystroke will go. Give the current task the most space. Give keyboard focus the clearest edge. Keep supporting information close to what it describes.
 
-Use the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is orchid, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.
+Use the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.
 
 The [implementation standards](docs/developer/ui/README.md) define behaviour and [verification](docs/developer/ui/verification.md) for new and changed controls. The rules below describe the target design.
 
@@ -48,12 +47,12 @@ The [Textual stylesheet](cyguide/ui/style.css) implements the roles above. Use a
 | `bg-active`, `bg-hover` | Current list row and compact control hover |
 | `border-subtle`, `border-default`, `border-focus` | Divider, pane boundary and focused pane |
 | `text-primary`, `text-body`, `text-secondary` | Current destination, reading text and metadata |
-| `accent-primary`, `accent-cyan` | Keyboard focus and primary actions |
-| `accent-orchid` | Signature prompt, footer keys, Home section diamonds, section titles and current-screen pointer |
+| `accent-primary` | Keyboard focus edges and active controls |
+| `accent-cyan` | Signature prompt, footer keys, primary action labels, Home pointer and section counts |
 | `semantic-green`, `semantic-amber`, `semantic-red` | Running or successful, attention needed, failure or destructive action |
 | `semantic-gold` | Supporting technical annotations in learning content |
 
-On Home, use bold orchid for Navigation, Application, Explore Tools and Recent Sessions. Keep the existing diamonds in the same colour. Use muted slate (`text-secondary`) for numeric section counts, including zero. Keep the overview counts and row metadata unchanged. The orchid `▸` marks Home while the graphite highlight follows keyboard selection. Preserve the colour of mode labels and status messages, including unavailable counts. Keep orchid off backgrounds, borders and tool output.
+On Home, use bold muted slate for Navigation, Application, Explore Tools and Recent Sessions. Keep the existing diamonds in the same colour. Use cyan for numeric section counts, including zero. Keep the overview counts and row metadata unchanged. The cyan `▸` marks Home while the graphite highlight follows keyboard selection. Preserve the colour of mode labels and status messages, including unavailable counts.
 
 Pair status symbols and colours with readable text. Keep text contrast at least 4.5 to 1 and focus edges at least 3 to 1 against their surfaces. Preserve the meaning of tool output, ANSI streams and syntax highlighting.
 
