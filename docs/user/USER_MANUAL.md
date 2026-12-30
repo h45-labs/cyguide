@@ -185,10 +185,12 @@ At 80 columns, the lesson opens with configuration visible and Tutor tucked away
 </p>
 
 ### 1. Tool Browser
-Browse registered Ether security adapters (ordered by canonical curriculum categories—`Network Reconnaissance`, `Web Enumeration`, `Vulnerability Assessment`—plus any additional discovered Ether or custom tools):
-* Type to filter tools by name, category, or capability.
-* Inspect tool recipes, supported inputs, and emitted finding types.
-* Press `Enter` or `Right` (`→`) on any tool to enter its interactive Lesson Screen.
+Use a terminal at least 80 columns wide and 24 rows high. If you shrink the terminal, resize it to continue or press **Esc** to go back.
+
+* Type to search by tool name, category, summary, recipe or flag. Press **Down** to move from search to the results. **Ctrl+U** clears the filter.
+* Use **Up** and **Down** to select a tool. **Ctrl+Up** and **Ctrl+Down** jump between categories in the filtered list.
+* Press **Tab** to inspect the overview and available recipes. Use **Shift+Tab** to move back.
+* Press **Enter** or **Right** in the list to open the selected tool without running a command. **Esc** returns from the lesson to the same search and selection. Leave the catalogue with **Esc** to start a fresh search next time.
 * **Local courses** are available only when a [course source](../developer/ARCHITECTURE.md#local-courses) is configured. The default installation has none. Press **Ctrl+O** to open Courses, **←/→** to change lessons, **C** to change courses or **P** to switch providers. **Esc** returns to the catalogue. The reader keeps your position for the current session. Reading a lesson never runs a tool.
 
 <p align="center">
@@ -450,7 +452,7 @@ The [benchmark report](../benchmarks/README.md) explains how to reproduce the sy
 | `F1` | Open Keyboard Shortcuts Help Dialog (per-screen) |
 | `Ctrl+P` | Open Command Palette (Commands, Config, Tool Health, Hotkeys) |
 | `Ctrl+/` | Dismiss active notification toast (one at a time) |
-| `Q` or `Ctrl+Q` | Quit CyGuide (from Dashboard, Tool Browser, or Lesson Screen) |
+| `Ctrl+Q` | Quit CyGuide, including while searching in Learn |
 
 ### Command Palette & Configuration Modal (`Ctrl+P`)
 | Shortcut | Action |
@@ -483,7 +485,10 @@ The [benchmark report](../benchmarks/README.md) explains how to reproduce the sy
 ### Learning Mode Dashboard (Tool Catalog)
 | Shortcut | Action |
 | :--- | :--- |
-| `Up` / `Down` | Navigate security tool list (focus starts directly in list) |
+| `Up` / `Down` | Select a tool |
+| `Ctrl+Up` / `Ctrl+Down` | Jump to the previous or next category in the list |
+| `Ctrl+U` | Clear the catalogue search |
+| `Tab` / `Shift+Tab` | Move between search, results, details and actions |
 | `Right` (`→`) or `Enter` | Launch highlighted tool directly into Learning Mode |
 | `Type directly (a-z, 0-9)` | Instant type-to-search (automatically routes to search bar) |
 | `Escape` | Return to Home (preserves active tool highlight) |

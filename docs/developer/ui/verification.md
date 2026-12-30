@@ -27,7 +27,7 @@ Run the [palette checks](../../../tests/unit/ui/test_design.py) and the [rendere
 
 At 132 × 42, press Left and Down from the first action. Check that Navigation and Application are bold slate, the cyan pointer stays beside Home and the graphite highlight moves to Learn.
 
-Local headless review on 2026-12-30 covered Home at 40 × 16, 80 × 24 and 188 × 46. Explore Tools and Recent Sessions used muted slate headings with cyan counts. On the wide screen, Practice was highlighted while the cyan pointer stayed beside Home. The existing Learn inspector and Practice alert clipping remains tracked below.
+Local headless review on 2026-12-30 covered Home at 40 × 16, 80 × 24 and 188 × 46. Explore Tools and Recent Sessions used muted slate headings with cyan counts. On the wide screen, Practice was highlighted while the cyan pointer stayed beside Home. See the catalogue review below for the updated inspector. Practice alert clipping remains open.
 
 ## Personal Home review
 
@@ -39,6 +39,16 @@ Run the [startup journeys](../../../tests/integration/test_startup.py) and [focu
 
 Local headless review on 2026-12-30 covered first launch and returning learners with animations off. Learn had initial focus on an empty Home, and Resume reopened the available Practice session without replaying its command. The selected row remained visible after stacking. Both list actions fit at 80 × 24, and the 72-column header dropped the version when the running indicator needed room. Maintainer review is still required before merging #52.
 
+## Learn catalogue review
+
+Run the [catalogue journeys](../../../tests/integration/test_learn_catalogue.py), [search and return tests](../../../tests/unit/ui/test_tool_browser.py) and [inspector tests](../../../tests/unit/ui/test_tool_inspector.py) with the [provider checks](../../../tests/integration/test_provider_lessons.py).
+
+- At 80 × 24, open Learn, type `e`, press Down and use Ctrl+Down to move between matching categories. Press Enter and Esc. Check that the same tool and filter return. Try a query with no matches, press Enter and then Ctrl+U. The previous tool must stay closed.
+- Tab to the overview, scroll, open Help and return with Esc. Check the reading position. Repeat with a missing binary and a tool without recipes. Verify that the overview explains what is available offline.
+- Shrink to 79 × 24, 80 × 23 and 40 × 16. Check the size message and Esc. Widen to 80 columns to restore the selection. Check both sides of the 110-column list expansion.
+
+Local headless review on 2026-12-30 covered the default catalogue and a local fixture with five output types, a missing binary and three recipes. At 80 × 24 the output wrapped in the scrollable overview and the launch button remained visible. At 132 × 42 the overview and recipes shared the available width. The course shortcut appeared only with a configured source. Maintainer review remains open.
+
 ## Screen checklist
 
 **Q18 · Apply immediately to new and changed controls.** Exercise every consuming screen when changing a shared control. Keep existing gaps open until verified. To finish a redesigned screen, pass the common checks above and every applicable item in its row. Replace the open marker with a link to the evidence and date. A passing subset of tests alone cannot close a row.
@@ -46,7 +56,7 @@ Local headless review on 2026-12-30 covered first launch and returning learners 
 | Open scope | Required journey and outstanding checks |
 | --- | --- |
 | [Home · #52](https://github.com/h45-labs/cyguide/issues/52) | [Local review · 2026-12-30](#personal-home-review) · Maintainer review pending. |
-| [ ] [Learn catalogue · #64](https://github.com/h45-labs/cyguide/issues/64) | Search, filter, open and return to the same tool. Check long output types in the 80 × 24 inspector and explain alternatives for tools without recipes. |
+| [ ] [Learn catalogue · #64](https://github.com/h45-labs/cyguide/issues/64) | [Local review · 2026-12-30](#learn-catalogue-review) · Confirm the search, lesson return and offline paths with the maintainer. |
 | [ ] [Learning Mode · #64](https://github.com/h45-labs/cyguide/issues/64) | Resize a wide lesson with Tutor open to 80 × 24. Verify collapse order, access to configuration, recovery of pane widths and a usable path without AI or recipes. |
 | [ ] [Practice · #65](https://github.com/h45-labs/cyguide/issues/65) | Select a workspace and session, enter Power and return. Keep long session names identifiable and the launch action readable. Check compact workspace totals and long tool alerts at 80 × 24. |
 | [ ] [Power Mode · #65](https://github.com/h45-labs/cyguide/issues/65) | Focus command input, inspect output and return while a test job runs. Verify local editing keys, long context values, shortcut hints and access to the queue. |

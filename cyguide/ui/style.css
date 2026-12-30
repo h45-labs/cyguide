@@ -2339,97 +2339,102 @@ ShortcutsDialog {
 
 #browser_container {
     height: 1fr;
-    width: 1fr;
-    padding: 0 1;
     background: $bg-base;
 }
 
-#browser_header_bar {
-    height: auto;
+#catalogue_minimum {
+    display: none;
     width: 100%;
-    margin-bottom: 1;
-    align: left middle;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
 }
 
-#browser_titles {
-    height: auto;
-    width: 1fr;
+ToolBrowserScreen.too-small #catalogue_minimum {
+    display: block;
+}
+
+ToolBrowserScreen.too-small #browser_container {
+    display: none;
+}
+
+#browser_header_bar {
+    height: 2;
+    padding: 1 2 0 2;
+    align: left middle;
 }
 
 #browser_title {
     color: $text-primary;
     text-style: bold;
-    margin-bottom: 0;
+    margin-right: 2;
 }
 
 #browser_subtitle {
+    width: 1fr;
     color: $text-secondary;
-    margin-bottom: 0;
 }
 
 #browser_stats_badge {
-    dock: right;
-    background: transparent;
-    color: $accent-primary;
+    color: $accent-cyan;
     text-style: bold;
-    padding: 0 1;
-    height: 1;
-    margin-top: 0;
+}
+
+#open-courses {
+    width: auto;
+    min-width: 9;
+    margin: 0 1;
 }
 
 #search_input {
-    margin-top: 0;
-    margin-bottom: 1;
+    border-title-color: $text-secondary;
+    margin: 0 1 1 1;
     background: $bg-inset;
     border: round $border-default;
     color: $text-primary;
 }
 
+#search_input > .input--placeholder {
+    color: $text-secondary;
+}
+
 #search_input:focus {
+    background: $bg-elevated;
+    border-title-color: $accent-cyan;
     border: round $border-focus;
 }
 
 #browser_workspace {
     height: 1fr;
-    width: 1fr;
 }
 
 #tool_catalog_pane {
-    width: 36;
-    min-width: 30;
-    max-width: 44;
-    height: 1fr;
+    width: 29;
     background: $bg-surface;
-    border: round $border-default;
-    padding: 0;
-    margin-right: 1;
+    border-left: solid transparent;
+}
+
+ToolBrowserScreen.wide #tool_catalog_pane {
+    width: 36;
 }
 
 #tool_catalog_pane:focus-within {
-    border: round $border-focus;
-}
-
-#catalog_header_row {
-    height: 1;
-    width: 100%;
-    background: $bg-elevated;
-    padding: 0 1;
-    border-bottom: solid $border-subtle;
+    border-left: solid $border-focus;
 }
 
 #tool_list {
-    background: transparent;
-    height: 1fr;
     padding: 0;
+    height: 1fr;
     scrollbar-size: 1 1;
-    scrollbar-size-vertical: 1;
 }
 
 .category_header_item {
     height: auto;
-    background: transparent;
-    margin-top: 1;
-    margin-bottom: 0;
+    padding: 1 1 0 1;
+}
+
+.category_header_item:first-child {
     padding: 0 1;
 }
 
@@ -2438,6 +2443,7 @@ ShortcutsDialog {
 }
 
 .category_header_title {
+    text-wrap: wrap;
     color: $text-secondary;
     text-style: bold;
     width: 100%;
@@ -2445,31 +2451,19 @@ ShortcutsDialog {
 
 ToolListItem {
     height: 1;
-    min-height: 1;
     padding: 0 1;
-    background: transparent;
-    color: $text-secondary;
-    margin-bottom: 0;
 }
 
 ToolListItem:hover {
-    background: $bg-elevated;
-    color: $text-primary;
-}
-
-.tool_item_card {
-    height: auto;
-    width: 100%;
+    background: $bg-hover;
 }
 
 .tool_item_row {
     height: 1;
-    width: 100%;
-    align: left middle;
 }
 
 .tool_name_label {
-    color: $text-primary;
+    color: $text-body;
     width: 1fr;
     text-wrap: nowrap;
     text-overflow: ellipsis;
@@ -2477,228 +2471,160 @@ ToolListItem:hover {
 
 .tool_recipe_badge {
     width: auto;
-    background: transparent;
     color: $text-secondary;
-    text-style: bold;
-    padding: 0;
+    margin-left: 1;
     height: 1;
 }
 
-.tool_summary_label {
-    color: #64748b;
-    width: 100%;
-    text-wrap: nowrap;
-    text-overflow: ellipsis;
-    overflow-x: hidden;
+#tool_list > .catalogue_empty {
+    height: auto;
 }
 
 .no_tools_found {
-    color: #64748b;
-    padding: 1;
-    text-style: italic;
+    width: 1fr;
+    height: auto;
+    color: $text-secondary;
+    text-wrap: wrap;
+    padding: 0 1;
 }
 
 #tool_inspector_pane {
     width: 1fr;
     height: 1fr;
-    background: $bg-surface;
-    border: round $border-default;
-    padding: 0;
-    overflow-y: hidden;
+    background: $bg-base;
+    border-left: solid $border-subtle;
+    padding: 0 1;
 }
 
 #tool_inspector_pane:focus-within {
-    border: round $border-focus;
+    border-left: solid $border-focus;
 }
 
 #inspector_header_card {
     height: auto;
-    width: 100%;
-    background: $bg-elevated;
-    padding: 1 2;
     border-bottom: solid $border-subtle;
 }
 
-#inspector_title_row {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-top: 0;
-    margin-bottom: 0;
+#inspector_title_row, #inspector_meta_bar {
+    height: auto;
 }
 
 #inspector_title {
-    color: $accent-primary;
+    width: 1fr;
+    color: $text-primary;
     text-style: bold;
-    width: auto;
 }
 
 #inspector_category_badge {
-    dock: right;
-    background: transparent;
-    color: $semantic-gold;
-    text-style: none;
-    padding: 0;
-    height: 1;
-}
-
-#inspector_meta_bar {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-top: 1;
-    margin-bottom: 0;
-}
-
-.meta_badge {
-    background: $bg-elevated;
+    max-width: 60%;
+    text-align: right;
     color: $text-secondary;
-    padding: 0 1;
-    margin-right: 1;
-    text-style: bold;
-    height: 1;
 }
 
-.meta_badge.status_ready {
-    background: #0d1e17;
+#meta_status_badge {
+    margin-right: 2;
+    text-style: bold;
+}
+
+#meta_status_badge.status_ready {
     color: $semantic-green;
-    text-style: bold;
 }
 
-.meta_badge.status_missing {
-    background: #271415;
-    color: $semantic-red;
-    text-style: bold;
+#meta_status_badge.status_missing {
+    color: $semantic-amber;
+}
+
+#meta_binary_badge {
+    color: $text-secondary;
+    width: 1fr;
+}
+
+#meta_produces_badge, #inspector_guidance {
+    color: $text-secondary;
+    width: 100%;
+    height: auto;
+}
+
+#inspector_guidance {
+    margin-bottom: 1;
+}
+
+#inspector_guidance.guidance_warning {
+    color: $semantic-amber;
 }
 
 #inspector_split_body {
+    layout: vertical;
     height: 1fr;
-    width: 100%;
-    padding: 1 1;
-    overflow-y: hidden;
 }
 
-#inspector_desc_card {
+ToolInspectorPane.wide #inspector_split_body {
+    layout: horizontal;
+}
+
+.inspector_card {
     width: 1fr;
-    height: 100%;
-    background: #101318;
-    border: round $border-subtle;
-    padding: 0 1;
-    margin-right: 1;
-    margin-top: 0;
-    margin-bottom: 0;
+    height: 1fr;
 }
 
 #inspector_recipes_card {
-    width: 1fr;
-    height: 100%;
-    background: #101318;
-    border: round $border-subtle;
-    padding: 0 1;
-    margin-left: 0;
-    margin-top: 0;
-    margin-bottom: 0;
+    border-top: solid $border-subtle;
 }
 
-#inspector_desc_scroll {
-    height: 1fr;
-    width: 100%;
-    overflow-y: auto;
-    scrollbar-size: 1 1;
-    scrollbar-size-vertical: 1;
-    padding-right: 1;
-}
-
-#inspector_recipes_scroll {
-    height: 1fr;
-    width: 100%;
-    overflow-y: auto;
-    scrollbar-size: 1 1;
-    scrollbar-size-vertical: 1;
-    padding-right: 1;
+ToolInspectorPane.wide #inspector_recipes_card {
+    border-top: none;
+    border-left: solid $border-subtle;
+    padding-left: 1;
 }
 
 .inspector_card_title {
     color: $text-secondary;
     text-style: bold;
-    width: 100%;
-    border-bottom: solid #1e293b;
-    margin-bottom: 1;
+    height: 1;
+}
+
+.inspector_card:focus-within .inspector_card_title {
+    color: $accent-cyan;
+    text-style: bold underline;
+}
+
+#inspector_desc_scroll, #inspector_recipes_scroll {
+    height: 1fr;
+    padding-right: 1;
+}
+
+#inspector_desc_scroll:focus, #inspector_recipes_scroll:focus {
+    scrollbar-color: $accent-primary;
 }
 
 #inspector_desc_text {
     color: $text-body;
-    margin-top: 0;
-    margin-bottom: 0;
+    max-width: 88;
     height: auto;
-    width: 100%;
 }
 
-#inspector_recipes_container {
+#inspector_recipes_container, .inspector_recipe_row {
     height: auto;
-    width: 100%;
-    margin-top: 0;
-}
-
-.inspector_recipe_row {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-bottom: 0;
-    padding: 0;
-}
-
-.inspector_recipe_row:hover {
-    background: $bg-elevated;
 }
 
 .inspector_recipe_row_name {
-    color: $text-body;
     width: 1fr;
-    text-overflow: ellipsis;
-    text-wrap: nowrap;
-    overflow-x: hidden;
+    color: $text-body;
 }
 
 .inspector_recipe_row_flags {
-    width: auto;
-    background: transparent;
+    max-width: 50%;
+    margin-left: 1;
     color: $semantic-gold;
-    text-style: none;
-    padding: 0 0 0 1;
-    height: 1;
     text-align: right;
 }
 
 #inspector_action_bar {
-    height: auto;
-    width: 100%;
-    align: center middle;
-    padding: 1 2;
-    margin-top: 0;
-    margin-bottom: 0;
-    border-top: solid $border-subtle;
-    background: $bg-elevated;
-    dock: bottom;
+    height: 3;
 }
 
 #start_lesson_btn {
-    width: 100%;
-    max-width: 42;
-    min-width: 0;
-    padding: 0 1;
-}
-
-#open-courses {
-    margin: 0 1;
-}
-
-.inspector_empty_msg,
-.inspector_intro_text {
-    color: #64748b;
-    text-style: italic;
-    padding: 2;
-    text-align: center;
+    width: auto;
 }
 
 /* ==========================================================================

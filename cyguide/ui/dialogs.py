@@ -60,13 +60,14 @@ SHORTCUTS_MD = """
 * **`Esc`**: Cancel the current action or return to Home
 * **`Q`**: Quit Application
 
-## Learning Mode Dashboard (Tool Catalog & Browser)
-* **`Up` / `Down`**: Navigate security tool list (focus starts directly in list)
-* **`Right (→)` / `Enter`**: Launch highlighted tool directly into Learning Mode session
-* **`Type directly (a-z, 0-9)`**: Instant type-to-search (automatically routes to search bar)
-* **`Esc`**: Return to Home (preserves active tool highlight)
-* **`F1`**: Show Shortcuts / Help dialog
-* **`Q` / `Ctrl+Q`**: Quit Application
+## Learn catalogue
+* **Type** to search by tool, category, recipe or flag.
+* **`Ctrl+U`** clears the search and shows all tools.
+* **`Up` / `Down`** move through tools. **`Down`** returns from search to the list.
+* **`Ctrl+Up` / `Ctrl+Down`** jump between categories in the list.
+* **`Tab` / `Shift+Tab`** move between controls and scrollable details.
+* **`Enter` / `Right`** open the highlighted tool from the list.
+* **`Esc`** returns to Home. **`Ctrl+Q`** quits.
 
 ## Learning Mode (Guided Lesson Screen)
 * **`F1`**: Show Shortcuts / Help dialog
@@ -92,7 +93,7 @@ SHORTCUTS_MD = """
   - `/recipes` — List workflow recipes with security best practices
   - `/info` — Tool background, capabilities, and defense insights
   - `/help` — View available tutor commands
-* **`Esc`**: Return to Tool Browser (maintains your tool highlight)
+* **`Esc`**: Return to the Learn catalogue with your search and selection
 * **`Q` / `Ctrl+Q`**: Quit Application
 
 ## Power Mode (Advanced Operator Workspace)
