@@ -1,19 +1,19 @@
 ---
 name: CyGuide
-description: A graphite workspace with cyan accents for independent cybersecurity learners.
+description: A neutral charcoal and cyan terminal workspace for independent cybersecurity learners.
 colors:
-  bg-base: "#0c0d10"
-  bg-surface: "#16161a"
-  bg-elevated: "#1d1d22"
-  bg-active: "#292a30"
-  bg-hover: "#34353b"
-  bg-inset: "#101014"
-  border-subtle: "#2b2c32"
-  border-default: "#34353b"
+  bg-base: "#0b0b0e"
+  bg-surface: "#131317"
+  bg-elevated: "#1a1a20"
+  bg-active: "#24242b"
+  bg-hover: "#303038"
+  bg-inset: "#0f0f13"
+  border-subtle: "#222229"
+  border-default: "#303038"
   border-focus: "#38bdf8"
-  text-primary: "#e2e8f0"
-  text-body: "#cbd5e1"
-  text-secondary: "#94a3b8"
+  text-primary: "#ececf0"
+  text-body: "#c8c9d0"
+  text-secondary: "#8e929d"
   accent-primary: "#38bdf8"
   accent-cyan: "#7dd3fc"
   semantic-green: "#34d399"
@@ -33,7 +33,7 @@ components:
 
 A learner should be able to glance away from a lesson, return to the terminal and immediately see where the next keystroke will go. Give the current task the most space. Give keyboard focus the clearest edge. Keep supporting information close to what it describes.
 
-Use the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.
+Use the compact `›_ CyGuide` signature in the wide Home sidebar header, in the main header when the sidebar collapses, and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session. On wide Home screens (`>= 80` columns), pair the hero copy with a compact two-line cyan ASCII emblem; hide the emblem below 80 columns so launch actions never wrap.
 
 The [implementation standards](docs/developer/ui/README.md) define behaviour and [verification](docs/developer/ui/verification.md) for new and changed controls. The rules below describe the target design.
 
@@ -52,7 +52,7 @@ The [Textual stylesheet](cyguide/ui/style.css) implements the roles above. Use a
 | `semantic-green`, `semantic-amber`, `semantic-red` | Running or successful, attention needed, failure or destructive action |
 | `semantic-gold` | Supporting technical annotations in learning content |
 
-On Home, use bold muted slate for Navigation, Application, Explore Tools and Recent Sessions. Keep the existing diamonds in the same colour. Use cyan for numeric section counts, including zero. Keep the overview counts and row metadata unchanged. The cyan `▸` marks Home while the graphite highlight follows keyboard selection. Preserve the colour of mode labels and status messages, including unavailable counts.
+On Home, use bold neutral muted zinc for Navigation, Application, Explore Tools and Recent Sessions without decorative diamond glyphs. Use cyan for numeric section counts (including zero) and active indicators, and keep row metadata muted. The cyan `▸` marks Home while the neutral active row follows keyboard selection. Preserve the colour of mode labels and status messages, including unavailable counts.
 
 Pair status symbols and colours with readable text. Keep text contrast at least 4.5 to 1 and focus edges at least 3 to 1 against their surfaces. Preserve the meaning of tool output, ANSI streams and syntax highlighting.
 
@@ -76,9 +76,11 @@ Home shows its sidebar from 110 columns and keeps 80 columns for content. Respec
 
 Use a change in surface tone or a single quiet divider to group related information. Outline the focused pane and dialogs. Keep inactive sections quiet. Avoid drawing a separate box around each label or read-only value.
 
+For new screens and panels, reuse the shared left-rail primitives in [cyguide/ui/style.css](cyguide/ui/style.css) (`.surface-pane`, `.surface-pane-accent`, `.screen-header`, `.sidebar-pane`, `.search-well`) and their widget wrappers in [cyguide/ui/widgets/panes.py](cyguide/ui/widgets/panes.py) (`ScreenHeader`, `SidebarBrand`, `SearchWell`, `PaneHeader`, `DashboardRow`, `PaneStatusItem`, `PaneEmptyState`) instead of per-screen border overrides.
+
 ## Shapes
 
-A rounded terminal border occupies rectangular cells. Keep outlined button backgrounds and focus tints transparent so the fill cannot protrude beyond the glyphs. A one-row action can use a solid background. Keep the same dimensions on hover, focus and press.
+A rounded terminal border occupies rectangular cells. Keep outlined button backgrounds and focus tints transparent so the fill cannot protrude beyond the glyphs. One-row actions (`action-compact`) use solid surfaces without outer borders: fill the single primary action in cyan with dark text, and keep secondary actions on `$bg-elevated`. Keep the same dimensions on hover, focus and press.
 
 ## Components
 

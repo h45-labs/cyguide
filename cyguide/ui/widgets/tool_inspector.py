@@ -68,7 +68,7 @@ class ToolInspectorPane(Vertical):
     def compose(self) -> ComposeResult:
         with Vertical(id="inspector_header_card"):
             with Horizontal(id="inspector_title_row"):
-                yield Label("◆ SELECT A TOOL", id="inspector_title", markup=False)
+                yield Label("SELECT A TOOL", id="inspector_title", markup=False)
                 yield Label("", id="inspector_category_badge", markup=False)
             with Horizontal(id="inspector_meta_bar"):
                 yield Label("", id="meta_status_badge", markup=False)
@@ -94,9 +94,9 @@ class ToolInspectorPane(Vertical):
 
         with Horizontal(id="inspector_action_bar"):
             yield Button(
-                "Open tool",
+                "▸ Open tool",
                 id="start_lesson_btn",
-                classes="action-primary",
+                classes="action-compact action-primary",
                 variant="primary",
             )
 
@@ -110,7 +110,7 @@ class ToolInspectorPane(Vertical):
             status_text = "● Ready" if bin_ready else "○ Not in PATH"
             status_cls = "status_ready" if bin_ready else "status_missing"
 
-            self.query_one("#inspector_title", Label).update(f"◆ {manifest.meta.name}")
+            self.query_one("#inspector_title", Label).update(manifest.meta.name)
             self.query_one("#inspector_category_badge", Label).update(
                 manifest.meta.category.upper()
             )
@@ -135,7 +135,7 @@ class ToolInspectorPane(Vertical):
             self.query_one("#inspector_desc_scroll", VerticalScroll).scroll_home(animate=False)
             await self._render_recipes(recipes)
             self.query_one("#start_lesson_btn", Button).label = (
-                "Start guided lesson" if recipes else "Open tool"
+                "▸ Start guided lesson" if recipes else "▸ Open tool"
             )
             self.query_one("#inspector_action_bar").display = True
 

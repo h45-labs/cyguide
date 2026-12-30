@@ -402,3 +402,78 @@ async def test_tool_browser_focus_keys_tab_and_no_unintended_launch(monkeypatch)
         await pilot.press("right")
         await pilot.pause()
         assert app.screen is screen
+
+
+@pytest.mark.asyncio
+async def test_tool_browser_search_bar_flat_layout_and_alignment():
+    """Verify flat 1-row borderless search bar layout, focus rails, and alignment at 80x24 and 132x42."""
+    from textual.widgets import Label
+
+    app = CyGuideApp(db_path=":memory:")
+    async with app.run_test(size=(80, 24)) as pilot:
+        await app.push_screen("tool_browser")
+        await pilot.pause()
+
+        screen = app.screen
+        assert isinstance(screen, ToolBrowserScreen)
+        assert not screen.has_class("wide")
+
+        search_bar = screen.query_one("#search_bar", Horizontal)
+        search_label = screen.query_one("#search_label", Label)
+        search_input = screen.query_one("#search_input", Input)
+        search_hint = screen.query_one("#search_hint", Label)
+        tool_list = screen.query_one("#tool_list", ListView)
+        workspace = screen.query_one("#browser_workspace", Horizontal)
+        catalog_pane = screen.query_one("#tool_catalog_pane")
+
+        # 80x24: 1-row flat bar, no rounded border, aligned with workspace panes, hint hidden
+        assert search_bar.region.height == 1
+        assert search_input.region.height == 1
+        assert search_label.region.height == 1
+        assert search_bar.styles.border_top[0] in ("", "none")
+        assert search_bar.styles.border_right[0] in ("", "none")
+        assert search_bar.styles.border_bottom[0] in ("", "none")
+        assert search_bar.styles.border_left[0] == "solid"
+        assert search_input.styles.border_top[0] in ("", "none")
+        assert search_input.styles.border_left[0] in ("", "none")
+        assert not search_hint.display
+        assert search_bar.region.x == catalog_pane.region.x == workspace.content_region.x
+        assert search_bar.region.right == 79
+
+        # Focus moves cleanly between tool_list and search_input without adding input border
+        assert tool_list.has_focus
+        assert not search_bar.has_focus_within
+        await pilot.press("up")
+        await pilot.pause()
+        assert search_input.has_focus
+        assert search_bar.has_focus_within
+        assert search_input.styles.border_top[0] in ("", "none")
+        assert search_input.styles.border_left[0] in ("", "none")
+        assert search_bar.region.height == 1
+
+        await pilot.press("down")
+        await pilot.pause()
+        assert tool_list.has_focus
+        assert not search_bar.has_focus_within
+
+    app_wide = CyGuideApp(db_path=":memory:")
+    async with app_wide.run_test(size=(132, 42)) as pilot:
+        await app_wide.push_screen("tool_browser")
+        await pilot.pause()
+
+        screen = app_wide.screen
+        assert isinstance(screen, ToolBrowserScreen)
+        assert screen.has_class("wide")
+
+        search_bar = screen.query_one("#search_bar", Horizontal)
+        search_input = screen.query_one("#search_input", Input)
+        search_hint = screen.query_one("#search_hint", Label)
+        workspace = screen.query_one("#browser_workspace", Horizontal)
+        catalog_pane = screen.query_one("#tool_catalog_pane")
+
+        # 132x42: 1-row flat bar, hint visible, aligned with wide workspace panes
+        assert search_bar.region.height == 1
+        assert search_input.region.height == 1
+        assert search_hint.display
+        assert search_bar.region.x == catalog_pane.region.x == workspace.content_region.x
+        assert search_bar.region.right == 130

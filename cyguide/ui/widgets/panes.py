@@ -2,7 +2,58 @@
 
 from rich.text import Text
 from textual.containers import Horizontal, Vertical
-from textual.widgets import Label, ListItem, Static
+from textual.widgets import Input, Label, ListItem, Static
+
+
+class ScreenHeader(Horizontal):
+    """Top-level screen header bar with left-rail focus grammar."""
+
+    def __init__(self, *children, id: str | None = None, classes: str = "") -> None:
+        combined = f"screen-header {classes}".strip()
+        super().__init__(*children, id=id, classes=combined)
+
+
+class SidebarBrand(Static):
+    """Top-of-sidebar brand signature aligned to the screen header height."""
+
+    def __init__(
+        self,
+        content: Text | str = "",
+        *,
+        id: str | None = None,
+        classes: str = "",
+        markup: bool = False,
+    ) -> None:
+        combined = f"sidebar-brand {classes}".strip()
+        super().__init__(content, id=id, classes=combined, markup=markup)
+
+
+class SearchWell(Horizontal):
+    """Single-line search input well with label, input, and optional hint."""
+
+    def __init__(
+        self,
+        *,
+        label: str = "SEARCH",
+        placeholder: str = "",
+        hint: str = "",
+        input_id: str = "search_input",
+        id: str | None = None,
+        classes: str = "",
+    ) -> None:
+        children = [
+            Label(label, id="search_label", classes="search-well-label", markup=False),
+            Input(
+                placeholder=placeholder,
+                id=input_id,
+                classes="search-well-input",
+                select_on_focus=False,
+            ),
+        ]
+        if hint:
+            children.append(Label(hint, id="search_hint", classes="search-well-hint", markup=False))
+        combined = f"search-well {classes}".strip()
+        super().__init__(*children, id=id, classes=combined)
 
 
 class PaneHeader(Horizontal):

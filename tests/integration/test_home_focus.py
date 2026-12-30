@@ -56,7 +56,6 @@ async def test_tab_order_visits_only_usable_controls(launched_app):
             "home_recipes_list",
             "home_browse_all_btn",
             "home_recent_list",
-            "home_view_all_btn",
             "home_nav_list",
         ]
         seen_full = [home.focused.id]
@@ -88,31 +87,33 @@ async def test_narrow_stacked_and_wide_arrow_navigation(launched_app):
         await pilot.press("p", "escape")
         await pilot.pause()
 
-        # Wide: hero actions -> recent via practice -> view_all -> browse_all -> recipes -> nav.
+        # Wide: hero actions -> recent via practice -> browse_all -> recipes -> nav.
         await pilot.press("right", "right")
         assert home.focused.id == "home_practice_btn"
         await pilot.press("down")
         assert home.focused.id == "home_recent_list"
         for _ in range(5):
             await pilot.press("down")
-        assert home.focused.id == "home_view_all_btn"
-        await pilot.press("left")
-        assert home.focused.id == "home_browse_all_btn"
-        await pilot.press("right")
-        assert home.focused.id == "home_view_all_btn"
-        await pilot.press("up")
         assert home.focused.id == "home_recent_list"
+        assert home.focused.index == 5
         await pilot.press("left")
         assert home.focused.id == "home_recipes_list"
+        await pilot.press("down")
+        await pilot.press("down")
+        recipes_count = len(home.query_one("#home_recipes_list", ListView).children)
+        for _ in range(recipes_count):
+            await pilot.press("down")
+        assert home.focused.id == "home_browse_all_btn"
         await pilot.press("right")
         assert home.focused.id == "home_recent_list"
-        assert home.focused.index == 4
-        for _ in range(5):
+        assert home.focused.index == 5
+        for _ in range(6):
             await pilot.press("up")
         assert home.focused.id == "home_practice_btn"
 
-        # Narrow stacked: vertical order is actions -> recipes -> browse_all -> recent -> view_all.
+        # Narrow stacked: vertical order is actions -> recipes -> browse_all -> recent.
         await pilot.resize_terminal(40, 16)
+        home.query_one("#home_recipes_list", ListView).index = 0
         home.query_one("#home_practice_btn").focus()
         await pilot.pause()
         await pilot.press("down")
@@ -133,12 +134,10 @@ async def test_narrow_stacked_and_wide_arrow_navigation(launched_app):
         assert home.focused.id == "home_browse_all_btn"
         await pilot.press("down")
         assert home.focused.id == "home_recent_list"
-        for _ in range(5):
+        for _ in range(6):
             await pilot.press("down")
-        assert home.focused.id == "home_view_all_btn"
-        # Outer bottom edge stops.
-        await pilot.press("down")
-        assert home.focused.id == "home_view_all_btn"
+        assert home.focused.id == "home_recent_list"
+        assert home.focused.index == 5
 
 
 async def test_focus_and_scroll_preserved_across_dialogs_and_navigation(launched_app):
@@ -155,7 +154,7 @@ async def test_focus_and_scroll_preserved_across_dialogs_and_navigation(launched
         recent = home.query_one("#home_recent_list", ListView)
         recipes.index = 1
         recent.index = 3
-        home.query_one("#home_view_all_btn").focus()
+        recent.focus()
         await pilot.pause()
         scroll_y = home.query_one("#home_main_scroll").scroll_y
         assert scroll_y > 0
@@ -165,7 +164,7 @@ async def test_focus_and_scroll_preserved_across_dialogs_and_navigation(launched
         assert app.screen is not home
         await pilot.press("escape")
         assert app.screen is home
-        assert home.focused.id == "home_view_all_btn"
+        assert home.focused.id == "home_recent_list"
         assert recipes.index == 1
         assert recent.index == 3
         assert home.query_one("#home_main_scroll").scroll_y == pytest.approx(scroll_y)
@@ -175,7 +174,7 @@ async def test_focus_and_scroll_preserved_across_dialogs_and_navigation(launched
         assert app.screen is not home
         await pilot.press("escape")
         assert app.screen is home
-        assert home.focused.id == "home_view_all_btn"
+        assert home.focused.id == "home_recent_list"
         assert recipes.index == 1
         assert recent.index == 3
         assert home.query_one("#home_main_scroll").scroll_y == pytest.approx(scroll_y)
@@ -185,7 +184,7 @@ async def test_focus_and_scroll_preserved_across_dialogs_and_navigation(launched
         assert app.screen is app.get_screen("dashboard")
         await pilot.press("escape")
         assert app.screen is home
-        assert home.focused.id == "home_view_all_btn"
+        assert home.focused.id == "home_recent_list"
         assert recipes.index == 1
         assert recent.index == 3
         assert home.query_one("#home_main_scroll").scroll_y == pytest.approx(scroll_y)
@@ -203,24 +202,16 @@ async def test_nearest_valid_fallback_when_item_or_control_removed(launched_app)
         await pilot.pause()
 
         recent = home.query_one("#home_recent_list", ListView)
-        # Select last visible item (index 4) and focus view_all_btn.
-        recent.index = 4
-        home.query_one("#home_view_all_btn").focus()
+        # Specifically close the last visible item (index 5) and verify index falls back to 4, not 0.
+        last_key = (await app.dashboard_service.snapshot()).recent[5].key
+        recent.index = 5
+        recent.focus()
         await pilot.pause()
-
-        # Close one session so total drops from 6 to 5 (view_all_btn disappears).
-        await app.workspaces.close_session(sessions[0])
-        await pilot.press("s", "escape")
-        await pilot.pause()
-        assert not home.query_one("#home_view_all_btn", Button).display
-        assert home.focused.id == "home_recent_list"
-        # Specifically close the last visible item (index 4) and verify index falls back to 3, not 0.
-        last_key = (await app.dashboard_service.snapshot()).recent[4].key
-        recent.index = 4
         await app.workspaces.close_session(last_key)
         await pilot.press("p", "escape")
         await pilot.pause()
-        assert recent.index == 3
+        assert home.focused.id == "home_recent_list"
+        assert recent.index == 4
 
         # Close all remaining sessions while recent list is focused -> falls back to valid action.
         for item in (await app.dashboard_service.snapshot()).recent:

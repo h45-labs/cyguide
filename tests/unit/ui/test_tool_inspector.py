@@ -91,9 +91,9 @@ async def test_inspector_responsive_layout_and_no_nested_borders():
         assert recipes_card.styles.border_bottom[0] in ("", "none")
         assert recipes_card.styles.border_right[0] in ("", "none")
 
-        # The shared rounded action stays fully visible inside the 17-row budget.
+        # The compact action stays fully visible inside the 17-row budget.
         btn = pane.query_one("#start_lesson_btn", Button)
-        assert btn.region.height == 3
+        assert btn.region.height == 1
         assert btn.region.bottom <= pane.region.bottom
 
         # Resize to wide workspace (~93x35) -> side-by-side split with independent scrolls.

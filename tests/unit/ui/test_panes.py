@@ -6,13 +6,16 @@ import pytest
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.containers import Vertical
-from textual.widgets import Button, Label, ListView, Static
+from textual.widgets import Button, Input, Label, ListView, Static
 
 from cyguide.ui.widgets.panes import (
     DashboardRow,
     PaneEmptyState,
     PaneHeader,
     PaneStatusItem,
+    ScreenHeader,
+    SearchWell,
+    SidebarBrand,
 )
 
 pytestmark = [pytest.mark.fast, pytest.mark.asyncio]
@@ -100,6 +103,68 @@ async def test_pane_status_and_empty_state_render_meaningful_feedback():
         assert empty.has_class("session_empty_card")
         assert "No active sessions" in str(empty.query_one(".session_empty_title", Label).render())
         assert "Ctrl+S" in str(empty.query_one(".session_empty_hint", Label).render())
+
+
+class _PrimitivesHostApp(App[None]):
+    CSS_PATH = "../../../cyguide/ui/style.css"
+
+    def compose(self) -> ComposeResult:
+        yield ScreenHeader(
+            Label("Header", id="test_screen_header_label", markup=False),
+            id="test_screen_header",
+        )
+        yield SidebarBrand("CyGuide", id="test_sidebar_brand")
+        yield SearchWell(
+            placeholder="Search tools",
+            hint="Ctrl+U clear",
+            id="test_search_well",
+        )
+
+
+class _SearchWellNoHintApp(App[None]):
+    CSS_PATH = "../../../cyguide/ui/style.css"
+
+    def compose(self) -> ComposeResult:
+        yield SearchWell(
+            label="FIND",
+            placeholder="No hint",
+            input_id="test_search_input_no_hint",
+            id="test_search_well_no_hint",
+        )
+
+
+async def test_screen_header_sidebar_brand_and_search_well_primitives():
+    app = _PrimitivesHostApp()
+    async with app.run_test(size=(60, 20)):
+        header = app.query_one("#test_screen_header", ScreenHeader)
+        assert header.has_class("screen-header")
+        assert header.styles.border_bottom[0] in ("", "none")
+        assert header.styles.border_left[0] == "solid"
+        assert header.region.height == 3
+
+        brand = app.query_one("#test_sidebar_brand", SidebarBrand)
+        assert brand.has_class("sidebar-brand")
+        assert brand.styles.border_bottom[0] in ("", "none")
+        assert brand.region.height == 3
+
+        well = app.query_one("#test_search_well", SearchWell)
+        assert well.has_class("search-well")
+        assert well.region.height == 1
+        assert well.styles.border_left[0] == "solid"
+        label = well.query_one("#search_label", Label)
+        assert label.has_class("search-well-label")
+        search_input = well.query_one("#search_input", Input)
+        assert search_input.has_class("search-well-input")
+        assert search_input.select_on_focus is False
+        hint = well.query_one("#search_hint", Label)
+        assert hint.has_class("search-well-hint")
+        assert "Ctrl+U clear" in str(hint.render())
+
+    no_hint_app = _SearchWellNoHintApp()
+    async with no_hint_app.run_test(size=(60, 20)):
+        no_hint_well = no_hint_app.query_one("#test_search_well_no_hint", SearchWell)
+        assert no_hint_well.query_one("#test_search_input_no_hint", Input)
+        assert not no_hint_well.query("#search_hint")
 
 
 async def test_home_unboxed_metrics_and_action_priority(tmp_path, monkeypatch):

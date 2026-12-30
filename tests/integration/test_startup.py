@@ -172,25 +172,61 @@ async def test_home_sidebar_settings_help_and_responsive_layout(launched_app):
         assert home.query_one("#home_header").region.height == 3
 
 
-async def test_home_recent_view_all_and_browse_all(launched_app):
+async def test_home_sidebar_application_items_visible_without_scrolling(launched_app):
     from textual.widgets import ListView
 
     app = launched_app
-    async with app.run_test(size=(132, 42)) as pilot:
+    async with app.run_test(size=(110, 34)) as pilot:
+        home = app.screen
+        for width, height in ((110, 34), (132, 36)):
+            await pilot.resize_terminal(width, height)
+            await pilot.pause()
+            sidebar = home.query_one("#home_sidebar")
+            nav_list = home.query_one("#home_nav_list", ListView)
+            assert nav_list.scroll_y == 0
+            for item_id in ("#nav_application_heading", "#nav_settings_item", "#nav_help_item"):
+                item = home.query_one(item_id)
+                assert nav_list.region.contains_region(item.region)
+                assert sidebar.region.contains_region(item.region)
+
+
+async def test_home_recent_all_items_and_browse_all(launched_app):
+    from textual.widgets import ListView
+
+    app = launched_app
+    async with app.run_test(size=(132, 36)) as pilot:
+        home = app.screen
+        assert not home.query("#home_view_all_btn")
+        for width, height in ((132, 36), (80, 24)):
+            await pilot.resize_terminal(width, height)
+            await pilot.pause()
+            recipes_pane = home.query_one("#home_recipes_pane")
+            recent_pane = home.query_one("#home_recent_pane")
+            assert recipes_pane.region.height == recent_pane.region.height
+            assert recipes_pane.styles.border.top[0] in ("", "none")
+            assert recent_pane.styles.border.top[0] in ("", "none")
+
         workspace = await app.workspaces.create_workspace("Personal Labs")
         for idx in range(6):
             await app.workspaces.create_session(workspace, f"Session {idx + 1}")
         await pilot.press("p", "escape")
+        await pilot.pause()
 
-        recent_list = app.screen.query_one("#home_recent_list", ListView)
-        view_all_btn = app.screen.query_one("#home_view_all_btn", Button)
-        assert not view_all_btn.has_class("hidden")
-        assert len(recent_list.children) == 5
-
-        assert await pilot.click("#home_view_all_btn")
+        recent_list = home.query_one("#home_recent_list", ListView)
+        recipes_list = home.query_one("#home_recipes_list", ListView)
+        viewport = home.query_one("#home_main_scroll")
+        browse_btn = home.query_one("#home_browse_all_btn", Button)
         assert len(recent_list.children) == 6
-        assert await pilot.click("#home_view_all_btn")
-        assert len(recent_list.children) == 5
+        for width, height in ((132, 36), (80, 24)):
+            await pilot.resize_terminal(width, height)
+            await pilot.pause()
+            recipes_pane = home.query_one("#home_recipes_pane")
+            recent_pane = home.query_one("#home_recent_pane")
+            assert recipes_pane.region.height == recent_pane.region.height
+            assert recipes_pane.styles.border.top[0] in ("", "none")
+            assert recent_pane.styles.border.top[0] in ("", "none")
+            assert recipes_list.virtual_size.height <= recipes_list.region.height
+            assert viewport.region.contains_region(browse_btn.region)
 
         assert await pilot.click("#home_browse_all_btn")
         assert app.screen is app.get_screen("tool_browser")
@@ -361,12 +397,25 @@ async def test_rounded_controls_leave_border_cells_unpainted(launched_app):
             assert button.styles.border.top[0] == "round"
             assert button.region == bounds
 
+        async def check_compact_button(selector):
+            button = app.screen.query_one(selector, Button)
+            bounds = button.region
+            focused = app.focused
+            await pilot.hover(button)
+            assert app.focused is focused
+            assert button.has_class("action-compact")
+            button.focus()
+            await pilot.pause()
+            assert button.has_focus
+            assert button.region.height == 1
+            assert button.region == bounds
+
         for selector in ("#home_resume_btn", "#home_practice_btn", "#home_browse_all_btn"):
-            await check_button(selector)
+            await check_compact_button(selector)
         await pilot.press("p")
         await check_button(".enter_session_btn")
         await pilot.press("escape", "l")
-        await check_button("#start_lesson_btn")
+        await check_compact_button("#start_lesson_btn")
 
         await pilot.press("escape", "s")
         save = app.screen.query_one("#cfg_save_btn", Button)
@@ -562,10 +611,9 @@ async def test_home_lists_keep_actions_and_selected_row_in_view(launched_app):
         await pilot.press("p", "escape")
         home = app.screen
         viewport = home.query_one("#home_main_scroll")
-        for selector in ("#home_browse_all_btn", "#home_view_all_btn"):
-            button = home.query_one(selector, Button)
-            assert viewport.region.contains_region(button.region)
-            assert button.parent.region.contains_region(button.region)
+        button = home.query_one("#home_browse_all_btn", Button)
+        assert viewport.region.contains_region(button.region)
+        assert button.parent.region.contains_region(button.region)
         await pilot.press("right", "right", "down", "down", "down", "down", "down")
         recent = home.query_one("#home_recent_list", ListView)
         assert recent.has_focus
@@ -596,17 +644,19 @@ async def test_home_slate_headings_and_cyan_accents(launched_app):
         home = launched_app.screen
         cyan = rendered_colours(home.query_one("#home_brand"))["›_"]
         assert cyan == "#7dd3fc"
-        slate = "#a8b6ca"
+        muted = "#8e929d"
         for selector, title in (
             ("#home_recipes_title", "EXPLORE TOOLS"),
             ("#home_recent_title", "RECENT SESSIONS"),
         ):
             heading = rendered_colours(home.query_one(selector))
-            assert (
-                " ".join(text for text, colour in heading.items() if colour == slate)
-                == f"◆ {title}"
-            )
+            assert " ".join(text for text, colour in heading.items() if colour == muted) == title
             assert any(text.isdigit() and colour == cyan for text, colour in heading.items())
+        footer = home.query_one("Footer")
+        assert footer.region.height == 1
+        assert footer.styles.border_top[0] in ("", "none")
+        palette_key = home.query_one("FooterKey.-command-palette")
+        assert palette_key.styles.border_left[0] in ("", "none")
         shortcuts = {
             key: colour
             for w in home.query("FooterKey")
@@ -622,7 +672,8 @@ async def test_home_slate_headings_and_cyan_accents(launched_app):
         assert hovered["Learn"] != shortcuts["Learn"]
         learn = home.query_one("#home_learn_btn", Button)
         assert learn.has_focus
-        assert rendered_colours(learn)["╭"] == "#38bdf8"
+        assert rendered_colours(learn)["▸ LEARN"] == "#0b0b0e"
+        assert home.query_one("#home_hero_actions").region.contains_region(learn.region)
 
         await pilot.resize_terminal(132, 42)
         await pilot.press("left", "down")
@@ -631,5 +682,8 @@ async def test_home_slate_headings_and_cyan_accents(launched_app):
         pointer = rendered_colours(home.query_one("#nav_home_item Static"))
         assert pointer["▸"] == cyan
         assert pointer["Home"] != cyan
+        sidebar_brand = rendered_colours(home.query_one("#home_sidebar_brand"))
+        assert sidebar_brand["›_"] == cyan
+        assert sidebar_brand["CYGUIDE"] == "#ececf0"
         for selector in ("#home_sidebar PaneHeader Label", "#nav_application_heading Static"):
-            assert set(rendered_colours(home.query_one(selector)).values()) == {slate}
+            assert set(rendered_colours(home.query_one(selector)).values()) == {muted}

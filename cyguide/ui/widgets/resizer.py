@@ -145,17 +145,17 @@ class ResizeHandle(Widget):
         width: 1;
         height: 100%;
         background: transparent;
-        color: #334155;
+        color: #1f1f26;
         content-align: center middle;
         pointer: ew-resize;
     }
     ResizeHandle:hover {
-        background: #181b22;
+        background: #1a1a20;
         color: #38bdf8;
     }
     ResizeHandle.-dragging {
-        background: #0284c7;
-        color: #ffffff;
+        background: #38bdf8;
+        color: #0b0b0e;
     }
     """
 

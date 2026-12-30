@@ -1,17 +1,17 @@
 /* CyGuide graphite and cyan. See DESIGN.md for roles and contrast limits. */
 
-$bg-base: #0c0d10;
-$bg-surface: #16161a;
-$bg-elevated: #1d1d22;
-$bg-active: #292a30;
-$bg-hover: #34353b;
-$bg-inset: #101014;
-$border-subtle: #2b2c32;
-$border-default: #34353b;
+$bg-base: #0b0b0e;
+$bg-surface: #131317;
+$bg-elevated: #1a1a20;
+$bg-active: #24242b;
+$bg-hover: #303038;
+$bg-inset: #0f0f13;
+$border-subtle: #222229;
+$border-default: #303038;
 $border-focus: #38bdf8;
-$text-primary: #e2e8f0;
-$text-body: #cbd5e1;
-$text-secondary: #94a3b8;
+$text-primary: #ececf0;
+$text-body: #c8c9d0;
+$text-secondary: #8e929d;
 $accent-primary: #38bdf8;
 $accent-cyan: #7dd3fc;
 $semantic-green: #34d399;
@@ -570,6 +570,114 @@ Screen > .screen--selection {
     text-style: bold;
 }
 
+/* Shared surface, header, sidebar, and search primitives */
+.surface-pane {
+    background: $bg-surface;
+    border: none;
+    border-left: solid $border-subtle;
+    padding: 1 2;
+}
+
+.surface-pane:focus-within {
+    border: none;
+    border-left: solid $border-focus;
+}
+
+.surface-pane-accent {
+    border-left: solid $accent-primary;
+}
+
+.surface-pane-accent:focus-within {
+    border-left: solid $border-focus;
+}
+
+.screen-header {
+    height: 3;
+    background: $bg-base;
+    border: none;
+    border-left: solid transparent;
+    padding: 1 2 0 2;
+    align: left middle;
+}
+
+.screen-header:focus-within {
+    border-left: solid $border-focus;
+}
+
+.sidebar-pane {
+    background: $bg-surface;
+    border: none;
+    border-left: solid $border-subtle;
+    padding: 0;
+}
+
+.sidebar-pane:focus-within {
+    border-left: solid $border-focus;
+}
+
+.sidebar-brand {
+    height: 3;
+    padding: 1 1 0 1;
+    color: $text-primary;
+    content-align: left middle;
+    text-wrap: nowrap;
+}
+
+.sidebar-status {
+    height: 2;
+    padding: 0 1 1 1;
+    color: $text-secondary;
+    content-align: left middle;
+    text-wrap: nowrap;
+}
+
+.search-well {
+    height: 1;
+    background: $bg-surface;
+    border: none;
+    border-left: solid $border-default;
+    padding: 0 1;
+    align: left middle;
+}
+
+.search-well:focus-within {
+    background: $bg-elevated;
+    border-left: solid $border-focus;
+}
+
+.search-well-label {
+    width: auto;
+    height: 1;
+    color: $text-secondary;
+    text-style: bold;
+    margin-right: 1;
+}
+
+.search-well:focus-within .search-well-label {
+    color: $accent-cyan;
+}
+
+.search-well-input,
+.search-well-input:focus {
+    width: 1fr;
+    height: 1;
+    padding: 0 1;
+    border: none;
+    background: transparent;
+    color: $text-primary;
+}
+
+.search-well-input > .input--placeholder {
+    color: $text-secondary;
+}
+
+.search-well-hint {
+    width: auto;
+    height: 1;
+    color: $text-secondary;
+    margin-left: 1;
+}
+
 /* --- Global Lists & Highlights (Eliminating the solid blue slab) --- */
 ListView {
     background: transparent;
@@ -594,7 +702,7 @@ ListItem > Static {
 }
 
 ListItem:hover {
-    background: #191c24;
+    background: $bg-elevated;
     color: $text-primary;
 }
 
@@ -688,15 +796,36 @@ CyGuideCommandPalette Button:hover {
     color: $text-primary;
 }
 
+Button.action-compact:focus, #config_card Button:focus, #tool_health_card Button:focus,
+CyGuideCommandPalette Button:focus {
+    background: $bg-hover;
+    color: $text-primary;
+    border: none;
+    text-style: bold underline !important;
+}
+
 Button.action-compact.action-primary, #config_card Button.action-primary {
-    background: $accent-cyan;
+    background: $accent-primary;
     color: $bg-base;
     text-style: bold;
 }
 
-Button.action-compact.action-primary:hover, #config_card Button.action-primary:hover {
+Button.action-compact.action-primary:hover,
+#config_card Button.action-primary:hover {
+    background: $accent-cyan;
+    color: $bg-base;
+}
+
+Button.action-compact.action-primary:focus {
     background: $accent-primary;
     color: $bg-base;
+    text-style: bold !important;
+}
+
+#config_card Button.action-primary:focus {
+    background: $accent-cyan;
+    color: $bg-base;
+    text-style: bold underline !important;
 }
 
 Button.action-compact.action-danger, #config_card Button.action-danger {
@@ -1781,7 +1910,7 @@ Header {
 }
 
 Footer {
-    background: $bg-inset;
+    background: $bg-surface;
     color: $text-secondary;
     border: none;
     margin: 0;
@@ -1797,6 +1926,12 @@ FooterKey {
     padding: 0 1;
 }
 
+FooterKey.-command-palette,
+Footer > FooterKey.-command-palette {
+    border-left: none;
+    padding-right: 1;
+}
+
 FooterKey:hover {
     background: $bg-hover;
     color: $text-primary;
@@ -1804,7 +1939,7 @@ FooterKey:hover {
 
 .footer-key--key,
 FooterKey .footer-key--key {
-    background: $bg-active;
+    background: $bg-elevated;
     color: $accent-cyan;
     text-style: bold;
     padding: 0 1;
@@ -1818,6 +1953,11 @@ FooterKey .footer-key--description {
     margin-right: 1;
 }
 
+FooterKey:hover .footer-key--key {
+    background: $bg-active;
+    color: $accent-cyan;
+}
+
 FooterKey:hover .footer-key--description {
     background: $bg-hover;
     color: $text-primary;
@@ -1825,7 +1965,7 @@ FooterKey:hover .footer-key--description {
 
 Footer > .footer--key {
     color: $accent-cyan;
-    background: $bg-active;
+    background: $bg-elevated;
     text-style: bold;
     padding: 0 1;
     margin-right: 1;
@@ -2359,12 +2499,6 @@ ToolBrowserScreen.too-small #browser_container {
     display: none;
 }
 
-#browser_header_bar {
-    height: 2;
-    padding: 1 2 0 2;
-    align: left middle;
-}
-
 #browser_title {
     color: $text-primary;
     text-style: bold;
@@ -2387,44 +2521,42 @@ ToolBrowserScreen.too-small #browser_container {
     margin: 0 1;
 }
 
-#search_input {
-    border-title-color: $text-secondary;
-    margin: 0 1 1 1;
-    background: $bg-inset;
-    border: round $border-default;
-    color: $text-primary;
+#search_bar {
+    margin: 1 1 0 1;
 }
 
-#search_input > .input--placeholder {
-    color: $text-secondary;
+ToolBrowserScreen.wide #search_bar {
+    margin: 1 2 0 2;
 }
 
-#search_input:focus {
-    background: $bg-elevated;
-    border-title-color: $accent-cyan;
-    border: round $border-focus;
+#search_hint {
+    display: none;
+}
+
+ToolBrowserScreen.wide #search_hint {
+    display: block;
 }
 
 #browser_workspace {
     height: 1fr;
+    padding: 1 1 0 1;
+}
+
+ToolBrowserScreen.wide #browser_workspace {
+    padding: 1 2 0 2;
 }
 
 #tool_catalog_pane {
     width: 29;
-    background: $bg-surface;
-    border-left: solid transparent;
+    padding: 0;
 }
 
 ToolBrowserScreen.wide #tool_catalog_pane {
     width: 36;
 }
 
-#tool_catalog_pane:focus-within {
-    border-left: solid $border-focus;
-}
-
 #tool_list {
-    padding: 0;
+    padding: 1 1;
     height: 1fr;
     scrollbar-size: 1 1;
 }
@@ -2496,6 +2628,10 @@ ToolListItem:hover {
     padding: 0 1;
 }
 
+ToolBrowserScreen.wide #tool_inspector_pane {
+    padding: 1 2;
+}
+
 #tool_inspector_pane:focus-within {
     border-left: solid $border-focus;
 }
@@ -2503,6 +2639,8 @@ ToolListItem:hover {
 #inspector_header_card {
     height: auto;
     border-bottom: solid $border-subtle;
+    padding-bottom: 1;
+    margin-bottom: 1;
 }
 
 #inspector_title_row, #inspector_meta_bar {
@@ -2518,6 +2656,8 @@ ToolListItem:hover {
 #inspector_category_badge {
     max-width: 60%;
     text-align: right;
+    background: $bg-elevated;
+    padding: 0 1;
     color: $text-secondary;
 }
 
@@ -2620,11 +2760,13 @@ ToolInspectorPane.wide #inspector_recipes_card {
 }
 
 #inspector_action_bar {
-    height: 3;
+    height: 1;
+    margin-top: 1;
 }
 
 #start_lesson_btn {
     width: auto;
+    padding: 0 2;
 }
 
 /* ==========================================================================
@@ -3721,24 +3863,28 @@ LoadCheckpointModal {
 }
 
 /* Learner Home */
-#home_sidebar.dashboard_sidebar {
+#home_sidebar {
     width: 24;
     min-width: 20;
     max-width: 70;
-    background: $bg-surface;
-    border: none;
-    border-left: solid transparent;
-    padding: 1 0 0 0;
+    height: 100%;
+    transition: width 200ms in_out_cubic;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
-#home_sidebar.dashboard_sidebar:focus-within {
-    border: none;
-    border-left: solid $border-focus;
+#home_sidebar PaneHeader {
+    margin-top: 1;
 }
 
 #home_body, #home_content, #home_main_scroll {
     height: 1fr;
     width: 1fr;
+}
+
+#home_nav_list > ListItem.nav_active_route {
+    background: $bg-elevated;
+    color: $text-primary;
 }
 
 #home_nav_list > ListItem.nav_spacer {
@@ -3751,23 +3897,8 @@ LoadCheckpointModal {
 #home_nav_list > ListItem.nav_section_heading {
     height: 1;
     padding: 0 1;
-    color: #a8b6ca;
+    color: $text-secondary;
     background: transparent !important;
-}
-
-/* Keep the signature on a single line, separated from the task below. */
-#home_header {
-    height: 3;
-    background: $bg-base;
-    border: none;
-    border-bottom: solid $border-subtle;
-    padding: 1 1 0 1;
-    align: left middle;
-}
-
-#home_header:focus-within {
-    border: none;
-    border-bottom: solid $border-focus;
 }
 
 #home_brand {
@@ -3790,44 +3921,59 @@ Button#home_running_badge {
 
 Button#home_running_badge:hover,
 Button#home_running_badge:focus {
-    background: #1e293b;
+    background: $bg-hover;
     border: none;
     color: #6ee7b7;
 }
 
 #home_hero_pane {
     height: auto;
-    background: $bg-surface;
-    border: none;
-    border-bottom: solid $border-subtle;
-    padding: 1 2;
-    margin-bottom: 0;
-}
-
-#home_hero_pane:focus-within {
-    border: none;
-    border-bottom: solid $border-focus;
+    margin: 0 1 0 1;
 }
 
 #home_hero_pane.compact {
     padding: 0 1;
+    margin: 0;
+}
+
+#home_hero_top {
+    height: auto;
+    width: 1fr;
+}
+
+#home_hero_copy {
+    width: 1fr;
+    height: auto;
+}
+
+#home_hero_art {
+    width: auto;
+    height: 2;
+    margin-left: 1;
 }
 
 #home_hero_actions {
-    height: 3;
+    height: 1;
     margin-top: 1;
+    align: left middle;
 }
 
 #home_hero_actions Button {
     width: auto;
-    min-width: 14;
-    height: 3;
+    min-width: 12;
+    height: 1;
     padding: 0 2;
     margin-right: 1;
 }
 
 #home_hero_actions Button:last-of-type {
     margin-right: 0;
+}
+
+#home_hero_hint {
+    width: 1fr;
+    text-align: right;
+    color: $text-secondary;
 }
 
 #home_hero_actions.compact {
@@ -3838,6 +3984,10 @@ Button#home_running_badge:focus {
     width: 1fr;
     min-width: 0;
     padding: 0;
+    margin-right: 1;
+}
+
+#home_hero_actions.compact Button:last-of-type {
     margin-right: 0;
 }
 
@@ -3850,39 +4000,32 @@ Button#home_running_badge:focus {
 }
 
 #home_secondary_row {
-    height: 1fr;
+    height: 13;
     min-height: 0;
     background: $bg-base;
+    padding: 1 1 0 1;
 }
 
 #home_recipes_pane, #home_recent_pane {
     width: 1fr;
-    height: 1fr;
+    height: 100%;
     min-height: 0;
-    background: $bg-base;
-    border: none;
-    border-left: solid transparent;
-    padding: 0 1;
 }
 
-#home_recipes_pane:focus-within {
-    border: none;
-    border-left: solid $border-focus;
+#home_recipes_pane {
+    margin-right: 1;
 }
 
-#home_recent_pane {
-    border-left: solid $border-subtle;
-}
-
-#home_recent_pane:focus-within {
-    border: none;
-    border-left: solid $border-focus;
+#home_secondary_row .pane_header {
+    padding: 0;
+    margin-bottom: 0;
 }
 
 #home_secondary_row.stacked {
     layout: vertical;
     height: auto;
     min-height: 0;
+    padding: 0;
 }
 
 #home_secondary_row.stacked #home_recipes_pane,
@@ -3890,47 +4033,58 @@ Button#home_running_badge:focus {
     width: 1fr;
     height: auto;
     min-height: 0;
-    padding: 0 1 1 1;
+    margin-right: 0;
+    padding: 1 2;
 }
 
 /* Keep the gap inside the scroll target geometry for keyboard navigation. */
 #home_secondary_row.stacked PaneHeader {
-    margin-top: 1;
-}
-
-#home_secondary_row.stacked #home_recent_pane {
-    border-left: solid transparent;
-    border-top: solid $border-subtle;
-}
-
-#home_secondary_row.stacked #home_recent_pane:focus-within {
-    border-left: solid $border-focus;
-    border-top: solid $border-focus;
-}
-
-HomeScreen ListView {
-    height: 1fr;
     margin-top: 0;
 }
 
+#home_secondary_row.stacked #home_recent_pane {
+    margin-top: 1;
+}
+
+HomeScreen ListView {
+    margin-top: 0;
+}
+
+#home_nav_list {
+    height: 1fr;
+}
+
 #home_recipes_list, #home_recent_list {
-    max-height: 8;
+    height: 1fr;
+    max-height: 100%;
 }
 
 #home_secondary_row.stacked ListView {
     height: auto;
+    max-height: 8;
 }
 
-#home_browse_all_btn, #home_view_all_btn {
+#home_browse_all_btn {
     width: auto;
-    min-width: 16;
-    height: 3;
+    min-width: 14;
+    height: 1;
     padding: 0 2;
-    margin-top: 0;
+    margin-top: 1;
+}
+
+#home_browse_all_btn:focus {
+    text-style: bold !important;
+}
+
+#home_recent_guide {
+    padding: 1 0;
 }
 
 #home_recent_guide .session_empty_hint {
+    width: 100%;
     color: $text-secondary;
+    text-wrap: wrap;
+    height: auto;
 }
 
 #home_hero_title, .dashboard_row > Static {

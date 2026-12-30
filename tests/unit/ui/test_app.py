@@ -678,7 +678,7 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
 
     from textual.widgets import Static
 
-    active_background = "#292A30"  # bg-active in DESIGN.md
+    active_background = "#24242B"  # bg-active in DESIGN.md
     db_path = str(tmp_path / f"test_highlight_{uuid.uuid4().hex}.db")
     app = CyGuideApp(db_path=db_path)
     async with app.run_test(size=(120, 45)) as pilot:

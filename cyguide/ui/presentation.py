@@ -11,6 +11,8 @@ from rich.text import Text
 
 __all__ = [
     "SCHEMA_DISPLAY_MAP",
+    "build_hero_emblem",
+    "build_sidebar_brand",
     "build_wordmark",
     "get_schema_display_meta",
     "format_activity_entry",
@@ -23,11 +25,31 @@ def build_wordmark(suffix: Optional[str] = None) -> Text:
     """Build the single-line CyGuide wordmark with an optional contextual suffix."""
     parts: List[Tuple[str, str]] = [
         ("›_", "bold #7dd3fc"),
-        (" CyGuide", "bold #e2e8f0"),
+        (" CyGuide", "bold #ececf0"),
     ]
     if suffix:
-        parts.append((suffix, "#94a3b8"))
+        parts.append((suffix, "#8e929d"))
     return Text.assemble(*parts)
+
+
+def build_sidebar_brand(version: str = "") -> Text:
+    """Build the uppercase CyGuide header for the wide navigation sidebar."""
+    parts: List[Tuple[str, str]] = [
+        ("›_", "bold #7dd3fc"),
+        (" CYGUIDE", "bold #ececf0"),
+    ]
+    if version:
+        parts.append((version, "#8e929d"))
+    return Text.assemble(*parts)
+
+
+def build_hero_emblem() -> Text:
+    """Build the compact two-line cyan block ASCII emblem for wide Home hero banners."""
+    return Text.assemble(
+        ("▄▀▀ █▄█ █▀▀\n", "bold #7dd3fc"),
+        ("▀▄▄  █  █▄█", "bold #7dd3fc"),
+        (" LAB", "#8e929d"),
+    )
 
 
 # schema_type: (bullet_symbol, color_hex, display_name)

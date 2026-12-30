@@ -1,3 +1,4 @@
+from rich.text import Text
 from textual import events, work
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -11,6 +12,7 @@ from cyguide.coordination.ether.discovery import (
     learning_tools,
 )
 from cyguide.ui.screens.courses import CourseScreen
+from cyguide.ui.widgets.panes import ScreenHeader, SearchWell
 from cyguide.ui.widgets.tool_inspector import ToolInspectorPane
 
 CANONICAL_CATEGORIES = [
@@ -72,9 +74,7 @@ class CategoryHeaderItem(ListItem):
         self.category_name = category_name
 
     def compose(self) -> ComposeResult:
-        yield Label(
-            f"◆ {self.category_name.upper()}", classes="category_header_title", markup=False
-        )
+        yield Label(self.category_name.upper(), classes="category_header_title", markup=False)
 
 
 class ToolListItem(ListItem):
@@ -87,7 +87,7 @@ class ToolListItem(ListItem):
 
     def compose(self) -> ComposeResult:
         with Horizontal(classes="tool_item_row"):
-            yield Label(f"▪ {self.tool_name}", classes="tool_name_label", markup=False)
+            yield Label(self.tool_name, classes="tool_name_label", markup=False)
             if count := len(get_learning_recipes(self.manifest)):
                 noun = "recipe" if count == 1 else "recipes"
                 yield Label(f"{count} {noun}", classes="tool_recipe_badge")
@@ -135,8 +135,12 @@ class ToolBrowserScreen(Screen):
     def compose(self) -> ComposeResult:
         yield Label("Learn needs 80 × 24.\nResize or press Esc to go back.", id="catalogue_minimum")
         with Vertical(id="browser_container"):
-            with Horizontal(id="browser_header_bar"):
-                yield Label("LEARN", id="browser_title")
+            with ScreenHeader(id="browser_header_bar"):
+                yield Label(
+                    Text.assemble(("›_ ", "bold #7dd3fc"), ("LEARN", "bold #ececf0")),
+                    id="browser_title",
+                    markup=False,
+                )
                 yield Label(
                     "↑↓ Move  Ctrl+↑↓ Group  Enter Open  Tab Details", id="browser_subtitle"
                 )
@@ -149,17 +153,14 @@ class ToolBrowserScreen(Screen):
                     )
                 yield Label("0 tools", id="browser_stats_badge")
 
-            search = Input(
+            yield SearchWell(
                 placeholder="Tool, category, recipe or flag",
-                id="search_input",
-                select_on_focus=False,
+                hint="Ctrl+U clear",
+                id="search_bar",
             )
 
-            search.border_title = "Search"
-            yield search
-
             with Horizontal(id="browser_workspace"):
-                with Vertical(id="tool_catalog_pane"):
+                with Vertical(id="tool_catalog_pane", classes="surface-pane"):
                     yield CatalogueList(id="tool_list")
 
                 yield ToolInspectorPane()

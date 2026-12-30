@@ -25,7 +25,7 @@ The [action snapshots](../../../tests/integration/snapshots/actions.txt) record 
 
 Run the [palette checks](../../../tests/unit/ui/test_design.py) and the [rendered Home test](../../../tests/integration/test_startup.py) with colour enabled. At 80 × 24, hover over the Learn shortcut. The description should brighten while the key stays cyan and the Learn button keeps its cyan focus edge. Press S to check the Settings prompt, then Esc to return.
 
-At 132 × 42, press Left and Down from the first action. Check that Navigation and Application are bold slate, the cyan pointer stays beside Home and the graphite highlight moves to Learn.
+At 132 × 42, press Left and Down from the first action. Check that Navigation and Application are neutral muted text, the cyan pointer stays beside Home, the active selection moves to Learn and the sidebar carries the `›_ CYGUIDE` header while the main header shows Home / Overview.
 
 Local headless review on 2026-12-30 covered Home at 40 × 16, 80 × 24 and 188 × 46. Explore Tools and Recent Sessions used muted slate headings with cyan counts. On the wide screen, Practice was highlighted while the cyan pointer stayed beside Home. See the catalogue review below for the updated inspector. Practice alert clipping remains open.
 
@@ -34,10 +34,10 @@ Local headless review on 2026-12-30 covered Home at 40 × 16, 80 × 24 and 188 �
 Run the [startup journeys](../../../tests/integration/test_startup.py) and [focus journeys](../../../tests/integration/test_home_focus.py) together. The restart test runs a local formatter through a process double, removes it from the next launch’s catalogue and resumes the previous Practice session. The launch count must stay at one.
 
 - At 40 × 16, press Down from the launch actions. Traverse the stacked lists and open Help, then press Esc. Check that the same selected row is visible.
-- At 80 × 24, use six sessions and long names. Check that Browse all and View all sessions fit and that relative times remain visible. Resize through 79 and 80 columns with Recent Sessions focused.
+- At 80 × 24, use six sessions and long names. Check that Browse all fits, all six sessions scroll inside Recent Sessions, and relative times remain visible. Resize through 79 and 80 columns with Recent Sessions focused.
 - At 132 × 42, use Left to reach navigation and Up to wrap to Help. Resize through 109 and 110 columns and check that the saved width returns. With a running job, check the gap between the signature and counts at 72 columns.
 
-Local headless review on 2026-12-30 covered first launch and returning learners with animations off. Learn had initial focus on an empty Home, and Resume reopened the available Practice session without replaying its command. The selected row remained visible after stacking. Both list actions fit at 80 × 24, and the 72-column header dropped the version when the running indicator needed room. Maintainer review is still required before merging #52.
+Local headless review on 2026-12-30 covered first launch and returning learners with animations off. Learn had initial focus on an empty Home, and Resume reopened the available Practice session without replaying its command. The selected row remained visible after stacking. The Browse all action fits at 80 × 24, and the 72-column header dropped the version when the running indicator needed room. Maintainer review is still required before merging #52.
 
 ## Learn catalogue review
 
