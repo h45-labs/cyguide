@@ -22,6 +22,20 @@ from cyguide.pedagogy.explainer import ExplainerBackend
 
 
 @pytest.fixture(autouse=True)
+def disable_background_timers_by_default(monkeypatch):
+    """Disable periodic background timers and login-shell forks in tests by default.
+
+    Tests that verify timer or shell-capture behavior pass explicit intervals/flags
+    to CyGuideApp or restore the production defaults explicitly.
+    """
+    from cyguide.app import CyGuideApp
+
+    monkeypatch.setattr(CyGuideApp, "DEFAULT_TOOL_HEALTH_INTERVAL", None)
+    monkeypatch.setattr(CyGuideApp, "DEFAULT_HOME_POLL_INTERVAL", None)
+    monkeypatch.setattr(CyGuideApp, "DEFAULT_CAPTURE_SHELL_ENV", False)
+
+
+@pytest.fixture(autouse=True)
 def isolate_cyguide_data_dir(tmp_path, monkeypatch):
     """Automatically isolate all tests to an isolated temporary CYGUIDE_DATA_DIR.
 

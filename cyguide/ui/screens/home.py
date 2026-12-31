@@ -1,7 +1,6 @@
 """Workspace and Session Management Dashboard with refined Delete/Organize flows."""
 
 import asyncio
-import os
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional, Set
 
@@ -82,6 +81,10 @@ class SessionRule(Static):
         return Text("─" * column + joint + "─" * max(0, self.size.width - column - 1))
 
 
+_UNSET = object()
+DEFAULT_LIVE_POLL_INTERVAL: float = 5.0
+
+
 class DashboardScreen(Screen):
     """The central hub for managing engagements and investigations."""
 
@@ -105,8 +108,10 @@ class DashboardScreen(Screen):
         Binding("ctrl+q", "app.quit", "Quit", show=False),
     ]
 
-    def __init__(self):
+    def __init__(self, poll_interval: Any = _UNSET):
         super().__init__()
+        self._poll_interval = poll_interval
+        self._poll_timer: Any = None
         self.mode = "NORMAL"
         self._displayed_session_name: str | None = None
         self.session_filter = "ACTIVE"
@@ -281,6 +286,11 @@ class DashboardScreen(Screen):
             title = "SESSIONS" if compact else "ACTIVE SESSIONS"
         self.query_one("#sessions_pane_title", Label).update(title)
 
+    def _get_poll_interval(self) -> Optional[float]:
+        if self._poll_interval is not _UNSET:
+            return self._poll_interval
+        return getattr(self.app, "home_poll_interval", DEFAULT_LIVE_POLL_INTERVAL)
+
     async def on_mount(self) -> None:
         self._apply_responsive_layout()
         if hasattr(self.app.power_facade, "on_findings_batch"):
@@ -288,8 +298,9 @@ class DashboardScreen(Screen):
         else:
             self.app.power_facade.on_finding_upsert(self.handle_new_finding)
         self.app.power_facade.on_job_status_change(self._handle_job_status_change)
-        if "PYTEST_CURRENT_TEST" not in os.environ and "CI" not in os.environ:
-            self._poll_timer = self.set_interval(5.0, self._poll_live_status)
+        poll_interval = self._get_poll_interval()
+        if poll_interval is not None and poll_interval > 0:
+            self._poll_timer = self.set_interval(poll_interval, self._poll_live_status)
         await self.refresh_workspaces()
         await self.refresh_diagnostics()
 
