@@ -42,7 +42,7 @@ When Practice jobs are queued or running, press **Up** from the main buttons and
 
 ### Container
 
-If a published image is available, run `docker run --rm -it ghcr.io/h45-labs/cyguide:latest` for a disposable session. To retain personal files, mount a dedicated directory at `/root/.cyguide`. Check the image version and tool availability before a class. Avoid host networking for ordinary practice.
+If a published image is available, run `docker run --rm -it ghcr.io/h45-labs/cyguide:latest` for a disposable session. To retain personal files, mount a dedicated directory at `/home/cyguide/.cyguide`. Check the image version and tool availability before a class. Avoid host networking for ordinary practice.
 
 ### Tools and dependencies
 
