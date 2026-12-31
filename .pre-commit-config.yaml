@@ -23,4 +23,4 @@ repos:
         entry: python3 scripts/generate_schema_registry.py --check
         language: system
         pass_filenames: false
-        files: ^cyguide/schemas/
+        files: ^(scripts/generate_schema_registry\.py|docs/developer/SCHEMA_REGISTRY\.md|pyproject\.toml|uv\.lock)$
