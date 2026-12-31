@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 import re
 import shlex
 from datetime import UTC, datetime
@@ -487,7 +486,9 @@ class CommandPalette(Vertical):
         self.history_index: int = -1
         self.shell_locked: bool = False
         self._force_new_tab: bool = False
-        self.cwd = os.getcwd()
+        from cyguide.coordination.config_service import get_current_working_dir
+
+        self.cwd = get_current_working_dir()
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="palette_header"):
@@ -645,8 +646,7 @@ class CommandPalette(Vertical):
 
     def _handle_tab_completion(self, cmd_input: Input) -> None:
         """Simple filename completion for the current CWD."""
-        if not self.cwd or not os.path.isdir(self.cwd):
-            return
+        from cyguide.coordination.config_service import complete_filename_in_dir
 
         val = cmd_input.value
         pos = cmd_input.cursor_position
@@ -658,26 +658,10 @@ class CommandPalette(Vertical):
             return
 
         last_word = parts[-1]
-
-        try:
-            # List files in CWD
-            files = os.listdir(self.cwd)
-            matches = [f for f in files if f.startswith(last_word)]
-
-            if len(matches) == 1:
-                # Complete the word
-                completion = matches[0][len(last_word) :]
-                cmd_input.value = before_cursor + completion + val[pos:]
-                cmd_input.cursor_position = pos + len(completion)
-            elif len(matches) > 1:
-                # Find common prefix
-                common = os.path.commonprefix(matches)
-                if len(common) > len(last_word):
-                    completion = common[len(last_word) :]
-                    cmd_input.value = before_cursor + completion + val[pos:]
-                    cmd_input.cursor_position = pos + len(completion)
-        except Exception:
-            pass
+        completion = complete_filename_in_dir(self.cwd, last_word)
+        if completion:
+            cmd_input.value = before_cursor + completion + val[pos:]
+            cmd_input.cursor_position = pos + len(completion)
 
     def on_input_changed(self, event: Input.Changed) -> None:
         """Ensure the prefix (> or !) is never deleted and handle pattern-based toggles."""

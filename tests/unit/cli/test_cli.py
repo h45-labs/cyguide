@@ -52,6 +52,25 @@ def test_cli_unknown_subcommand_handling():
     assert exc.value.code != 0
 
 
+def test_cli_main_does_not_load_dotenv_into_os_environ(tmp_path, monkeypatch):
+    """Regression: cyguide.cli.router.main() must not mutate os.environ from a cwd .env."""
+    from cyguide.cli import router
+
+    monkeypatch.delenv("CYGUIDE_API_KEY", raising=False)
+    (tmp_path / ".env").write_text("CYGUIDE_API_KEY=dotenv_cli_secret\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    async def fake_handle_doctor(_args, _context):
+        return 0
+
+    monkeypatch.setattr(router, "handle_doctor", fake_handle_doctor)
+
+    data_dir = tmp_path / "cyguide_data"
+    rc = router.main(["--data-dir", str(data_dir), "doctor", "--json"])
+    assert rc == 0
+    assert "CYGUIDE_API_KEY" not in os.environ
+
+
 def test_cli_doctor_help_describes_actual_checks():
     """Verify doctor help and root examples describe actual checks without wordlists."""
     parser = build_parser()

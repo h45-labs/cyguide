@@ -268,56 +268,61 @@ def test_ui_never_penetrates_app_private_state():
 
 
 def test_ban_shell_true_and_os_system_across_codebase():
-    """Rule (Trust Pyramid): Mechanically ban shell=True and os.system across cyguide and tools."""
+    """Rule (Trust Pyramid): Mechanically ban shell=True and os.system across cyguide."""
     violations: List[Tuple[str, int, str]] = []
-    scan_dirs = [CYGUIDE_DIR, REPO_ROOT / "tools"]
 
-    for directory in scan_dirs:
-        for py_file in _get_python_files(directory):
-            tree = _parse_ast(py_file)
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Call):
-                    # Check for shell=True keyword argument
-                    for kw in node.keywords:
-                        if kw.arg == "shell":
-                            if isinstance(kw.value, ast.Constant) and bool(kw.value.value):
-                                violations.append((py_file.name, node.lineno, "shell=True"))
-                    # Check for os.system(...)
-                    if (
-                        isinstance(node.func, ast.Attribute)
-                        and node.func.attr == "system"
-                        and isinstance(node.func.value, ast.Name)
-                        and node.func.value.id == "os"
-                    ):
-                        violations.append((py_file.name, node.lineno, "os.system()"))
+    for py_file in _get_python_files(CYGUIDE_DIR):
+        tree = _parse_ast(py_file)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                # Check for shell=True keyword argument
+                for kw in node.keywords:
+                    if kw.arg == "shell":
+                        if isinstance(kw.value, ast.Constant) and bool(kw.value.value):
+                            violations.append((py_file.name, node.lineno, "shell=True"))
+                # Check for os.system(...)
+                if (
+                    isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "system"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "os"
+                ):
+                    violations.append((py_file.name, node.lineno, "os.system()"))
 
     assert not violations, f"Forbidden command injection vectors found: {violations}"
 
 
-def test_tool_adapters_never_import_subprocess_directly():
-    """Rule (Trust Pyramid): Pluggable tool adapters must never spawn processes directly.
+def test_presentation_never_imports_ether_runtime_engine():
+    """Rule (Layer DAG): Presentation (cyguide/ui, cyguide/cli) must not import ether runtime engine.
 
-    Process lifecycles, environment scrubbing, and stream parsing are mediated exclusively by the engine.
+    Only pure schema data types from ether.schemas.* are permitted in presentation.
     """
     violations: List[Tuple[str, int, str]] = []
-    tools_dir = REPO_ROOT / "tools"
+    presentation_files = _get_python_files(CYGUIDE_DIR / "ui") + _get_python_files(
+        CYGUIDE_DIR / "cli"
+    )
 
-    for py_file in _get_python_files(tools_dir):
+    for py_file in presentation_files:
         tree = _parse_ast(py_file)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    if alias.name in ("subprocess", "asyncio.subprocess"):
+                    if alias.name == "ether" or (
+                        alias.name.startswith("ether.")
+                        and not alias.name.startswith("ether.schemas")
+                    ):
                         violations.append((py_file.name, node.lineno, alias.name))
             elif isinstance(node, ast.ImportFrom):
                 if node.module and (
-                    node.module == "subprocess"
-                    or node.module.startswith("subprocess.")
-                    or "asyncio.subprocess" in node.module
+                    node.module == "ether"
+                    or (
+                        node.module.startswith("ether.")
+                        and not node.module.startswith("ether.schemas")
+                    )
                 ):
                     violations.append((py_file.name, node.lineno, node.module))
 
-    assert not violations, f"Tool adapters directly imported subprocess: {violations}"
+    assert not violations, f"Presentation layer imported ether runtime directly: {violations}"
 
 
 def test_sql_execution_never_uses_formatted_strings():
@@ -421,43 +426,194 @@ def test_no_shallow_passthrough_shims_in_presentation():
 
 
 def test_ui_layer_never_performs_raw_file_io():
-    """Rule (Pure Core vs Imperative Shell): UI presentation modules must never perform raw disk I/O.
+    """Rule (Pure Core vs Imperative Shell): UI presentation modules must never perform raw disk I/O,
 
-    All file exports, scratchpad loading, and disk persistence must be delegated to
-    coordination services (SessionReportService, PreferencesStore, etc.).
+    direct network client calls, or environment access. All such work must be delegated to
+    coordination/pedagogy services (ConfigService, SessionReportService, PreferencesStore, etc.).
     """
     ui_dir = CYGUIDE_DIR / "ui"
     violations: List[Tuple[str, int, str]] = []
 
+    banned_os_calls = {
+        "open",
+        "fdopen",
+        "makedirs",
+        "mkdir",
+        "listdir",
+        "scandir",
+        "walk",
+        "remove",
+        "unlink",
+        "rename",
+        "replace",
+        "rmdir",
+        "getcwd",
+        "access",
+        "stat",
+        "lstat",
+    }
+    banned_os_path_calls = {"exists", "isdir", "isfile", "getsize", "lexists", "islink"}
+    banned_pathlib_methods = {
+        "read_text",
+        "read_bytes",
+        "write_text",
+        "write_bytes",
+        "open",
+        "mkdir",
+        "rmdir",
+        "unlink",
+        "rename",
+        "replace",
+        "iterdir",
+        "glob",
+        "rglob",
+        "exists",
+        "is_dir",
+        "is_file",
+        "stat",
+    }
+    banned_net_modules = {"httpx", "requests", "aiohttp", "urllib.request", "shutil"}
+
     for py_file in _get_python_files(ui_dir):
-        # Exclude compat.py if it reads internal assets, though compat does not
         tree = _parse_ast(py_file)
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                # Check built-in open()
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name in banned_net_modules or alias.name.startswith(
+                        ("httpx.", "requests.", "aiohttp.", "urllib.request.", "shutil.")
+                    ):
+                        violations.append((py_file.name, node.lineno, f"import {alias.name}"))
+            elif isinstance(node, ast.ImportFrom):
+                if node.module and (
+                    node.module in banned_net_modules
+                    or node.module.startswith(
+                        ("httpx.", "requests.", "aiohttp.", "urllib.request.", "shutil.")
+                    )
+                ):
+                    violations.append((py_file.name, node.lineno, f"from {node.module}"))
+            elif isinstance(node, ast.Attribute):
+                # Catch os.environ / os.getenv anywhere in UI
+                if (
+                    isinstance(node.value, ast.Name)
+                    and node.value.id == "os"
+                    and node.attr in ("environ", "getenv")
+                ):
+                    violations.append((py_file.name, node.lineno, f"os.{node.attr}"))
+            elif isinstance(node, ast.Call):
                 if isinstance(node.func, ast.Name) and node.func.id == "open":
                     violations.append((py_file.name, node.lineno, "built-in open()"))
-                # Check os.open, os.fdopen
-                elif (
-                    isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "os"
-                    and node.func.attr in ("open", "fdopen")
-                ):
-                    violations.append((py_file.name, node.lineno, f"os.{node.func.attr}()"))
+                elif isinstance(node.func, ast.Attribute):
+                    attr = node.func.attr
+                    val = node.func.value
+                    if isinstance(val, ast.Name) and val.id == "os" and attr in banned_os_calls:
+                        violations.append((py_file.name, node.lineno, f"os.{attr}()"))
+                    elif (
+                        isinstance(val, ast.Attribute)
+                        and val.attr == "path"
+                        and isinstance(val.value, ast.Name)
+                        and val.value.id == "os"
+                        and attr in banned_os_path_calls
+                    ):
+                        violations.append((py_file.name, node.lineno, f"os.path.{attr}()"))
+                    elif isinstance(val, ast.Name) and val.id == "shutil":
+                        violations.append((py_file.name, node.lineno, f"shutil.{attr}()"))
+                    elif attr in banned_pathlib_methods and (
+                        (
+                            isinstance(val, ast.Call)
+                            and isinstance(val.func, ast.Name)
+                            and val.func.id == "Path"
+                        )
+                        or (
+                            isinstance(val, ast.Call)
+                            and isinstance(val.func, ast.Attribute)
+                            and val.func.attr == "Path"
+                        )
+                    ):
+                        violations.append((py_file.name, node.lineno, f"Path.{attr}()"))
 
     assert not violations, (
-        f"Presentation layer violated pure boundary by performing raw disk I/O: {violations}"
+        f"Presentation layer violated pure boundary by performing raw I/O, network, or env access: {violations}"
     )
 
 
-def test_schemas_layer_has_zero_downward_or_cross_dependencies():
-    """Rule (Pure Core): cyguide/schemas must never import from engine, ui, cli, or tools."""
-    schemas_dir = CYGUIDE_DIR / "schemas"
-    banned_prefixes = ("cyguide.engine", "cyguide.ui", "cyguide.cli", "tools")
+def test_app_and_ui_never_mutate_os_environ():
+    """Rule (Secrets & Env Isolation): cyguide/app.py and cyguide/ui must never mutate os.environ."""
+    targets = [CYGUIDE_DIR / "app.py"] + _get_python_files(CYGUIDE_DIR / "ui")
     violations: List[Tuple[str, int, str]] = []
 
-    for py_file in _get_python_files(schemas_dir):
+    def _is_os_environ(node: ast.AST) -> bool:
+        return (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+            and node.attr == "environ"
+        ) or (isinstance(node, ast.Name) and node.id == "environ")
+
+    for py_file in targets:
+        tree = _parse_ast(py_file)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Subscript) and _is_os_environ(tgt.value):
+                        violations.append((py_file.name, node.lineno, "os.environ[...] = ..."))
+            elif isinstance(node, ast.AugAssign):
+                if isinstance(node.target, ast.Subscript) and _is_os_environ(node.target.value):
+                    violations.append((py_file.name, node.lineno, "os.environ[...] |= ..."))
+            elif isinstance(node, ast.Delete):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Subscript) and _is_os_environ(tgt.value):
+                        violations.append((py_file.name, node.lineno, "del os.environ[...]"))
+            elif isinstance(node, ast.Call):
+                if isinstance(node.func, ast.Attribute):
+                    if _is_os_environ(node.func.value) and node.func.attr in {
+                        "update",
+                        "pop",
+                        "popitem",
+                        "clear",
+                        "setdefault",
+                    }:
+                        violations.append(
+                            (py_file.name, node.lineno, f"os.environ.{node.func.attr}()")
+                        )
+                    elif (
+                        isinstance(node.func.value, ast.Name)
+                        and node.func.value.id == "os"
+                        and node.func.attr in {"putenv", "unsetenv"}
+                    ):
+                        violations.append((py_file.name, node.lineno, f"os.{node.func.attr}()"))
+
+    assert not violations, f"App or UI mutated os.environ: {violations}"
+
+
+def test_codebase_never_calls_load_dotenv():
+    """Rule (Secrets & Env Isolation): No module under cyguide/ may import or call load_dotenv.
+
+    Use config_service.get_cloud_env_defaults() (dotenv_values) instead of mutating os.environ.
+    """
+    violations: List[Tuple[str, int, str]] = []
+
+    for py_file in _get_python_files(CYGUIDE_DIR):
+        tree = _parse_ast(py_file)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                if node.module == "dotenv" and any(a.name == "load_dotenv" for a in node.names):
+                    violations.append((py_file.name, node.lineno, "from dotenv import load_dotenv"))
+            elif isinstance(node, ast.Call):
+                if isinstance(node.func, ast.Name) and node.func.id == "load_dotenv":
+                    violations.append((py_file.name, node.lineno, "load_dotenv()"))
+                elif isinstance(node.func, ast.Attribute) and node.func.attr == "load_dotenv":
+                    violations.append((py_file.name, node.lineno, "*.load_dotenv()"))
+
+    assert not violations, f"Found forbidden load_dotenv usage under cyguide/: {violations}"
+
+
+def test_ether_bridge_never_imports_ui_or_cli():
+    """Rule (Layer DAG): cyguide/coordination/ether must never import presentation (ui/cli)."""
+    ether_dir = CYGUIDE_DIR / "coordination" / "ether"
+    banned_prefixes = ("cyguide.ui", "cyguide.cli")
+    violations: List[Tuple[str, int, str]] = []
+
+    for py_file in _get_python_files(ether_dir):
         tree = _parse_ast(py_file)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -468,62 +624,4 @@ def test_schemas_layer_has_zero_downward_or_cross_dependencies():
                 if node.module and node.module.startswith(banned_prefixes):
                     violations.append((py_file.name, node.lineno, node.module))
 
-    assert not violations, f"Schemas layer violated pure core isolation: {violations}"
-
-
-def test_tool_adapters_never_import_ui_or_facades():
-    """Rule (Smart Adapter / Stupid Framework): Pluggable tool adapters must never import UI or facades."""
-    tools_dir = REPO_ROOT / "tools"
-    banned_prefixes = (
-        "cyguide.ui",
-        "cyguide.coordination.power_facade",
-        "cyguide.pedagogy.learning",
-        "cyguide.main",
-    )
-    violations: List[Tuple[str, int, str]] = []
-
-    for py_file in tools_dir.glob("*/adapter.py"):
-        tree = _parse_ast(py_file)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name.startswith(banned_prefixes):
-                        violations.append((py_file.name, node.lineno, alias.name))
-            elif isinstance(node, ast.ImportFrom):
-                if node.module and node.module.startswith(banned_prefixes):
-                    violations.append((py_file.name, node.lineno, node.module))
-
-    assert not violations, f"Tool adapter violated framework boundary: {violations}"
-
-
-def test_core_engine_never_imports_coordination_facades():
-    """Rule (Layer DAG): Core engine modules must never import coordination facades (downward flow only)."""
-    core_modules = {
-        "store.py",
-        "registry.py",
-        "execution_session.py",
-        "gateway.py",
-        "timeline.py",
-        "adapter.py",
-    }
-    banned_prefixes = (
-        "cyguide.coordination.power_facade",
-        "cyguide.pedagogy.learning",
-    )
-    violations: List[Tuple[str, int, str]] = []
-
-    for mod_name in core_modules:
-        py_file = CYGUIDE_DIR / "engine" / mod_name
-        if not py_file.exists():
-            continue
-        tree = _parse_ast(py_file)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name.startswith(banned_prefixes):
-                        violations.append((py_file.name, node.lineno, alias.name))
-            elif isinstance(node, ast.ImportFrom):
-                if node.module and node.module.startswith(banned_prefixes):
-                    violations.append((py_file.name, node.lineno, node.module))
-
-    assert not violations, f"Core engine inverted layer DAG by importing facades: {violations}"
+    assert not violations, f"Ether coordination bridge inverted layer DAG: {violations}"
