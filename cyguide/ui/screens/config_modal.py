@@ -1,10 +1,8 @@
 """Configuration modal dialog and Command Palette providers for CyGuide."""
 
 import asyncio
-import os
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-import httpx
 from textual import events, work
 from textual.app import ComposeResult
 from textual.command import DiscoveryHit, Hit, Hits, Provider
@@ -13,6 +11,19 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Switch, Tab, TabbedContent, TabPane, Tabs
 
 from cyguide.common import is_placeholder_key
+from cyguide.coordination.config_service import (
+    check_ollama_status,
+    describe_db_path_status,
+    describe_tools_dir_status,
+    get_cloud_env_defaults,
+    inspect_tools_directory,
+    normalize_and_validate_db_path,
+    normalize_and_validate_export_dir,
+    normalize_and_validate_report_dir,
+    normalize_and_validate_tools_dir,
+    normalize_ollama_url,
+    probe_cloud_api,
+)
 from cyguide.coordination.ether.discovery import load_error_count, tool_names
 from cyguide.paths import get_default_db_path, get_default_exports_dir, get_default_reports_dir
 from cyguide.ui.presentation import build_wordmark
@@ -70,149 +81,6 @@ PROVIDER_PRESETS: Dict[str, Dict[str, str]] = {
         "model": "gemini-1.5-pro",
     },
 }
-
-
-def normalize_and_validate_db_path(
-    raw_path: str, data_dir: Optional[str] = None
-) -> Tuple[str, Optional[str]]:
-    """Normalize SQLite DB path and check directory / permission edge cases.
-
-    Returns:
-        Tuple of (normalized_path, error_message_or_None)
-    """
-    raw = (raw_path or "").strip()
-    if not raw:
-        return get_default_db_path(data_dir), None
-    if raw == ":memory:":
-        return ":memory:", None
-
-    expanded = os.path.abspath(os.path.expanduser(raw))
-    # If the user supplied a directory path, automatically place cyguide.db inside it
-    if os.path.isdir(expanded) or raw.endswith("/") or raw.endswith("\\"):
-        resolved = os.path.join(raw.rstrip("/\\"), "cyguide.db")
-        expanded = os.path.abspath(os.path.expanduser(resolved))
-    else:
-        resolved = raw
-
-    parent_dir = os.path.dirname(expanded)
-    try:
-        os.makedirs(parent_dir, exist_ok=True)
-        if not os.access(parent_dir, os.W_OK):
-            return resolved, f"Directory is not writable: {parent_dir}"
-    except Exception as e:
-        return resolved, f"Invalid database directory: {e}"
-
-    return resolved, None
-
-
-def normalize_and_validate_tools_dir(
-    raw_path: str, create_if_missing: bool = False
-) -> Tuple[Optional[str], Optional[str]]:
-    """Normalize and validate custom tools directory path.
-
-    Returns:
-        Tuple of (tools_dir_or_None, error_message_or_None)
-    """
-    raw = (raw_path or "").strip()
-    if not raw:
-        return None, None
-    expanded = os.path.abspath(os.path.expanduser(raw))
-    if os.path.exists(expanded) and not os.path.isdir(expanded):
-        return raw, f"Tools path is not a directory: {raw}"
-    if not os.path.exists(expanded):
-        if create_if_missing:
-            try:
-                os.makedirs(expanded, exist_ok=True)
-            except Exception as e:
-                return raw, f"Cannot create tools directory: {e}"
-        else:
-            return raw, f"Tools directory does not exist: {raw}"
-    return raw, None
-
-
-def normalize_and_validate_export_dir(
-    raw_path: str, create_if_missing: bool = False
-) -> Tuple[Optional[str], Optional[str]]:
-    """Normalize and validate session exports directory path.
-
-    Returns:
-        Tuple of (exports_dir_or_None, error_message_or_None)
-    """
-    raw = (raw_path or "").strip()
-    if not raw:
-        return None, None
-    expanded = os.path.abspath(os.path.expanduser(raw))
-    if os.path.exists(expanded) and not os.path.isdir(expanded):
-        return raw, f"Exports path is not a directory: {raw}"
-    if not os.path.exists(expanded):
-        if create_if_missing:
-            try:
-                os.makedirs(expanded, mode=0o700, exist_ok=True)
-            except Exception as e:
-                return raw, f"Cannot create exports directory: {e}"
-        else:
-            return raw, f"Exports directory does not exist: {raw}"
-    return expanded, None
-
-
-def normalize_and_validate_report_dir(
-    raw_path: str, create_if_missing: bool = False
-) -> Tuple[Optional[str], Optional[str]]:
-    """Normalize and validate markdown reports directory path.
-
-    Returns:
-        Tuple of (reports_dir_or_None, error_message_or_None)
-    """
-    raw = (raw_path or "").strip()
-    if not raw:
-        return None, None
-    expanded = os.path.abspath(os.path.expanduser(raw))
-    if os.path.exists(expanded) and not os.path.isdir(expanded):
-        return raw, f"Reports path is not a directory: {raw}"
-    if not os.path.exists(expanded):
-        if create_if_missing:
-            try:
-                os.makedirs(expanded, mode=0o700, exist_ok=True)
-            except Exception as e:
-                return raw, f"Cannot create reports directory: {e}"
-        else:
-            return raw, f"Reports directory does not exist: {raw}"
-    return expanded, None
-
-
-def normalize_ollama_url(raw_url: str) -> str:
-    """Normalize Ollama base URL ensuring protocol and stripped trailing slashes."""
-    url = (raw_url or "http://localhost:11434").strip().rstrip("/")
-    if not url.startswith("http://") and not url.startswith("https://"):
-        url = f"http://{url}"
-    return url
-
-
-async def check_ollama_status(base_url: str, model: str) -> Tuple[bool, str]:
-    """Probe Ollama server tags endpoint to verify connectivity and model readiness."""
-    clean_url = normalize_ollama_url(base_url)
-    try:
-        async with httpx.AsyncClient(timeout=1.5) as client:
-            resp = await client.get(f"{clean_url}/api/tags")
-            if resp.status_code == 200:
-                data = resp.json()
-                models = [m.get("name", "").split(":")[0].lower() for m in data.get("models", [])]
-                installed_full = [m.get("name", "").lower() for m in data.get("models", [])]
-                target = (model or "gemma").strip().lower()
-                target_base = target.split(":")[0]
-                if (
-                    target in installed_full
-                    or target_base in models
-                    or any(target_base in m for m in models)
-                ):
-                    return True, f"● Ollama Online · Model '{model}' ready"
-                else:
-                    available = ", ".join(models[:4]) if models else "none"
-                    return True, f"▲ Ollama Online · '{model}' not found (Installed: {available})"
-            else:
-                return False, f"▲ Ollama returned HTTP {resp.status_code}"
-    except Exception:
-        return False, f"▲ Ollama Offline (Cannot connect to {clean_url})"
 
 
 class KeyProfileManager:
@@ -311,9 +179,9 @@ class ConfigProvider(Provider):
         use_ollama = getattr(app, "use_ollama", False)
         ollama_status = "[bold green]● ON[/bold green]" if use_ollama else "[dim]⊘ OFF[/dim]"
         settings = getattr(app, "settings", {}) or {}
+        env_defaults = get_cloud_env_defaults()
         has_key = bool(
-            any(k.get("api_key") for k in getattr(app, "cloud_keys", []))
-            or os.environ.get("CYGUIDE_API_KEY")
+            any(k.get("api_key") for k in getattr(app, "cloud_keys", [])) or env_defaults["api_key"]
         )
         api_status = "[bold green]● Configured[/bold green]" if has_key else "[dim]— Not set[/dim]"
 
@@ -349,7 +217,7 @@ class ConfigProvider(Provider):
         app = self.app
         ollama_model = getattr(app, "ollama_model", "gemma") or "gemma"
         settings = getattr(app, "settings", {}) or {}
-        api_model = settings.get("api_model") or os.environ.get("CYGUIDE_API_MODEL", "gpt-4o")
+        api_model = settings.get("api_model") or get_cloud_env_defaults()["api_model"] or "gpt-4o"
         db_path = getattr(app, "db_path", None) or get_default_db_path()
         tools_dir = getattr(app, "tools_dir", None) or "bundled tools/"
         exports_dir = getattr(app, "exports_dir", None) or (
@@ -453,21 +321,19 @@ class CloudAPIConfigProvider(BaseConfigCommandProvider):
     def commands(self) -> List[Tuple[str, Callable[[], None]]]:
         app = self.app
         settings = getattr(app, "settings", {}) or {}
-        api_type = settings.get("api_type") or os.environ.get("CYGUIDE_API_TYPE", "openai")
+        env_defaults = get_cloud_env_defaults()
+        api_type = settings.get("api_type") or env_defaults["api_type"] or "openai"
         raw_key = (
-            settings.get("api_key")
-            or os.environ.get("CYGUIDE_API_KEY")
-            or os.environ.get("GROQ_API_KEY")
-            or ""
+            settings.get("api_key") or env_defaults["api_key"] or env_defaults["groq_api_key"] or ""
         )
         masked_key = (
             f"{raw_key[:4]}...{raw_key[-4:]}"
             if len(raw_key) > 8
             else ("Set" if raw_key else "Not set")
         )
-        api_model = settings.get("api_model") or os.environ.get("CYGUIDE_API_MODEL", "gpt-4o")
-        api_base = settings.get("api_base") or os.environ.get(
-            "CYGUIDE_API_BASE", "https://api.openai.com/v1"
+        api_model = settings.get("api_model") or env_defaults["api_model"] or "gpt-4o"
+        api_base = (
+            settings.get("api_base") or env_defaults["api_base"] or "https://api.openai.com/v1"
         )
 
         cmds: List[Tuple[str, Callable[[], None]]] = []
@@ -1128,16 +994,7 @@ class ConfigModal(ModalScreen[None]):
         return f"● Key configured ({masked}){prov_str}{mod_str}{extra}"
 
     def _get_db_quick_status(self, path: str) -> str:
-        if path == ":memory:":
-            return "● In-Memory Database (:memory:)"
-        expanded = os.path.abspath(os.path.expanduser(path))
-        if os.path.exists(expanded):
-            try:
-                size_kb = os.path.getsize(expanded) / 1024
-                return f"● Database file exists ({size_kb:.1f} KB)"
-            except Exception:
-                return "● Database file exists"
-        return "◆ Database file will be created on first use"
+        return describe_db_path_status(path)
 
     def _get_tool_health_counts(self) -> Tuple[int, int, int]:
         """Return (total_loaded, ready_count, missing_count) for registered tools."""
@@ -1161,14 +1018,9 @@ class ConfigModal(ModalScreen[None]):
         return count, ready, missing
 
     def _get_tools_status_class(self, path: str) -> str:
-        if path:
-            expanded = os.path.abspath(os.path.expanduser(path))
-            if not os.path.isdir(expanded):
-                return "status_error"
-        count, _ready, missing = self._get_tool_health_counts()
-        if count == 0 or missing > 0:
-            return "status_warn"
-        return "status_ok"
+        count, ready, missing = self._get_tool_health_counts()
+        css_cls, _ = describe_tools_dir_status(path, count, ready, missing)
+        return css_cls
 
     def _refresh_tools_status_banner(self, path: Optional[str] = None) -> None:
         try:
@@ -1183,22 +1035,8 @@ class ConfigModal(ModalScreen[None]):
 
     def _get_tools_quick_status(self, path: str) -> str:
         count, ready, missing = self._get_tool_health_counts()
-        if not path:
-            if count == 0:
-                return "▲ No bundled tools loaded (0 tools)"
-            if missing > 0:
-                return f"▲ {count} tools loaded ({ready} ready, {missing} missing on PATH · see Tool Health)"
-            return f"● Bundled tools ready ({ready}/{count} binaries available)"
-        expanded = os.path.abspath(os.path.expanduser(path))
-        if os.path.isdir(expanded):
-            if count > 0 and missing > 0:
-                return f"▲ {count} tools loaded from {os.path.basename(expanded)} ({ready} ready, {missing} missing on PATH · see Tool Health)"
-            if count > 0:
-                return f"● Custom tools ready ({ready}/{count} binaries available from {os.path.basename(expanded)})"
-            return f"● Custom tools folder ({count} tools loaded from {os.path.basename(expanded)})"
-        if not os.path.exists(expanded):
-            return f"▲ Directory does not exist: {expanded}"
-        return f"▲ Path is not a directory: {expanded}"
+        _, msg = describe_tools_dir_status(path, count, ready, missing)
+        return msg
 
     def on_mount(self) -> None:
         def finish_initial_load():
@@ -1487,88 +1325,12 @@ class ConfigModal(ModalScreen[None]):
 
     def _test_tools_directory(self, path: str) -> Tuple[bool, str]:
         count, ready, missing = self._get_tool_health_counts()
-        if not path or not path.strip():
-            if count > 0 and missing > 0:
-                return (
-                    True,
-                    f"Bundled tools: {count} tools loaded ({ready} ready, {missing} missing on PATH · see Tool Health).",
-                )
-            return True, f"Using bundled CyGuide tools ({ready}/{count} tools ready on PATH)."
-        expanded = os.path.abspath(os.path.expanduser(path.strip()))
-        if not os.path.exists(expanded):
-            return False, f"Tools directory does not exist: {expanded}"
-        if not os.path.isdir(expanded):
-            return False, f"Tools path is a file, not a directory: {expanded}"
-        try:
-            files = [
-                f
-                for f in os.listdir(expanded)
-                if f.endswith((".py", ".sh", ".json")) or os.path.isdir(os.path.join(expanded, f))
-            ]
-            return (
-                True,
-                f"Custom tools directory verified ({len(files)} files/folders in {os.path.basename(expanded)}; {count} tools loaded, {ready} ready).",
-            )
-        except Exception as e:
-            return False, f"Cannot read tools directory: {e}"
+        return inspect_tools_directory(path, count, ready, missing)
 
     async def _test_cloud_api(
         self, api_key: str, api_type: str, api_model: str, api_base: str
     ) -> Tuple[bool, str]:
-        import time
-
-        import httpx
-
-        clean_key = api_key.strip().strip("'\"")
-        api_type_clean = (api_type or "openai").lower().strip()
-        base_url = (
-            (
-                api_base
-                or (
-                    "https://api.anthropic.com/v1"
-                    if api_type_clean == "anthropic"
-                    else "https://api.openai.com/v1"
-                )
-            )
-            .strip()
-            .rstrip("/")
-        )
-        probe_url = f"{base_url}/models" if not base_url.endswith("/models") else base_url
-        headers = {
-            "User-Agent": "CyGuide/1.0",
-        }
-        if api_type_clean == "anthropic":
-            headers["x-api-key"] = clean_key
-            headers["anthropic-version"] = "2023-06-01"
-        else:
-            headers["Authorization"] = f"Bearer {clean_key}"
-
-        start_t = time.time()
-        try:
-            async with httpx.AsyncClient(timeout=3.0, follow_redirects=True) as client:
-                resp = await client.get(probe_url, headers=headers)
-                elapsed_ms = int((time.time() - start_t) * 1000)
-                if resp.status_code == 200:
-                    return (
-                        True,
-                        f"Cloud API authenticated ({elapsed_ms}ms) · {api_type} / {api_model}",
-                    )
-                elif resp.status_code in (401, 403):
-                    return (
-                        False,
-                        f"Authentication failed (HTTP {resp.status_code}: Invalid API key for {api_type})",
-                    )
-                elif resp.status_code == 429:
-                    return False, f"Rate limit reached (HTTP 429: Quota exceeded for {api_type})"
-                elif resp.status_code == 404:
-                    return True, f"Cloud API host reachable at {base_url} ({elapsed_ms}ms)"
-                return False, f"Cloud API returned HTTP {resp.status_code}: {resp.reason_phrase}"
-        except httpx.ConnectError:
-            return False, f"Cannot reach Cloud endpoint {base_url}: Connection failed"
-        except httpx.TimeoutException:
-            return False, f"Cloud endpoint {base_url} timed out (3s limit)"
-        except Exception as e:
-            return False, f"Cloud test failed: {e}"
+        return await probe_cloud_api(api_key, api_type, api_model, api_base)
 
     def _sync_inputs_to_profile(self, profile_id: Optional[str]) -> None:
         if not profile_id or profile_id == "__new__":
@@ -2274,7 +2036,7 @@ class ConfigModal(ModalScreen[None]):
             else:
                 app.db_path = norm_db
 
-            # 6. Apply App & Environment properties
+            # 6. Apply App runtime properties (without mutating global os.environ)
             app.use_ollama = use_ollama
             app.use_cloud_api = use_cloud_api
             app.ollama_model = ollama_model
@@ -2283,26 +2045,6 @@ class ConfigModal(ModalScreen[None]):
             app.reports_dir = norm_reports
             app.cloud_keys = list(self.cloud_keys)
             app.active_key_id = self.active_key_id
-
-            if api_key and not is_placeholder_key(api_key):
-                os.environ["CYGUIDE_API_KEY"] = api_key
-            elif "CYGUIDE_API_KEY" in os.environ and not api_key:
-                os.environ.pop("CYGUIDE_API_KEY", None)
-
-            if api_type:
-                os.environ["CYGUIDE_API_TYPE"] = api_type
-            else:
-                os.environ.pop("CYGUIDE_API_TYPE", None)
-
-            if api_model:
-                os.environ["CYGUIDE_API_MODEL"] = api_model
-            else:
-                os.environ.pop("CYGUIDE_API_MODEL", None)
-
-            if api_base:
-                os.environ["CYGUIDE_API_BASE"] = api_base
-            else:
-                os.environ.pop("CYGUIDE_API_BASE", None)
 
             # 7. Persist settings
             updates = {

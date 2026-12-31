@@ -376,19 +376,21 @@ class CyGuideApp(App):
                 self.cloud_keys.append(kd)
         else:
             self.cloud_keys = []
-            env_key = self.settings.get("api_key") or os.environ.get("CYGUIDE_API_KEY")
+            from cyguide.coordination.config_service import get_cloud_env_defaults
+
+            env_defaults = get_cloud_env_defaults()
+            env_key = self.settings.get("api_key") or env_defaults["api_key"]
             if env_key and not is_placeholder_key(env_key):
                 self.cloud_keys = [
                     {
                         "id": "key_1",
                         "name": "Primary Key",
                         "provider": self.settings.get("api_type")
-                        or os.environ.get("CYGUIDE_API_TYPE", "openai"),
+                        or env_defaults["api_type"]
+                        or "openai",
                         "api_key": env_key,
-                        "model": self.settings.get("api_model")
-                        or os.environ.get("CYGUIDE_API_MODEL", ""),
-                        "base_url": self.settings.get("api_base")
-                        or os.environ.get("CYGUIDE_API_BASE", ""),
+                        "model": self.settings.get("api_model") or env_defaults["api_model"],
+                        "base_url": self.settings.get("api_base") or env_defaults["api_base"],
                         "enabled": True,
                     }
                 ]
@@ -401,17 +403,6 @@ class CyGuideApp(App):
                 self.active_key_id = self.cloud_keys[0]["id"]
         else:
             self.active_key_id = None
-
-        # Apply active cloud API configuration to environment
-        active_prof = self.get_active_cloud_key()
-        if active_prof and active_prof.get("api_key"):
-            os.environ["CYGUIDE_API_KEY"] = str(active_prof["api_key"])
-            if active_prof.get("provider"):
-                os.environ["CYGUIDE_API_TYPE"] = str(active_prof["provider"])
-            if active_prof.get("model"):
-                os.environ["CYGUIDE_API_MODEL"] = str(active_prof["model"])
-            if active_prof.get("base_url"):
-                os.environ["CYGUIDE_API_BASE"] = str(active_prof["base_url"])
 
     def get_active_cloud_key(self) -> Optional[Dict[str, Any]]:
         """Return the active cloud key profile dictionary."""
@@ -809,9 +800,6 @@ class CyGuideApp(App):
 
     def reload_explainer(self) -> None:
         """Setup or reload explanation backend based on current settings and environment."""
-        from dotenv import load_dotenv
-
-        load_dotenv()
         ollama_base_url = self.settings.get("ollama_base_url", "http://localhost:11434")
         from cyguide.pedagogy.explainer import CloudKeyProfile, ExplanationTutor, OllamaBackend
 

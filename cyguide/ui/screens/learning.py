@@ -1315,7 +1315,9 @@ class LearningModeScreen(Screen):
                 if hasattr(self.app, "get_exports_dir")
                 else get_default_exports_dir()
             )
-            os.makedirs(exports_dir, mode=0o700, exist_ok=True)
+            from cyguide.coordination.config_service import ensure_directory
+
+            ensure_directory(exports_dir, mode=0o700)
 
             target_slug = ""
             if hasattr(self, "session") and getattr(self.session, "primary_target", None):

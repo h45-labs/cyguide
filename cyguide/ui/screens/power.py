@@ -1759,8 +1759,10 @@ class PowerModeScreen(Screen):
                 if hasattr(self.app, "get_reports_dir")
                 else get_default_reports_dir()
             )
-            await asyncio.to_thread(os.makedirs, reports_dir, exist_ok=True)
-            await asyncio.to_thread(os.makedirs, exports_dir, exist_ok=True)
+            from cyguide.coordination.config_service import ensure_directory
+
+            await asyncio.to_thread(ensure_directory, reports_dir)
+            await asyncio.to_thread(ensure_directory, exports_dir)
 
             session = await self.app.workspaces.get_session(self.active_session_id)
             if not session:

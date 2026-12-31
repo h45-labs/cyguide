@@ -208,12 +208,16 @@ async def test_config_modal_save_and_apply(tmp_path):
         await pilot.click("#cfg_save_btn")
         await pilot.pause()
 
-        # Verify app properties updated
+        # Verify app properties updated (without mutating global os.environ)
         assert app.use_ollama is True
         assert app.ollama_model == "mistral"
         assert app.tools_dir == custom_tools
-        assert os.environ.get("CYGUIDE_API_KEY") == "gsk_test12345678"
-        assert os.environ.get("CYGUIDE_API_TYPE") == "groq"
+        active_key = app.get_active_cloud_key()
+        assert active_key is not None
+        assert active_key["api_key"] == "gsk_test12345678"
+        assert active_key["provider"] == "groq"
+        assert "CYGUIDE_API_KEY" not in os.environ
+        assert "CYGUIDE_API_TYPE" not in os.environ
 
         # Verify explainer reloaded with Ollama prefer mode and configured model
         assert isinstance(app.explainer_backend, ExplanationTutor)
@@ -332,7 +336,59 @@ def test_app_init_loads_saved_settings(tmp_path, monkeypatch):
     assert app.use_ollama is True
     assert app.ollama_model == "deepseek-coder"
     assert app.tools_dir == "extra_tools/"
-    assert os.environ.get("CYGUIDE_API_KEY") == "saved_key_123"
+    active_key = app.get_active_cloud_key()
+    assert active_key is not None
+    assert active_key["api_key"] == "saved_key_123"
+    assert os.environ.get("CYGUIDE_API_KEY") is None
+
+
+@pytest.mark.asyncio
+async def test_app_init_and_config_save_do_not_mutate_os_environ(tmp_path, monkeypatch):
+    """Regression: CyGuideApp init, .env defaults, and ConfigModal save never mutate os.environ."""
+    for var in ("CYGUIDE_API_KEY", "CYGUIDE_API_TYPE", "CYGUIDE_API_MODEL", "CYGUIDE_API_BASE"):
+        monkeypatch.delenv(var, raising=False)
+
+    dotenv_file = tmp_path / ".env"
+    dotenv_file.write_text(
+        "CYGUIDE_API_KEY=dotenv_secret_key\n"
+        "CYGUIDE_API_TYPE=openai\n"
+        "CYGUIDE_API_MODEL=gpt-4o-mini\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    db_file = str(tmp_path / "env_isolation.db")
+    app = CyGuideApp(db_path=db_file)
+    active_key = app.get_active_cloud_key()
+    assert active_key is not None
+    assert active_key["api_key"] == "dotenv_secret_key"
+    assert active_key["model"] == "gpt-4o-mini"
+    assert "CYGUIDE_API_KEY" not in os.environ
+    assert "CYGUIDE_API_TYPE" not in os.environ
+    assert "CYGUIDE_API_MODEL" not in os.environ
+    assert "CYGUIDE_API_BASE" not in os.environ
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        modal = ConfigModal()
+        await app.push_screen(modal)
+        await pilot.pause()
+
+        modal.query_one("#cfg_api_key", Input).value = "sk-runtime-only-key"
+        modal.query_one("#cfg_api_type", Input).value = "groq"
+        modal.query_one("#cfg_api_model", Input).value = "llama-3.3-70b-versatile"
+        modal.query_one("#cfg_api_base", Input).value = "https://api.groq.com/openai/v1"
+
+        await pilot.click("#cfg_save_btn")
+        await pilot.pause()
+
+        assert "CYGUIDE_API_KEY" not in os.environ
+        assert "CYGUIDE_API_TYPE" not in os.environ
+        assert "CYGUIDE_API_MODEL" not in os.environ
+        assert "CYGUIDE_API_BASE" not in os.environ
+        saved_active = app.get_active_cloud_key()
+        assert saved_active is not None
+        assert saved_active["api_key"] == "sk-runtime-only-key"
+        assert saved_active["provider"] == "groq"
 
 
 def test_db_path_normalization_edge_cases(tmp_path):
