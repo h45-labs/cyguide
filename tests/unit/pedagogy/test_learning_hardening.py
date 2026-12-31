@@ -550,21 +550,24 @@ async def test_learning_mode_welcome_guide_lifecycle():
         assert "ctrl+b" in binding_keys
         assert "ctrl+alt+b" in binding_keys
 
-        # 1b. Explanation tab contains AI Copilot Tutor Ready prompt
+        # 1b. Explanation tab contains Lesson help prompt
         explanation_widget = screen.query_one("#explanation_text", Static)
         markup = getattr(explanation_widget.content, "markup", str(explanation_widget.content))
-        assert "AI Copilot Tutor Ready" in markup
+        assert "Lesson help" in markup
 
         # 2. Asking a tutor question populates explanation buffer and updates view
         await screen.query_ai_tutor("what is this tool?").wait()
         await pilot.pause()
         assert "what is this tool?" in screen.explanation_buffer
 
-        updated_markup = getattr(
-            explanation_widget.content, "markup", str(explanation_widget.content)
+        from rich.console import Console
+
+        console = Console(width=80)
+        rendered_text = "".join(
+            seg.text for seg in console.render(explanation_widget.content, console.options)
         )
-        assert "Quick Start Guide" not in updated_markup
-        assert "what is this tool?" in updated_markup
+        assert "Quick Start Guide" not in rendered_text
+        assert "what is this tool?" in rendered_text
 
 
 @pytest.mark.asyncio
@@ -603,3 +606,24 @@ async def test_learning_screen_sidebar_collapse_toggle():
         await pilot.press("ctrl+b")
         await pilot.pause()
         assert not sidebar.has_class("collapsed")
+
+
+@pytest.mark.asyncio
+async def test_recipe_done_key_is_local_to_list_and_never_runs_recipe(recipe_app, monkeypatch):
+    async with recipe_app.run_test(size=(132, 42)) as pilot:
+        recipe_app.learning_mode_tool = "nmap"
+        await recipe_app.push_screen("learning_mode")
+        await pilot.pause()
+        screen = recipe_app.screen
+        launch = Mock()
+        monkeypatch.setattr(screen, "run_scan", launch)
+        sidebar = screen.query_one("#recipe_list")
+        sidebar.focus()
+        before = screen.flag_editor.get_command_params()
+        await pilot.press("m")
+        assert recipe_app.dashboard_service.completed_recipes("nmap") == {"Versions"}
+        assert "✓" in str(screen.query_one("#recipe_card_0 .recipe_card_title").render())
+        assert screen.flag_editor.get_command_params() == before
+        await pilot.press("ctrl+i", "m")
+        assert recipe_app.dashboard_service.completed_recipes("nmap") == {"Versions"}
+        launch.assert_not_called()

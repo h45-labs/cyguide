@@ -119,6 +119,7 @@ class _PrimitivesHostApp(App[None]):
             hint="Ctrl+U clear",
             id="test_search_well",
         )
+        yield Vertical(id="test_surface_pane", classes="surface-pane")
 
 
 class _SearchWellNoHintApp(App[None]):
@@ -138,19 +139,21 @@ async def test_screen_header_sidebar_brand_and_search_well_primitives():
     async with app.run_test(size=(60, 20)):
         header = app.query_one("#test_screen_header", ScreenHeader)
         assert header.has_class("screen-header")
-        assert header.styles.border_bottom[0] in ("", "none")
-        assert header.styles.border_left[0] == "solid"
+        assert header.styles.border_bottom[0] == "solid"
+        assert header.styles.border_left[0] in ("", "none")
         assert header.region.height == 3
 
         brand = app.query_one("#test_sidebar_brand", SidebarBrand)
         assert brand.has_class("sidebar-brand")
-        assert brand.styles.border_bottom[0] in ("", "none")
+        assert brand.styles.border_bottom[0] == "solid"
         assert brand.region.height == 3
 
         well = app.query_one("#test_search_well", SearchWell)
         assert well.has_class("search-well")
         assert well.region.height == 1
-        assert well.styles.border_left[0] == "solid"
+        assert well.styles.border_left[0] == "wide"
+        surface_pane = app.query_one("#test_surface_pane", Vertical)
+        assert surface_pane.styles.border_left[0] == "wide"
         label = well.query_one("#search_label", Label)
         assert label.has_class("search-well-label")
         search_input = well.query_one("#search_input", Input)
@@ -203,6 +206,11 @@ async def test_home_unboxed_metrics_and_action_priority(tmp_path, monkeypatch):
         assert home.query_one("#home_header_metrics").display is True
         assert home.query_one("#home_metrics_inline").display is False
         assert "1 tool" in str(home.query_one("#home_header_metrics", Static).render())
+
+        # The embeddable app has no curriculum unless its caller supplies one.
+        assert not home.query("#home_courses_btn, #nav_courses_item")
+        await pilot.press("c")
+        assert app.screen is home
 
         # Empty Home: Learn is primary, Resume is hidden, Practice/Browse are secondary.
         learn_btn = home.query_one("#home_learn_btn", Button)
@@ -316,3 +324,242 @@ async def test_practice_panes_long_names_empty_states_and_keyboard(tmp_path):
             assert dash.query_one(".archived_actions_row").region.contains_region(button.region)
             bounds = Region(0, 0, button.region.width, button.region.height)
             assert str(button.label) in button.render_lines(bounds)[1].text
+
+
+async def test_practice_pane_bounds_and_visible_content_on_resize(tmp_path):
+    from cyguide.app import CyGuideApp
+
+    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("p")
+        dash = app.screen
+        await app.workspaces.create_session(dash.selected_ws_id, "Lab ] notes")
+        await dash.refresh_session_list()
+        await dash.apply_tool_health({"example": {"healthy": False, "message": "Missing [PATH]"}})
+        await pilot.press("right")
+
+        panes = (
+            "#workspace_sidebar",
+            "#ws_header",
+            "#session_sidebar",
+            "#session_details_area",
+            "#activity_container",
+        )
+        compact = [
+            (0, 0, 19, 23),
+            (20, 0, 60, 2),
+            (20, 2, 24, 13),
+            (44, 2, 36, 13),
+            (20, 15, 60, 8),
+        ]
+        wide = [(0, 0, 33, 41), (34, 0, 98, 2), (34, 2, 39, 31), (73, 2, 59, 31), (34, 33, 98, 8)]
+        for size, expected in [((80, 24), compact), ((132, 42), wide), ((80, 24), compact)]:
+            await pilot.resize_terminal(*size)
+            await pilot.pause()
+            assert [tuple(dash.query_one(pane).region) for pane in panes] == expected
+            lines = [line.text for line in dash._compositor.render_strips()]
+            assert "WORKSPACES" in lines[0] and "Default Project" in lines[0]
+            assert "1 active · 0 archived" in lines[0]
+            assert lines[2].index("SESSION OVERVIEW") == expected[3][0] + 2
+            activity_x = expected[4][0] + 1
+            assert lines[expected[4][1] + 1].index("LIVE TELEMETRY") == activity_x
+            assert next(line for line in lines if "Session created" in line)[activity_x].isdigit()
+            assert any("Lab ] notes" in line and "Session created" in line for line in lines)
+            for label in ("[PATH]", "DISCOVERED ENTITIES", "C Archive", "Enter Power"):
+                assert any(label in line for line in lines)
+            assert not any("Enter Open" in line for line in lines)
+            assert not dash.query("#session_stat_entities_val")
+            assert not dash.query("#entities_label")
+            assert dash.query_one("#session_stat_active_val", Label)
+            assert dash.query_one("#session_stat_closed_val", Label)
+            assert "0 total" in str(dash.query_one("#session_graph_total_badge", Label).render())
+            if size == (132, 42):
+                assert "0 hosts · 0 services · 0 running" in lines[0]
+                assert any("ACTIVE JOBS" in line and "CLOSED TABS" in line for line in lines)
+            else:
+                assert any("JOBS" in line and "CLOSED" in line for line in lines)
+
+
+async def test_practice_live_activity_uses_selected_workspace(tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from cyguide.app import CyGuideApp
+
+    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.press("p")
+        dash = app.screen
+        workspace = dash.selected_ws_id
+        session = await app.workspaces.create_session(workspace, "Local notes")
+        await dash.refresh_session_list()
+        await pilot.press("right")
+        assert dash.selected_session_id == session
+        stats = AsyncMock(wraps=app.workspaces.get_stats)
+        app.workspaces.get_stats = stats
+        finding = SimpleNamespace(schema_type="system.event")
+        await dash.handle_findings_batch(session, [finding])
+        await dash._metrics_debounce_task
+        await dash._sess_debounce_task
+        stats.assert_any_await(workspace_id=workspace)
+        await pilot.pause()
+        assert any(
+            "Local notes" in line.text and "Discovered system.event" in line.text
+            for line in dash._compositor.render_strips()
+        )
+
+
+async def test_practice_discovered_entities_layout_and_incremental_refresh(tmp_path, monkeypatch):
+    from cyguide.app import CyGuideApp
+
+    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    async with app.run_test(size=(118, 35)) as pilot:
+        await pilot.press("p")
+        dash = app.screen
+        ws_id = dash.selected_ws_id
+        sess_id = await app.workspaces.create_session(ws_id, "Scan Session")
+
+        current_stats = {
+            "total": 163,
+            "network.host": 1,
+            "network.service": 3,
+            "web.endpoint": 1,
+            "domain.info": 1,
+            "dns.record": 157,
+        }
+
+        async def fake_get_stats(session_id=None, workspace_id=None):
+            if workspace_id is not None:
+                return {"network.host": 12, "network.service": 23}
+            return dict(current_stats)
+
+        monkeypatch.setattr(app.workspaces, "get_stats", fake_get_stats)
+        await dash.refresh_workspaces()
+        await dash.refresh_session_list()
+        await pilot.press("right")
+        await pilot.pause()
+
+        assert dash.selected_session_id == sess_id
+        assert not dash.query(".entity_bar")
+        assert not dash.query("#session_stat_entities_val")
+        assert dash.query_one("#session_stat_active_val", Label)
+        assert dash.query_one("#session_stat_closed_val", Label)
+        assert "163 total" in str(dash.query_one("#session_graph_total_badge", Label).render())
+
+        rows = list(dash.query(".entity_stat_row"))
+        assert len(rows) == 5
+        lines = [line.text for line in dash._compositor.render_strips()]
+        assert any("DNS Records" in line and "157" in line for line in lines)
+        assert any("Enter Power" in line for line in lines)
+        for row in rows:
+            badge = row.query_one(".entity_stat_badge", Static)
+            assert badge.region.right == row.region.right
+
+        title_widget = dash.query_one("#session_title_text", Label)
+
+        # Incremental refresh updates counts in place without remounting the skeleton.
+        current_stats = {"total": 5, "network.host": 4, "network.service": 1}
+        await dash.show_workspace_details(ws_id)
+        await dash.show_session_details(sess_id, force=True)
+        await pilot.pause()
+
+        assert dash.query_one("#session_title_text", Label) is title_widget
+        assert "5 total" in str(dash.query_one("#session_graph_total_badge", Label).render())
+        assert "12 hosts" in str(dash.query_one("#metric_hosts", Static).render())
+        assert "23 services" in str(dash.query_one("#metric_services", Static).render())
+        assert "4" in str(dash.query(".entity_stat_badge").first(Static).render())
+
+
+async def test_practice_sidebar_drag_and_divider_joins(tmp_path):
+    from cyguide.app import CyGuideApp
+
+    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.press("p")
+        screen = app.screen
+        handle = screen.query_one("#workspace_resizer")
+        sidebar = screen.query_one("#workspace_sidebar")
+        start = handle.region.x
+        await pilot.mouse_down(handle, offset=(0, 5))
+        await pilot.hover(offset=(start + 6, 5))
+        await pilot.mouse_up(offset=(start + 6, 5))
+        await pilot.pause()
+        assert sidebar.size.width == start + 6
+        await pilot.press("ctrl+[")
+        assert sidebar.size.width == start + 2
+        await pilot.press("ctrl+]")
+        assert sidebar.size.width == start + 6
+
+        for width, height in [(132, 42), (80, 24), (132, 42)]:
+            await pilot.resize_terminal(width, height)
+            await pilot.pause()
+            strips = screen._compositor.render_strips()
+            lines = [line.text for line in strips]
+            x = handle.region.x
+            # The divider occupies a full cell, including the space below the stroke.
+            for column in (1, x + 2, width - 1):
+                cell = next(iter(strips[1].crop(column, column + 1)))
+                assert cell.style.bgcolor == sidebar.styles.background.rich_color
+            split = screen.query_one("#session_details_area").region.x
+            activity = screen.query_one("#activity_container").region.y
+            assert x == (23 if width == 80 else start + 6)
+            assert lines[1] == "─" * x + "┼" + "─" * (split - x - 1) + "┬" + "─" * (
+                width - split - 1
+            )
+            assert lines[activity][x:] == "├" + "─" * (split - x - 1) + "┴" + "─" * (
+                width - split - 1
+            )
+            assert all(
+                line[x] == "│" for y, line in enumerate(lines[:-1]) if y not in (1, activity)
+            )
+        await pilot.press("ctrl+b")
+        assert not sidebar.display and not handle.display
+        await pilot.press("ctrl+b")
+        assert sidebar.display and handle.region.x == start + 6
+
+
+async def test_practice_dashboard_applies_responsive_width_before_first_async_render(
+    tmp_path, monkeypatch
+):
+    from cyguide.app import CyGuideApp
+    from cyguide.ui.screens.home import DashboardScreen
+
+    observed_before_async: list[tuple[int, frozenset[str]]] = []
+    orig_refresh = DashboardScreen.refresh_workspaces
+
+    async def spy_refresh(self):
+        sb = self.query_one("#workspace_sidebar")
+        mgr = self.query_one("#workspace_manager")
+        observed_before_async.append((int(sb.styles.width.value), frozenset(mgr.classes)))
+        return await orig_refresh(self)
+
+    monkeypatch.setattr(DashboardScreen, "refresh_workspaces", spy_refresh)
+
+    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    async with app.run_test(size=(90, 35)) as pilot:
+        await pilot.press("p")
+        await pilot.pause()
+        dash = app.screen
+        assert isinstance(dash, DashboardScreen)
+        assert observed_before_async[0][0] == 19
+        assert {"compact", "narrow", "compact_metrics"}.issubset(observed_before_async[0][1])
+        assert dash.query_one("#workspace_sidebar").region.width == 19
+
+        # Resizing while away updates layout immediately on resume before async refresh.
+        await pilot.press("escape")
+        await pilot.resize_terminal(132, 42)
+        await pilot.press("p")
+        await pilot.pause()
+        assert observed_before_async[-1][0] == 33
+        assert not ({"compact", "narrow", "compact_metrics"} & observed_before_async[-1][1])
+        assert dash.query_one("#workspace_sidebar").region.width == 33
+
+    pref_app = CyGuideApp(data_dir=tmp_path / "pref", chooser_enabled=True)
+    pref_app.preferences.update({"practice_sidebar_width": 27})
+    pref_app.settings = pref_app.preferences.all()
+    observed_before_async.clear()
+    async with pref_app.run_test(size=(100, 35)) as pilot:
+        await pilot.press("p")
+        await pilot.pause()
+        assert observed_before_async[0][0] == 27
+        assert pref_app.screen.query_one("#workspace_sidebar").region.width == 27

@@ -36,7 +36,7 @@ SHORTCUTS_MD = """
 * **Quick Commands**: `Toggle Animations`, `Tool Health`, `Config`, `Hotkeys`
 
 ## Home
-* **`L` / `P`**: Learn or Practice
+* **`L` / `C` / `P`**: Learn, Courses (when available) or Practice
 * **Arrow keys / Tab**: Move between controls. Below 80 columns, move down through stacked lists.
 * **Up** from the main buttons selects the running Practice jobs indicator when available.
 * **Enter**: Resume or open the selection
@@ -50,54 +50,67 @@ SHORTCUTS_MD = """
 * **`Ctrl+S`**: New Session
 * **`Ctrl+H`**: Toggle Session History (Active vs. Archived)
 * **`Ctrl+A` / `c`**: Archive / Reopen Engagement
-* **`F2`**: Rename highlighted Workspace or Session inline
+* **`F2`** edits the highlighted workspace or session in place. **Enter** saves and **Esc** cancels.
 * **`Ctrl+D`**: Toggle Delete Mode / Confirm Deletion
 * **`Ctrl+M`**: Toggle Organize (Move) Mode / Confirm Move
 * **`Space`**: Select/check item (in Delete/Organize modes)
-* **`Ctrl+B`**: Toggle Workspace Sidebar
+* **`Ctrl+B`** toggles Workspaces. Drag its divider or use **`Ctrl+[` / `Ctrl+]`** to resize it.
 * **`Enter`**: Open highlighted Session into Power Mode
 * **`Up` / `Down`**: Navigate items in list
 * **`Esc`**: Cancel the current action or return to Home
 * **`Q`**: Quit Application
 
 ## Learn catalogue
-* **Type** to search by tool, category, recipe or flag.
+* Type to search by tool, category, recipe or flag.
 * **`Ctrl+U`** clears the search and shows all tools.
 * **`Up` / `Down`** move through tools. **`Down`** returns from search to the list.
 * **`Ctrl+Up` / `Ctrl+Down`** jump between categories in the list.
 * **`Tab` / `Shift+Tab`** move between controls and scrollable details.
 * **`Enter` / `Right`** open the highlighted tool from the list.
+* A **✓** beside a tool means all its recipes are complete.
 * **`Esc`** returns to Home. **`Ctrl+Q`** quits.
 
-## Learning Mode (Guided Lesson Screen)
-* **`F1`**: Show Shortcuts / Help dialog
-* **`Ctrl+Left` / `Ctrl+Right`**: Cycle Workbench Tabs (*Recipes* ➔ *Raw Output* ➔ *Theory*)
-* **`Ctrl+I`**: Focus AI Copilot Tutor Tab & chat input
-* **`Ctrl+N`**: Focus Student Notes Scratchpad
+## Courses
+* Open Courses from Home with **`C`**. Search by course or provider. **`Enter`** starts or resumes a course.
+* **`Tab`** from the list browses the syllabus. Choose a lesson with **`↑/↓`** and **`Enter`**.
+* In Learning Mode, choose a lesson with **`↑/↓`** and **`Enter`**, and press **`M`** to toggle completion.
+* A **✓** beside a course means all its lessons are complete. CyGuide saves your place and marks locally.
+* **`Esc`** returns to Courses, then to Home or Learn.
+
+## Learning Mode
+* **`M`** in the Recipes list marks the highlighted recipe complete or undoes the mark. Marks survive restarts.
+* **`↑` / `↓` then `Enter`** in the Recipes list jumps to a reading. Bundled readings leave the command unchanged.
+* **`Ctrl+Left` / `Ctrl+Right`** cycles Recipes, Output and Theory. From Recipes, press **`Ctrl+Left`** for offline Theory.
+* **`Ctrl+I`** opens the Tutor prompt.
+* **`F6`**: Expand Tutor and Notes full-screen, or restore the lesson.
+* **`Enter`** sends a message. **`Ctrl+J`** inserts a line break.
+* **`/`** lists commands. Move with **`↑` / `↓`** and complete with **`Tab`**.
+* **`/copy` / `/clear`** copy or clear the conversation (**`Ctrl+C`** copies selected text). **`Esc`** closes suggestions or the expanded view first.
+* **`Ctrl+N`** opens Notes, even without a model
 * **`Ctrl+Alt+E`**: Export Student Notes to Markdown file
-* **`Ctrl+B`**: Toggle Lesson Sidebar (show / collapse)
-* **`Ctrl+Alt+B`**: Toggle AI Copilot Panel (show / collapse)
+* **`Ctrl+B`**: Toggle configuration
+* **`Ctrl+Alt+B`**: Toggle Tutor and Notes
 * **`Ctrl+[` / `Ctrl+]` (or `Alt+[` / `Alt+]`)**: Shrink / Expand Left Sidebar width
 * **`Ctrl+Alt+[` / `Ctrl+Alt+]`**: Expand / Shrink Right Copilot width
 * **`Ctrl+S` / `Ctrl+O`**: Save / Load Lab Checkpoint (.cyglab)
 * **`Ctrl+Alt+R`**: Reset Lab Session (clears active scan & notes)
 * **`Ctrl+G`**: Toggle Sidebar Graph View / Recipes View
-* **`Enter` / `▶ RUN SCAN`**: Execute configured tool command
-* **`■ STOP SCAN`**: Stop currently running tool scan
-* **`✦ ASK AI`**: Ask AI Tutor to explain active command or workflow recipe
-* **`● AI: ON / OFF`**: Toggle live automated AI explanations in copilot header
+* **`RUN` / `STOP`** starts or stops the configured command
+* **`ASK AI`** asks Tutor about the current command or workflow
+* **`AI ON / OFF`** controls questions and automatic explanations when a model is available
 * **`COPY` / `Ctrl+Y`**: Copy explanations or raw terminal output to clipboard
 * **AI Tutor Chat (`/` commands)**:
   - `/summary` — Summarize scan findings and risk profile
   - `/flags` — Explain tool flags and CLI arguments
   - `/recipes` — List workflow recipes with security best practices
-  - `/info` — Tool background, capabilities, and defense insights
+  - `/model` — Show the current model and lesson status
   - `/help` — View available tutor commands
 * **`Esc`**: Return to the Learn catalogue with your search and selection
 * **`Q` / `Ctrl+Q`**: Quit Application
 
 ## Power Mode (Advanced Operator Workspace)
 * **`F1`**: Show Shortcuts / Help dialog
+* **`F3`** opens session context from the prompt. **`Esc`** returns to the draft.
 * **`Ctrl+T`**: Open New Terminal Tab
 * **`Ctrl+W`**: Close Active Terminal Tab (safely terminates running process)
 * **`Ctrl+Y`**: Copy Active Terminal Tab Log to Clipboard
@@ -122,7 +135,7 @@ SHORTCUTS_MD = """
 
 ## Entity Browser
 * **`Enter` / Click**: Select Entity Node (sets context variables)
-* **`F2`**: Rename / Set Custom Alias for Selected Entity
+* **`F2`** edits the session title from the prompt or an alias in the entity tree. **Enter** saves and **Esc** cancels.
 * **`Type in Search Box`**: Real-time filtering of hosts, ports, services, domains, and aliases
 """
 

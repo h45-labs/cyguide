@@ -1,0 +1,23 @@
+[[recipes]]
+name = "IPv4 Forward Resolution (A Record)"
+description = "Compare the address in the approved change record with the published A record. How long could a resolver still use the old value under its previous TTL?"
+
+[[recipes]]
+name = "Mail Exchange & Priority Audit (MX)"
+description = "Apply consistent perimeter security controls and spam filtering policies across primary, secondary, and backup MX mail relays."
+
+[[recipes]]
+name = "Authoritative Nameserver Chain (NS)"
+description = "Review NS delegations regularly so stale or dangling nameserver pointers do not leave subdomains open to takeover."
+
+[[recipes]]
+name = "SPF and DMARC policy review"
+description = "Which mail services send on behalf of the domain? Check legitimate senders and review DMARC reports before tightening the policy."
+
+[[recipes]]
+name = "Reverse DNS Pointer Mapping (PTR)"
+description = "Compare the PTR record for a mail server with the address records for the returned name. Record any mismatch for the mail administrator."
+
+[[recipes]]
+name = "Full Zone Transfer Audit (AXFR)"
+description = "Restrict AXFR zone transfers to authorized secondary nameserver IP addresses using access control lists or TSIG authentication keys."

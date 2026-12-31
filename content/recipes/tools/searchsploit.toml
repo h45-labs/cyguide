@@ -1,0 +1,15 @@
+[[recipes]]
+name = "Service Version Patching and Vulnerability Review"
+description = "Upgrade exposed services to supported patch releases or apply vendor-backported security fixes."
+
+[[recipes]]
+name = "Network Isolation for Remote Code Execution Risks"
+description = "Place listening services behind firewall access lists, zero-trust network access controls, or VPN gateways to limit reachability."
+
+[[recipes]]
+name = "Direct CVE Correlation"
+description = "Check the vendor security advisory for each CVE and apply documented mitigations if a patch is not yet available."
+
+[[recipes]]
+name = "Prioritizing Fixes for Actively Exploited Vulnerabilities"
+description = "Prioritize emergency patching for vulnerabilities that have confirmed exploit code or active exploitation in the wild."

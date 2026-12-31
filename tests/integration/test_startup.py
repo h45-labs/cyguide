@@ -28,7 +28,7 @@ async def test_choose_learn_and_return_through_catalogue(launched_app):
 async def test_practice_returns_home_without_crossing_into_learn(launched_app):
     app = launched_app
     async with app.run_test(size=(120, 34)) as pilot:
-        await pilot.press("right", "enter")
+        await pilot.press("right", "right", "enter")
         assert app.screen is app.get_screen("dashboard")
         await pilot.press("ctrl+l")
         assert app.screen is app.get_screen("dashboard")
@@ -144,22 +144,46 @@ async def test_home_sidebar_settings_help_and_responsive_layout(launched_app):
     app = launched_app
     async with app.run_test(size=(132, 42)) as pilot:
         home = app.screen
+        assert home.styles.border.top[0] in ("", "none")
+        app_frame_border = home.query_one(".app-frame").styles.border
+        assert app_frame_border.top[0] in ("", "none")
+        assert app_frame_border.left[0] in ("", "none")
+        assert app_frame_border.right[0] in ("", "none")
+        assert app_frame_border.bottom[0] in ("", "none")
         assert await pilot.click("#nav_settings_item")
         assert isinstance(app.screen, ConfigModal)
+        assert app.screen.styles.border.top[0] in ("", "none")
         assert "›_ CyGuide  /  Settings" in str(
             app.screen.query_one("#config_header_title").content
         )
         assert "[Esc]" in app.export_screenshot()
+        sidebar_region = home.query_one("#home_sidebar").region
+        hero_x = home.query_one("#home_hero_pane").region.x
+        await pilot.resize_terminal(100, 42)
+        await pilot.pause()
+        assert home.query_one("#home_sidebar").region == sidebar_region
+        assert home.query_one("#home_hero_pane").region.x == hero_x
         await pilot.press("escape")
         assert app.screen is home
+        assert home.query_one("#home_sidebar").has_class("hidden")
 
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
         assert await pilot.click("#nav_help_item")
         assert isinstance(app.screen, ShortcutsDialog)
+        assert app.screen.styles.border.top[0] in ("", "none")
         help_shot = app.export_screenshot()
         assert "F6" not in help_shot
         assert "institutional" not in help_shot.lower()
+        sidebar_region = home.query_one("#home_sidebar").region
+        hero_x = home.query_one("#home_hero_pane").region.x
+        await pilot.resize_terminal(100, 42)
+        await pilot.pause()
+        assert home.query_one("#home_sidebar").region == sidebar_region
+        assert home.query_one("#home_hero_pane").region.x == hero_x
         await pilot.press("escape")
         assert app.screen is home
+        assert home.query_one("#home_sidebar").has_class("hidden")
 
         await pilot.resize_terminal(68, 24)
         assert home.query_one("#home_sidebar").has_class("hidden")
@@ -240,9 +264,13 @@ async def test_home_arrows_preserve_selection_and_skip_headings(launched_app):
         assert home.focused.highlighted_child.id == "nav_help_item"
         await pilot.press("up", "up")
         assert home.focused.highlighted_child.id == "nav_practice_item"
-        await pilot.press("down", "enter", "escape")
+        await pilot.press("up")
+        assert home.focused.highlighted_child.id == "nav_courses_item"
+        await pilot.press("down", "down", "enter", "escape")
         assert home.focused.highlighted_child.id == "nav_settings_item"
-        await pilot.press("right", "right", "right")
+        await pilot.press("right", "right")
+        assert home.focused.id == "home_courses_btn"
+        await pilot.press("right")
         assert home.focused.id == "home_practice_btn"
         await pilot.press("left", "down", "down")
         assert home.focused.id == "home_recipes_list"
@@ -332,17 +360,31 @@ async def test_home_partial_data_keeps_practice_usable(launched_app, monkeypatch
 
 
 async def test_home_sidebar_drag_keys_and_restore(launched_app):
+    from textual.geometry import Region
+
+    from cyguide import __version__
     from cyguide.app import CyGuideApp
+    from cyguide.ui.presentation import build_sidebar_brand
 
     app = launched_app
     async with app.run_test(size=(132, 42)) as pilot:
         sidebar = app.screen.query_one("#home_sidebar")
         handle = app.screen.query_one("#home_sidebar_resizer")
+        hero = app.screen.query_one("#home_hero_pane")
+        recipes = app.screen.query_one("#home_recipes_pane")
+        brand = app.screen.query_one("#home_sidebar_brand")
+        assert hero.region.x == handle.region.right == recipes.region.x
         assert sidebar.region.width == 24
         await pilot.press("alt+right_square_bracket")
         assert sidebar.region.width == 28
         await pilot.press("ctrl+left_square_bracket")
         assert sidebar.region.width == 24
+        await pilot.press("ctrl+left_square_bracket")
+        assert sidebar.region.width == handle.min_size
+        assert brand.content_region.width >= build_sidebar_brand(f"  v{__version__}").cell_len
+        brand_lines = brand.render_lines(Region(0, 0, *brand.region.size))
+        assert any(f"v{__version__}" in line.text for line in brand_lines)
+        await pilot.press("alt+right_square_bracket")
         await pilot.mouse_down(handle, offset=(0, 4))
         await pilot.hover(offset=(40, 4))
         await pilot.mouse_up(offset=(40, 4))
@@ -556,12 +598,9 @@ async def test_restart_skips_missing_tool_and_reopens_practice_without_replay(
     from textual.widgets import Input
 
     from cyguide.app import CyGuideApp
-    from cyguide.ui.widgets.power import CommandPalette
 
     _, launch = formatter
     monkeypatch.setenv("ETHER_PLUGIN_TRUST_MODE", "dev")
-    monkeypatch.setattr(CommandPalette, "_async_update_git_branch", lambda self: None)
-    monkeypatch.setattr(CommandPalette, "_update_lhost_badge", lambda self: None)
     app = CyGuideApp(
         data_dir=str(tmp_path), tools_dir=str(tmp_path / "tools"), chooser_enabled=True
     )
@@ -614,7 +653,7 @@ async def test_home_lists_keep_actions_and_selected_row_in_view(launched_app):
         button = home.query_one("#home_browse_all_btn", Button)
         assert viewport.region.contains_region(button.region)
         assert button.parent.region.contains_region(button.region)
-        await pilot.press("right", "right", "down", "down", "down", "down", "down")
+        await pilot.press("right", "right", "right", "down", "down", "down", "down", "down")
         recent = home.query_one("#home_recent_list", ListView)
         assert recent.has_focus
         for width, height in ((80, 24), (79, 24), (40, 16), (132, 42)):
@@ -687,3 +726,61 @@ async def test_home_slate_headings_and_cyan_accents(launched_app):
         assert sidebar_brand["CYGUIDE"] == "#ececf0"
         for selector in ("#home_sidebar PaneHeader Label", "#nav_application_heading Static"):
             assert set(rendered_colours(home.query_one(selector)).values()) == {muted}
+
+
+async def test_home_watermark_responsive_visibility(launched_app):
+    from textual.containers import VerticalScroll
+    from textual.widgets import Static
+
+    async with launched_app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        home = launched_app.screen
+        watermark = home.query_one("#home_brand_watermark", Static)
+        viewport = home.query_one("#home_main_scroll", VerticalScroll)
+        assert not watermark.can_focus
+        assert watermark.has_class("hidden")
+        assert viewport.max_scroll_y == 0
+
+        await pilot.resize_terminal(110, 30)
+        await pilot.pause()
+        assert watermark.has_class("hidden")
+        assert viewport.max_scroll_y == 0
+
+        await pilot.resize_terminal(132, 36)
+        await pilot.pause()
+        assert not watermark.has_class("hidden")
+        assert watermark.display
+        assert watermark.region.height >= 12
+        assert viewport.max_scroll_y == 0
+        medium_width = max(len(line) for line in str(watermark.content).splitlines())
+
+        await pilot.resize_terminal(160, 48)
+        await pilot.pause()
+        assert not watermark.has_class("hidden")
+        assert watermark.display
+        assert watermark.region.height >= 20
+        assert viewport.max_scroll_y == 0
+        large_width = max(len(line) for line in str(watermark.content).splitlines())
+        assert large_width > medium_width
+
+
+async def test_home_opens_course_browser_from_shortcut_hero_and_sidebar(launched_app):
+    from cyguide.ui.screens.course_browser import CourseBrowserScreen
+
+    app = launched_app
+    async with app.run_test(size=(132, 42)) as pilot:
+        home = app.screen
+        await pilot.press("c")
+        assert isinstance(app.screen, CourseBrowserScreen)
+        await pilot.press("escape")
+        assert app.screen is home
+
+        assert await pilot.click("#home_courses_btn")
+        assert isinstance(app.screen, CourseBrowserScreen)
+        await pilot.press("escape")
+        assert app.screen is home
+
+        assert await pilot.click("#nav_courses_item")
+        assert isinstance(app.screen, CourseBrowserScreen)
+        await pilot.press("escape")
+        assert app.screen is home

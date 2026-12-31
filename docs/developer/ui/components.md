@@ -42,6 +42,5 @@ Record the control, reason, scope and verification here when a shared rule canno
 
 | Scope | Reason and verification |
 | --- | --- |
-| [Course reader](../../../cyguide/ui/screens/courses.py) | Left and Right change lessons even after clicking a button. Keep plain horizontal containers and verify [course navigation](../../../tests/integration/test_provider_lessons.py). |
 | [Terminal output](../../../cyguide/ui/widgets/terminal_stream.py) | ANSI colours and spacing carry tool meaning. Preserve them in the stream and check output with styled and plain fixtures. Keep surrounding controls on the shared palette. |
 | [Markdown and code](../../../cyguide/ui/widgets/markdown.py) | Syntax and reading themes distinguish tokens within lessons. Check rendered headings, code and contrast separately. Keep navigation and focus cues consistent with the app. |

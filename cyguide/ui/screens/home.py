@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional, Set
 
 from rich.markup import escape
+from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -16,16 +17,17 @@ from textual.widgets import Button, Footer, Label, ListItem, ListView, Static
 
 from cyguide.ui.dialogs import ConfirmationDialog, RenameDialog
 from cyguide.ui.presentation import (
-    format_activity_entry,
+    format_activity_detail,
     get_schema_display_meta,
 )
-from cyguide.ui.widgets.controls import ActionBar
+from cyguide.ui.widgets.controls import ActionBar, InlineRename
 from cyguide.ui.widgets.panes import (
     DashboardRow,
     PaneEmptyState,
     PaneHeader,
     PaneStatusItem,
 )
+from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS, ResizeHandle
 
 SCHEMA_CANONICAL_ORDER: list[str] = [
     # Infrastructure: Device -> Netblock -> Services
@@ -59,10 +61,32 @@ def get_schema_sort_key(schema_type: str) -> tuple[int, str]:
         return (len(SCHEMA_CANONICAL_ORDER), schema_type)
 
 
+class WorkspaceDivider(ResizeHandle):
+    """Join the horizontal rules to the draggable workspace edge."""
+
+    def render(self) -> Text:
+        lines = ["│"] * self.size.height
+        for selector, joint in (("#workspace_rule", "┼"), ("#activity_rule", "├")):
+            row = self.screen.query_one(selector).region.y - self.region.y
+            if 0 <= row < len(lines):
+                lines[row] = joint
+        return Text("\n".join(lines))
+
+
+class SessionRule(Static):
+    """Meet the session divider at its actual column after layout."""
+
+    def render(self) -> Text:
+        column = self.screen.query_one("#session_sidebar").region.width
+        joint = "┬" if self.id == "workspace_rule" else "┴"
+        return Text("─" * column + joint + "─" * max(0, self.size.width - column - 1))
+
+
 class DashboardScreen(Screen):
     """The central hub for managing engagements and investigations."""
 
     BINDINGS = [
+        *SIDEBAR_BINDINGS,
         Binding("f1", "show_shortcuts", "Help"),
         Binding("ctrl+b", "toggle_sidebar", "Sidebar", show=False),
         Binding("ctrl+n", "new_workspace", "New WS"),
@@ -84,6 +108,7 @@ class DashboardScreen(Screen):
     def __init__(self):
         super().__init__()
         self.mode = "NORMAL"
+        self._displayed_session_name: str | None = None
         self.session_filter = "ACTIVE"
         self.selected_workspaces: Set[str] = set()
         self.selected_sessions: Set[str] = set()
@@ -100,13 +125,21 @@ class DashboardScreen(Screen):
     def compose(self) -> ComposeResult:
         with Horizontal(id="workspace_manager"):
             with Vertical(id="workspace_sidebar"):
-                yield PaneHeader("◆ WORKSPACES")
+                yield PaneHeader("WORKSPACES")
                 yield ListView(id="workspace_list")
 
+            yield WorkspaceDivider(
+                "workspace_sidebar",
+                min_size=17,
+                max_size=56,
+                setting_key="practice_sidebar_width",
+                id="workspace_resizer",
+            )
             with Vertical(id="workspace_details"):
                 with Horizontal(id="ws_header"):
+                    yield SessionRule(id="workspace_rule")
                     with Horizontal(id="ws_title_group"):
-                        yield Label("◆", id="ws_brand_icon")
+                        yield Label("›_", id="ws_brand_icon")
                         yield Label("Select a workspace", id="ws_title", markup=False)
                     with Horizontal(id="ws_metrics_inline"):
                         yield Static("Sessions: 0", id="metric_sessions", classes="metric_badge")
@@ -121,7 +154,7 @@ class DashboardScreen(Screen):
                 with Horizontal(id="session_container"):
                     with Vertical(id="session_sidebar"):
                         yield PaneHeader(
-                            "◆ SESSIONS",
+                            "SESSIONS",
                             title_id="sessions_pane_title",
                             badge="",
                             badge_id="session_filter_badge",
@@ -129,42 +162,102 @@ class DashboardScreen(Screen):
                         yield ListView(id="session_list")
 
                         with Vertical(id="tool_health_container", classes="hidden"):
-                            yield PaneHeader("Tool alerts")
+                            yield PaneHeader("TOOL ALERTS", badge_id="alert_count")
                             yield ListView(id="diagnostics_list")
 
                     with Vertical(id="session_details_area"):
-                        yield PaneHeader("◆ SESSION OVERVIEW")
+                        yield PaneHeader("SESSION OVERVIEW")
                         with Vertical(id="session_details_content"):
                             yield Label(
                                 "Select a session to view details", classes="placeholder_text"
                             )
 
                 with Vertical(id="activity_container"):
-                    yield PaneHeader("◆ LIVE TELEMETRY & ACTIVITY")
+                    yield SessionRule(id="activity_rule")
+                    yield PaneHeader("LIVE TELEMETRY & ACTIVITY")
                     yield ListView(id="activity_list")
 
         yield Label("", id="mode_status_label", classes="hidden")
         yield Footer()
 
+    def _apply_responsive_layout(
+        self, screen_width: int | None = None, screen_height: int | None = None
+    ) -> None:
+        """Apply responsive sidebar width and breakpoint classes before rendering."""
+        try:
+            width_total = (
+                int(screen_width)
+                if screen_width is not None
+                else (self.size.width or self.app.size.width)
+            )
+            height_total = (
+                int(screen_height)
+                if screen_height is not None
+                else (self.size.height or self.app.size.height)
+            )
+        except Exception:
+            return
+        if width_total <= 0 or height_total <= 0:
+            return
+
+        handle = self.query_one(WorkspaceDivider)
+        handle.max_size = max(handle.min_size, min(56, width_total - 57))
+        settings = getattr(self.app, "settings", None) or {}
+        preferred = settings.get("practice_sidebar_width")
+        if type(preferred) is not int:
+            preferred = 19 if width_total < 108 else 33
+        width = max(handle.min_size, min(preferred, handle.max_size))
+        self.query_one("#workspace_sidebar").styles.width = width
+        self._fit_workspace(width_total, width, height_total)
+
     def on_resize(self, event: events.Resize) -> None:
+        self._apply_responsive_layout(event.size.width, event.size.height)
+
+    def on_resize_handle_resized(self, event: ResizeHandle.Resized) -> None:
+        self._fit_workspace(self.size.width, event.new_size, self.size.height)
+
+    def _fit_workspace(self, screen_width: int, width: int, height: int) -> None:
         manager = self.query_one("#workspace_manager")
-        compact = event.size.width < 108
+        available = (
+            screen_width - width - 1 if self.query_one(WorkspaceDivider).display else screen_width
+        )
+        compact = available < 74
         if manager.has_class("compact") != compact:
             # Textual cannot animate between auto and fractional widths.
             manager.set_class(compact, "compact", update=False)
             manager.update_node_styles(animate=False)
-        self._update_session_title(event.size.width)
+        # Short terminals need the same vertical savings even with a full sidebar.
+        manager.set_class(height < 39, "compact_metrics")
+        short = height < 35
+        if manager.has_class("short") != short:
+            manager.set_class(short, "short")
+            for button in self.query("#session_actions_card .action-primary.enter_session_btn"):
+                button.set_class(short, "action-compact")
+        narrow = available < 84
+        if manager.has_class("narrow") != narrow:
+            manager.set_class(narrow, "narrow")
+            for label in self.query(".session_metrics_grid .job_metric"):
+                label.update(self._metric_label(label.id, narrow))
+        self._update_session_title()
 
-    def _update_session_title(self, width: int) -> None:
+    @staticmethod
+    def _metric_label(label_id: str | None, compact: bool) -> str:
+        if label_id == "active_jobs_label":
+            return "JOBS" if compact else "ACTIVE JOBS"
+        return "CLOSED" if compact else "CLOSED TABS"
+
+    def _update_session_title(self) -> None:
+        compact = self.query_one("#workspace_manager").has_class("compact")
         if self.mode == "ORGANIZE" and self.organize_step == 2:
-            title = "To move" if width < 108 else "◆ SESSIONS TO MOVE"
+            title = "TO MOVE" if compact else "SESSIONS TO MOVE"
         elif self.session_filter == "HISTORY":
-            title = "Archived" if width < 108 else "◆ ARCHIVED SESSIONS"
+            title = "ARCHIVED" if compact else "ARCHIVED SESSIONS"
         else:
-            title = "Active" if width < 108 else "◆ ACTIVE SESSIONS"
+            title = "SESSIONS" if compact else "ACTIVE SESSIONS"
         self.query_one("#sessions_pane_title", Label).update(title)
 
     async def on_mount(self) -> None:
+        self._apply_responsive_layout()
         if hasattr(self.app.power_facade, "on_findings_batch"):
             self.app.power_facade.on_findings_batch(self.handle_findings_batch)
         else:
@@ -212,6 +305,7 @@ class DashboardScreen(Screen):
         """Refresh diagnostics and live status when dashboard is resumed (e.g. closing modals or returning from Power mode)."""
         if not getattr(self, "is_mounted", False):
             return
+        self._apply_responsive_layout()
         health = (
             getattr(self.app, "_cached_tool_health", None)
             or self.app.check_and_update_tool_health()
@@ -266,17 +360,25 @@ class DashboardScreen(Screen):
         else:
             # In case the tool is not there, or any other negative status, show on dashboard
             container.remove_class("hidden")
+            container.query_one("#alert_count", Label).update(str(len(issues)))
             for tool, info in sorted(issues.items()):
                 if info.get("status") == "missing":
                     diag_list.append(
-                        ListItem(Static(f"×  {tool}: Not Available", classes="diagnostics_error"))
+                        ListItem(
+                            Static(
+                                Text(tool, style="#c8c9d0"),
+                                classes="diagnostics_error",
+                            ),
+                            Static("Missing", classes="alert_status"),
+                        )
                     )
                 else:
                     diag_list.append(
                         ListItem(
                             Static(
-                                f"▲  {tool}: {info.get('message', 'Issue detected')}",
+                                f"▲ {tool}: {info.get('message', 'Issue detected')}",
                                 classes="diagnostics_error",
+                                markup=False,
                             )
                         )
                     )
@@ -284,18 +386,30 @@ class DashboardScreen(Screen):
     async def _debounced_update_metrics(self, delay: float = 0.25) -> None:
         try:
             await asyncio.sleep(delay)
-            ws_stats = await self.app.workspaces.get_stats()
+            workspace_id = self.selected_ws_id
+            if not workspace_id:
+                return
+            ws_stats = await self.app.workspaces.get_stats(workspace_id=workspace_id)
+            if workspace_id != self.selected_ws_id:
+                return
             try:
                 self.query_one("#metric_hosts", Static).update(
-                    f"Hosts: {ws_stats.get('network.host', 0)}"
+                    f"[bold #7dd3fc]{ws_stats.get('network.host', 0)}[/] hosts"
                 )
                 self.query_one("#metric_services", Static).update(
-                    f"Services: {ws_stats.get('network.service', 0)}"
+                    f"[bold #7dd3fc]{ws_stats.get('network.service', 0)}[/] services"
                 )
             except NoMatches:
                 pass
         except asyncio.CancelledError:
             pass
+
+    @staticmethod
+    def _activity_row(timestamp: str, name: str, detail: str) -> ListItem:
+        column = Text(name.removeprefix("Session "), style="#7dd3fc")
+        column.truncate(12, overflow="ellipsis", pad=True)
+        line = Text.assemble((timestamp + "  ", "#8e929d"), column, "  ", detail)
+        return ListItem(Static(line, markup=False))
 
     async def handle_findings_batch(self, session_id: str, findings: List[Any]) -> None:
         """Reactive callback triggered by GraphStore on a batch of findings."""
@@ -316,8 +430,7 @@ class DashboardScreen(Screen):
                     act_list = self.query_one("#activity_list", ListView)
                     ts = datetime.now(UTC).strftime("%H:%M")
                     latest = findings[-1]
-                    msg = format_activity_entry(
-                        session["name"],
+                    msg = format_activity_detail(
                         latest.schema_type,
                         f"Discovered {latest.schema_type}",
                         finding_obj=latest,
@@ -326,7 +439,7 @@ class DashboardScreen(Screen):
                         await act_list.query_one("#empty_activity_placeholder").remove()
                     except NoMatches:
                         pass
-                    new_item = ListItem(Static(f"{ts} {msg}"))
+                    new_item = self._activity_row(ts, session["name"], msg)
                     await act_list.insert(0, [new_item])
                     if len(act_list.children) > 15:
                         await act_list.children[-1].remove()
@@ -337,7 +450,7 @@ class DashboardScreen(Screen):
         if self.selected_session_id == session_id:
             if not self._sess_debounce_task or self._sess_debounce_task.done():
                 self._sess_debounce_task = asyncio.create_task(
-                    self._debounced_show_session_details(session_id)
+                    self._debounced_show_session(session_id, delay=0.25)
                 )
 
     async def handle_new_finding(self, session_id: str, finding: Any) -> None:
@@ -358,8 +471,7 @@ class DashboardScreen(Screen):
                 try:
                     act_list = self.query_one("#activity_list", ListView)
                     ts = datetime.now(UTC).strftime("%H:%M")
-                    msg = format_activity_entry(
-                        session["name"],
+                    msg = format_activity_detail(
                         finding.schema_type,
                         f"Discovered {finding.schema_type}",
                         finding_obj=finding,
@@ -368,7 +480,7 @@ class DashboardScreen(Screen):
                         await act_list.query_one("#empty_activity_placeholder").remove()
                     except NoMatches:
                         pass
-                    new_item = ListItem(Static(f"{ts} {msg}"))
+                    new_item = self._activity_row(ts, session["name"], msg)
                     await act_list.insert(0, [new_item])
                     if len(act_list.children) > 15:
                         await act_list.children[-1].remove()
@@ -384,7 +496,26 @@ class DashboardScreen(Screen):
 
     def action_toggle_sidebar(self) -> None:
         sidebar = self.query_one("#workspace_sidebar")
-        sidebar.toggle_class("collapsed")
+        sidebar.display = not sidebar.display
+        self.query_one(WorkspaceDivider).display = sidebar.display
+        width = (
+            int(sidebar.styles.width.value)
+            if sidebar.styles.width and sidebar.styles.width.value is not None
+            else sidebar.region.width
+        )
+        self._fit_workspace(
+            self.size.width or self.app.size.width,
+            width,
+            self.size.height or self.app.size.height,
+        )
+        if not sidebar.display and self.focused is self.query_one("#workspace_list"):
+            self.query_one("#session_list").focus()
+
+    def action_shrink_sidebar(self) -> None:
+        self.query_one(WorkspaceDivider).step(-4)
+
+    def action_expand_sidebar(self) -> None:
+        self.query_one(WorkspaceDivider).step(4)
 
     def update_mode_ui(self):
         sidebar = self.query_one("#workspace_sidebar")
@@ -401,7 +532,7 @@ class DashboardScreen(Screen):
             status_label.remove_class("hidden")
             status_label.add_class("delete-status")
             status_label.update(
-                r"[bold #f85149]DELETE MODE:[/] \[Space] Toggle | \[Ctrl+D] Confirm | \[Esc] Cancel"
+                r"[bold #f87171]DELETE MODE:[/] \[Space] Toggle | \[Ctrl+D] Confirm | \[Esc] Cancel"
             )
         elif self.mode == "ORGANIZE":
             status_label.remove_class("hidden")
@@ -452,7 +583,7 @@ class DashboardScreen(Screen):
     async def render_organize_step2(self) -> None:
         """Render Staged Sessions in middle pane and destination preview in right pane during Step 2."""
         try:
-            self._update_session_title(self.size.width)
+            self._update_session_title()
             self.query_one("#session_filter_badge", Label).update(str(len(self.selected_sessions)))
         except Exception:
             pass
@@ -474,11 +605,11 @@ class DashboardScreen(Screen):
             if is_active:
                 active_count += 1
                 icon = "[#c5a059]●[/]"
-                origin_tag = f"[dim #94a3b8](from: {ws_name})[/]"
+                origin_tag = f"[#8e929d](from: {ws_name})[/]"
             else:
                 archived_count += 1
-                icon = "[#94a3b8]■[/]"
-                origin_tag = f"[dim #94a3b8](archived · from: {ws_name})[/]"
+                icon = "[#8e929d]■[/]"
+                origin_tag = f"[#8e929d](archived · from: {ws_name})[/]"
 
             item_label = f"  {icon}  {sess['name']}  {origin_tag}"
             sess_list.append(ListItem(Static(item_label), id=f"staged_{sid}"))
@@ -505,7 +636,7 @@ class DashboardScreen(Screen):
         await details_area.mount(
             Vertical(
                 Horizontal(
-                    Label("◆ MOVE SESSIONS", classes="session_title_text"),
+                    Label("MOVE SESSIONS", classes="session_title_text"),
                     Static("[#c5a059]STEP 2[/]", classes="session_status_pill"),
                     classes="session_title_row",
                 ),
@@ -551,45 +682,41 @@ class DashboardScreen(Screen):
 
     async def action_rename_item(self) -> None:
         """Rename the currently highlighted workspace or session."""
-        ws_list = self.query_one("#workspace_list", ListView)
-        sess_list = self.query_one("#session_list", ListView)
+        view = self.focused
+        if self.mode != "NORMAL" or not isinstance(view, ListView):
+            return
+        row = view.highlighted_child
+        if not isinstance(row, DashboardRow) or not row.id:
+            return
+        # Use the visible row ID, since archived and active sessions share a list.
+        kind, _, item_id = row.id.partition("_")
+        repo = self.app.workspaces
+        if kind == "ws":
+            item = await repo.get_workspace(item_id)
+        elif kind == "sess":
+            item = await repo.get_session(item_id)
+        else:
+            return
+        if not item or row is not view.highlighted_child:
+            return
+        if kind == "sess" and item.get("status") == "CLOSED":
+            self.notify("Reopen this session before renaming it.", severity="warning")
+            return
 
-        if ws_list.has_focus and ws_list.index is not None:
-            workspaces = await self.app.workspaces.list_workspaces()
-            workspaces = [ws for ws in workspaces if ws.get("status") != "SYSTEM"]
-            if ws_list.index < len(workspaces):
-                ws = workspaces[ws_list.index]
-                old_name = ws["name"]
+        async def save(name: str) -> None:
+            if kind == "ws":
+                await repo.rename_workspace(item_id, name)
+                await self.refresh_workspaces()
+                await self.show_workspace_details(item_id)
+            else:
+                await repo.rename_session(item_id, name)
+                await self.refresh_session_list()
 
-                async def handle_ws_rename(new_name: str) -> None:
-                    if new_name and new_name.strip() and new_name != old_name:
-                        try:
-                            await self.app.workspaces.rename_workspace(ws["id"], new_name.strip())
-                            await self.refresh_workspaces()
-                            self.notify(f"Workspace renamed to {new_name.strip()}")
-                        except ValueError as e:
-                            self.notify(str(e), severity="error")
+        def anchor():
+            region = row.name_label.content_region.intersection(view.scrollable_content_region)
+            return region.shrink((0, 0, 0, 2)) if row.is_mounted and region else None
 
-                self.app.push_screen(RenameDialog("Rename Workspace", old_name), handle_ws_rename)
-
-        elif sess_list.has_focus and sess_list.index is not None:
-            if not self.selected_ws_id:
-                return
-            sessions = await self.app.workspaces.list_sessions(self.selected_ws_id)
-            if sess_list.index < len(sessions):
-                sess = sessions[sess_list.index]
-                old_name = sess["name"]
-
-                async def handle_sess_rename(new_name: str) -> None:
-                    if new_name and new_name.strip() and new_name != old_name:
-                        try:
-                            await self.app.workspaces.rename_session(sess["id"], new_name.strip())
-                            await self.refresh_session_list()
-                            self.notify(f"Session renamed to {new_name.strip()}")
-                        except ValueError as e:
-                            self.notify(str(e), severity="error")
-
-                self.app.push_screen(RenameDialog("Rename Session", old_name), handle_sess_rename)
+        await self.mount(InlineRename(view, item["name"], anchor, save))
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "nav_learning" and getattr(self.app, "chooser_enabled", False):
@@ -779,14 +906,14 @@ class DashboardScreen(Screen):
                 ws = workspaces[i]
                 if self.mode == "DELETE":
                     prefix = (
-                        r"[bold #f85149]\[x][/]  "
+                        r"[bold #f87171]\[x][/]  "
                         if ws["id"] in self.selected_workspaces
-                        else r"[#94a3b8]\[ ][/]  "
+                        else r"[#8e929d]\[ ][/]  "
                     )
                 elif self.mode == "ORGANIZE" and self.organize_step == 2:
                     prefix = r"[#c5a059]->[/]  " if i == active_index else "    "
                 else:
-                    prefix = r"[#38bdf8]▸[/]  " if (active_index == i) else r"[#94a3b8]▪[/]  "
+                    prefix = r"[#38bdf8]▸[/] " if (active_index == i) else r"[#8e929d]▪[/] "
 
                 cnt = ws_running_counts.get(ws["id"], 0)
                 primary, meta = self._format_workspace_row(prefix, ws["name"], cnt)
@@ -838,14 +965,14 @@ class DashboardScreen(Screen):
             for i, ws in enumerate(workspaces):
                 if self.mode == "DELETE":
                     prefix = (
-                        r"[bold #f85149]\[x][/]  "
+                        r"[bold #f87171]\[x][/]  "
                         if ws["id"] in self.selected_workspaces
-                        else r"[#94a3b8]\[ ][/]  "
+                        else r"[#8e929d]\[ ][/]  "
                     )
                 elif self.mode == "ORGANIZE" and self.organize_step == 2:
                     prefix = r"[#c5a059]->[/]  " if i == old_index else "    "
                 else:
-                    prefix = r"[#38bdf8]▸[/]  " if (ws_list.index == i) else r"[#94a3b8]▪[/]  "
+                    prefix = r"[#38bdf8]▸[/] " if (ws_list.index == i) else r"[#8e929d]▪[/] "
 
                 cnt = ws_running_counts.get(ws["id"], 0)
                 primary, meta = self._format_workspace_row(prefix, ws["name"], cnt)
@@ -862,17 +989,17 @@ class DashboardScreen(Screen):
             for i, ws in enumerate(workspaces):
                 if self.mode == "DELETE":
                     prefix = (
-                        r"[bold #f85149]\[x][/]  "
+                        r"[bold #f87171]\[x][/]  "
                         if ws["id"] in self.selected_workspaces
-                        else r"[#94a3b8]\[ ][/]  "
+                        else r"[#8e929d]\[ ][/]  "
                     )
                 elif self.mode == "ORGANIZE" and self.organize_step == 2:
                     prefix = r"[#c5a059]->[/]  " if i == old_index else "    "
                 else:
                     prefix = (
-                        r"[#38bdf8]▸[/]  "
+                        r"[#38bdf8]▸[/] "
                         if (old_index == i or (old_index is None and i == 0))
-                        else r"[#94a3b8]▪[/]  "
+                        else r"[#8e929d]▪[/] "
                     )
                 cnt = ws_running_counts.get(ws["id"], 0)
                 primary, meta = self._format_workspace_row(prefix, ws["name"], cnt)
@@ -941,10 +1068,10 @@ class DashboardScreen(Screen):
             if not ws:
                 return
 
-            self.query_one("#ws_title", Label).update(ws["name"].upper())
+            self.query_one("#ws_title", Label).update(ws["name"])
             ws_status = ws.get("status", "ACTIVE")
             if ws_status == "CLOSED":
-                self.query_one("#ws_status_badge", Label).update("[dim #64748b][ARCHIVED][/]")
+                self.query_one("#ws_status_badge", Label).update("[#8e929d]ARCHIVED[/]")
             else:
                 self.query_one("#ws_status_badge", Label).update("")
 
@@ -960,7 +1087,7 @@ class DashboardScreen(Screen):
             display_sessions = (
                 closed_sessions if self.session_filter == "HISTORY" else active_sessions
             )
-            self._update_session_title(self.size.width)
+            self._update_session_title()
             self.query_one("#session_filter_badge", Label).update(str(len(display_sessions)))
 
             sess_list = self.query_one("#session_list", ListView)
@@ -978,35 +1105,35 @@ class DashboardScreen(Screen):
                         status_icon = "[bold #34d399]●[/]"
                         meta = f"[#34d399]({active_jobs} running)[/]"
                     else:
-                        status_icon = "[#38bdf8]●[/]"
+                        status_icon = "[#8e929d]○[/]"
                         meta = ""
                 else:
-                    status_icon = "[#94a3b8]■[/]"
+                    status_icon = "[#8e929d]■[/]"
                     closed_date = s.get("closed_at", "")[:10] if s.get("closed_at") else "archived"
-                    meta = f"[#94a3b8]{closed_date}[/]"
+                    meta = f"[#8e929d]{closed_date}[/]"
 
                 if self.mode == "DELETE":
                     prefix = (
-                        r"[bold #f85149]\[x][/]  "
+                        r"[bold #f87171]\[x][/]  "
                         if s["id"] in self.selected_sessions
-                        else r"[#94a3b8]\[ ][/]  "
+                        else r"[#8e929d]\[ ][/]  "
                     )
                 elif self.mode == "ORGANIZE" and self.organize_step == 1:
                     prefix = (
                         r"[#c5a059]\[x][/]  "
                         if s["id"] in self.selected_sessions
-                        else r"[#94a3b8]\[ ][/]  "
+                        else r"[#8e929d]\[ ][/]  "
                     )
                 else:
-                    prefix = f"{status_icon}  "
+                    prefix = f"{status_icon} "
                 return f"{prefix}{escape(s['name'])}", meta
 
             if not display_sessions:
                 sess_list.index = None
                 placeholder = (
-                    "[dim #94a3b8]No archived sessions · [Ctrl+H] Active[/]"
+                    "[#8e929d]No archived sessions · [Ctrl+H] Active[/]"
                     if self.session_filter == "HISTORY"
-                    else "[dim #94a3b8]No active sessions · [Ctrl+S][/]"
+                    else "[#8e929d]No active sessions · [Ctrl+S][/]"
                 )
                 if current_sess_ids == ["empty_sess_placeholder"]:
                     sess_list.children[0].query_one(Static).update(f"  {placeholder}")
@@ -1061,7 +1188,9 @@ class DashboardScreen(Screen):
                     for idx, ch in enumerate(sess_list.children):
                         ch.highlighted = idx == target_idx
                 await self.show_session_details(
-                    display_sessions[target_idx]["id"], force=is_new_workspace
+                    display_sessions[target_idx]["id"],
+                    force=is_new_workspace
+                    or (self._displayed_session_name != display_sessions[target_idx]["name"]),
                 )
             else:
                 self.selected_session_id = None
@@ -1080,17 +1209,19 @@ class DashboardScreen(Screen):
                 sess_list.focus()
 
             self.query_one("#metric_sessions", Static).update(
-                f"Sessions: {active_count} Active · {closed_count} Archived"
+                f"[bold #7dd3fc]{active_count}[/] active · [bold #7dd3fc]{closed_count}[/] archived"
             )
-            self.query_one("#metric_active", Static).update(f"Running Jobs: {running_jobs_total}")
+            self.query_one("#metric_active", Static).update(
+                f"[bold #7dd3fc]{running_jobs_total}[/] running"
+            )
 
             # Update Host/Service counts for the workspace
             ws_stats = await self.app.workspaces.get_stats(workspace_id=ws_id)
             self.query_one("#metric_hosts", Static).update(
-                f"Hosts: {ws_stats.get('network.host', 0)}"
+                f"[bold #7dd3fc]{ws_stats.get('network.host', 0)}[/] hosts"
             )
             self.query_one("#metric_services", Static).update(
-                f"Services: {ws_stats.get('network.service', 0)}"
+                f"[bold #7dd3fc]{ws_stats.get('network.service', 0)}[/] services"
             )
 
         # Activity list: Only update if the recent activities actually changed
@@ -1107,20 +1238,19 @@ class DashboardScreen(Screen):
             if not activity:
                 act_list.append(
                     PaneStatusItem(
-                        "No workspace activity yet. Run a tool in Power Mode to populate live activity.",
+                        "No activity yet. Open a session to begin.",
                         id="empty_activity_placeholder",
                     )
                 )
             else:
                 for a in activity:
                     ts = a["timestamp"][11:16] if a["timestamp"] else "--:--"
-                    msg = format_activity_entry(
-                        a["session_name"],
+                    msg = format_activity_detail(
                         a["schema_type"],
                         a["human_readable"],
                         finding_json=a["finding_json"],
                     )
-                    act_list.append(ListItem(Static(f"{ts} {msg}")))
+                    act_list.append(self._activity_row(ts, a["session_name"], msg))
 
     async def on_key(self, event: events.Key) -> None:
         """Handle left/right arrow keys to navigate between workspace and session lists across all modes."""
@@ -1164,6 +1294,8 @@ class DashboardScreen(Screen):
             if sess_list.has_focus:
                 # Move OUT from session list back to workspace list, preserving highlighted workspace
                 event.stop()
+                if not self.query_one("#workspace_sidebar").display:
+                    self.action_toggle_sidebar()
                 ws_list.focus()
         elif event.key == "space":
             if self.mode in ("DELETE", "ORGANIZE"):
@@ -1319,6 +1451,7 @@ class DashboardScreen(Screen):
         if not session:
             return
 
+        self._displayed_session_name = session["name"]
         stats = await self.app.workspaces.get_stats(sess_id)
 
         container = self.query_one("#session_details_content", Vertical)
@@ -1333,9 +1466,9 @@ class DashboardScreen(Screen):
             if active_jobs_count > 0:
                 status_text = f"[bold #34d399]● RUNNING ({active_jobs_count})[/]"
             else:
-                status_text = "[dim #34d399]● ACTIVE[/]"
+                status_text = "[#34d399]● ACTIVE[/]"
         else:
-            status_text = "[#94a3b8]Archived[/]"
+            status_text = "[#8e929d]Archived[/]"
 
         entity_stats = {k: v for k, v in stats.items() if k != "total" and v > 0}
         if not hasattr(self, "_last_rendered_entity_stats"):
@@ -1370,9 +1503,8 @@ class DashboardScreen(Screen):
                 act_lbl.set_class(active_jobs_count == 0, "dim-val")
 
                 self.query_one("#session_stat_closed_val", Label).update(str(closed_jobs_count))
-                self.query_one("#session_stat_entities_val", Label).update(str(total_entities))
                 self.query_one("#session_graph_total_badge", Label).update(
-                    f"{total_entities} Total"
+                    f"{total_entities} total"
                 )
 
                 # Update Graph Entities list only if data changed
@@ -1388,8 +1520,8 @@ class DashboardScreen(Screen):
                             await graph_body.remove_children()
                             await graph_body.mount(
                                 PaneEmptyState(
-                                    "No graph entities discovered yet",
-                                    "Execute tools in Power Mode to populate graph",
+                                    "No entities yet",
+                                    "Run a tool in Power Mode.",
                                     classes="entity_empty_box",
                                     title_classes="entity_empty_notice",
                                     hint_classes="entity_empty_hint",
@@ -1397,26 +1529,7 @@ class DashboardScreen(Screen):
                             )
                     else:
                         await graph_body.remove_children()
-                        list_rows = []
-                        for schema, count in sorted(
-                            entity_stats.items(), key=lambda x: get_schema_sort_key(x[0])
-                        ):
-                            symbol, color, display_name = get_schema_display_meta(schema)
-                            list_rows.append(
-                                Horizontal(
-                                    Label(
-                                        f"[{color}]{symbol}[/]  {display_name}",
-                                        classes="entity_stat_label",
-                                    ),
-                                    Label(
-                                        " ···········································································",
-                                        classes="entity_stat_dots",
-                                    ),
-                                    Static(f"[{color}]{count}[/]", classes="entity_stat_badge"),
-                                    classes="entity_stat_row",
-                                )
-                            )
-                        await graph_body.mount(Vertical(*list_rows, classes="entity_stats_list"))
+                        await graph_body.mount(self._entity_rows(entity_stats))
 
                 # Update Action buttons only if active/archived state differs or children missing
                 last_active_state = getattr(self, "_rendered_sess_active_state", None)
@@ -1460,11 +1573,21 @@ class DashboardScreen(Screen):
             classes="session_id_card",
         )
 
-        # 2. Activity & Workload Metrics (3-box summary grid)
+        # 2. Activity and workload strip
         active_cls = "active-val" if active_jobs_count > 0 else "dim-val"
+
+        def metric_label(label_id: str) -> Label:
+            return Label(
+                self._metric_label(
+                    label_id, self.query_one("#workspace_manager").has_class("narrow")
+                ),
+                id=label_id,
+                classes="session_stat_box_label job_metric",
+            )
+
         metrics_grid = Horizontal(
             Vertical(
-                Label("ACTIVE JOBS", classes="session_stat_box_label"),
+                metric_label("active_jobs_label"),
                 Label(
                     str(active_jobs_count),
                     classes=f"session_stat_box_val {active_cls}",
@@ -1473,20 +1596,11 @@ class DashboardScreen(Screen):
                 classes="session_stat_box",
             ),
             Vertical(
-                Label("CLOSED TABS", classes="session_stat_box_label"),
+                metric_label("closed_tabs_label"),
                 Label(
                     str(closed_jobs_count),
                     classes="session_stat_box_val",
                     id="session_stat_closed_val",
-                ),
-                classes="session_stat_box",
-            ),
-            Vertical(
-                Label("ENTITIES", classes="session_stat_box_label"),
-                Label(
-                    str(total_entities),
-                    classes="session_stat_box_val discoveries-val",
-                    id="session_stat_entities_val",
                 ),
                 classes="session_stat_box",
             ),
@@ -1497,8 +1611,8 @@ class DashboardScreen(Screen):
         if not entity_stats:
             graph_body = Vertical(
                 PaneEmptyState(
-                    "No graph entities discovered yet",
-                    "Execute tools in Power Mode to populate graph",
+                    "No entities yet",
+                    "Run a tool in Power Mode.",
                     classes="entity_empty_box",
                     title_classes="entity_empty_notice",
                     hint_classes="entity_empty_hint",
@@ -1506,31 +1620,13 @@ class DashboardScreen(Screen):
                 id="session_graph_card_body",
             )
         else:
-            list_rows = []
-            for schema, count in sorted(
-                entity_stats.items(), key=lambda x: get_schema_sort_key(x[0])
-            ):
-                symbol, color, display_name = get_schema_display_meta(schema)
-                list_rows.append(
-                    Horizontal(
-                        Label(f"[{color}]{symbol}[/]  {display_name}", classes="entity_stat_label"),
-                        Label(
-                            " ···········································································",
-                            classes="entity_stat_dots",
-                        ),
-                        Static(f"[{color}]{count}[/]", classes="entity_stat_badge"),
-                        classes="entity_stat_row",
-                    )
-                )
-            graph_body = Vertical(
-                Vertical(*list_rows, classes="entity_stats_list"), id="session_graph_card_body"
-            )
+            graph_body = Vertical(self._entity_rows(entity_stats), id="session_graph_card_body")
 
         graph_card = Vertical(
             Horizontal(
-                Label("◆ GRAPH ENTITIES", classes="session_graph_header_title"),
+                Label("DISCOVERED ENTITIES", classes="session_graph_header_title"),
                 Label(
-                    f"{total_entities} Total",
+                    f"{total_entities} total",
                     classes="session_graph_header_badge",
                     id="session_graph_total_badge",
                 ),
@@ -1548,12 +1644,36 @@ class DashboardScreen(Screen):
         await container.mount(header_card, metrics_grid, graph_card, actions_card)
 
     @staticmethod
-    def _session_actions(is_active: bool) -> ComposeResult:
+    def _entity_rows(entity_stats: dict[str, int]) -> Vertical:
+        """Render discovered entity categories with coloured markers and right-aligned counts."""
+        children = []
+        for schema in sorted(entity_stats, key=get_schema_sort_key):
+            count = entity_stats[schema]
+            symbol, color, display_name = get_schema_display_meta(schema)
+            children.append(
+                Horizontal(
+                    Label(f"[{color}]{symbol}[/]  {display_name}", classes="entity_stat_label"),
+                    Static(str(count), classes="entity_stat_badge"),
+                    classes="entity_stat_row",
+                )
+            )
+        return Vertical(*children, classes="entity_stats_list")
+
+    def _session_actions(self, is_active: bool) -> ComposeResult:
         if is_active:
-            yield Label("Enter Open · C Archive", classes="session_quick_hint")
-            yield Button("Enter Power", classes="enter_session_btn action-primary")
+            yield Label(
+                "[bold #7dd3fc]C[/] Archive",
+                classes="session_quick_hint",
+            )
+            button = Button("Enter Power", classes="enter_session_btn action-primary")
+            height = self.size.height or self.app.size.height
+            button.set_class(height < 35, "action-compact")
+            yield button
         else:
-            yield Label("Enter Audit · C Reopen", classes="session_quick_hint")
+            yield Label(
+                "[bold #7dd3fc]Enter[/] Audit · [bold #7dd3fc]C[/] Reopen",
+                classes="session_quick_hint",
+            )
             yield ActionBar(
                 Button("Audit", id="view_audit_btn", classes="enter_session_btn action-secondary"),
                 Button("Reopen", id="reopen_session_btn", classes="action-primary"),

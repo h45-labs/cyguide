@@ -27,6 +27,7 @@ from cyguide.common import is_placeholder_key
 if TYPE_CHECKING:
     from cyguide.coordination.dashboard import HomeItem
     from cyguide.pedagogy.courses import CourseSource
+    from cyguide.pedagogy.study import StudyCard
 
 
 # Replace default emoji search icon with clean terminal glyph
@@ -275,6 +276,7 @@ class CyGuideApp(App):
         tools_dir: Optional[str] = None,
         course_source: "CourseSource | None" = None,
         chooser_enabled: bool = False,
+        study_cards: "dict[str, tuple[StudyCard, ...]] | None" = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -285,6 +287,7 @@ class CyGuideApp(App):
         self.ollama_model = ollama_model
         self.tools_dir = tools_dir
         self._course_source = course_source
+        self.study_cards = study_cards or {}
         self.chooser_enabled = chooser_enabled
         self.selected_session_id: Optional[str] = None
         self.selected_workspace_id: Optional[str] = None
@@ -676,6 +679,7 @@ class CyGuideApp(App):
 
         self.learning_session = LearningSession(
             course_source=self._course_source,
+            course_progress_dir=None if self.db_path == ":memory:" else self.data_dir,
             store=self.store,
             registry=self.registry,
             execution=self.power_facade.execution,
@@ -721,7 +725,11 @@ class CyGuideApp(App):
         from cyguide.coordination.dashboard import DashboardService
 
         self.dashboard_service = DashboardService(
-            self.registry, self.workspaces, lambda: self.settings, self.save_settings
+            self.registry,
+            self.workspaces,
+            lambda: self.settings,
+            self.save_settings,
+            progress_dir=None if self.db_path == ":memory:" else self.data_dir,
         )
         if self.chooser_enabled:
             self.power_facade.on_job_status_change(self._home_job_changed)
@@ -903,6 +911,7 @@ class CyGuideApp(App):
                 self.registry,
                 power.execution,
                 course_source=self._course_source,
+                course_progress_dir=None if new_db_path == ":memory:" else self.data_dir,
                 explainer=self.explainer,
                 session_id=UUID(session),
                 workspace_id=UUID(workspace),

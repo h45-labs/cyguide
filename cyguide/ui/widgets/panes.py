@@ -122,3 +122,18 @@ class PaneEmptyState(Vertical):
             id=id,
             classes=classes,
         )
+
+
+class CataloguePreview(Vertical):
+    """Let short lists hug their action and reserve the final two rows on overflow."""
+
+    def on_resize(self) -> None:
+        self.fit_content()
+
+    def fit_content(self) -> None:
+        self.call_after_refresh(self._fit_viewport)
+
+    def _fit_viewport(self) -> None:
+        viewport = self.query_one(".preview_viewport")
+        if self.content_region.height and viewport.display:
+            viewport.styles.max_height = max(1, self.content_region.bottom - viewport.region.y - 2)

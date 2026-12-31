@@ -637,6 +637,9 @@ async def test_session_overview_hierarchy_and_formatting(tmp_path):
         assert dashboard.query_one(".session_graph_card") is not None
         assert dashboard.query_one(".entity_empty_notice") is not None
 
+        total = dashboard.query_one("#session_graph_total_badge")
+        assert str(total.render()) == "0 total"
+
         # 2. Add findings and verify formatted entity rows without truncation
         await app.store.upsert_finding(sess_id, NetworkHost.create(ip="192.168.1.50"))
         await app.store.upsert_finding(
@@ -659,6 +662,11 @@ async def test_session_overview_hierarchy_and_formatting(tmp_path):
         netblock_idx = next(i for i, l in enumerate(labels) if "Netblocks" in l)
         services_idx = next(i for i, l in enumerate(labels) if "Services" in l)
         assert hosts_idx < netblock_idx < services_idx
+        assert dashboard.query_one("#session_graph_total_badge") is total
+        assert str(total.render()) == "3 total"
+        counts = dashboard.query(".entity_stat_badge")
+        assert [str(count.render()) for count in counts] == ["1", "1", "1"]
+        assert len({count.region.right for count in counts}) == 1
 
         # 3. Verify enter session button switches to power mode
         enter_btn = dashboard.query_one(".enter_session_btn")

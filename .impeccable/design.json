@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-29T02:31:45.294699+00:00",
+  "generatedAt": "2026-12-30T15:42:36.025035+00:00",
   "title": "Design System: CyGuide",
   "extensions": {
     "breakpoints": [
@@ -25,7 +25,7 @@
   "components": [],
   "narrative": {
     "northStar": "Keep the next keystroke visible",
-    "overview": "A learner should be able to glance away from a lesson, return to the terminal and immediately see where the next keystroke will go. Give the current task the most space. Give keyboard focus the clearest edge. Keep supporting information close to what it describes.\n\nUse the compact `›_ CyGuide` signature at the entrance to the application and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session.",
+    "overview": "A learner should be able to glance away from a lesson, return to the terminal and immediately see where the next keystroke will go. Give the current task the most space. Give keyboard focus the clearest edge. Keep supporting information close to what it describes.\n\nUse the compact `›_ CyGuide` signature in the wide Home sidebar header, in the main header when the sidebar collapses, and in Settings. The prompt is cyan, the name is bold and the suffix is muted. Keep the name intact when space runs out. Drop the version first. Inside Learn and Practice, give this space to the current tool or session. On wide Home screens (`>= 80` columns), pair the hero copy with a compact two-line cyan ASCII emblem; hide the emblem below 80 columns so launch actions never wrap.",
     "keyCharacteristics": [
       "Graphite surfaces",
       "Cyan keyboard focus",
@@ -35,7 +35,7 @@
     "rules": [
       {
         "name": "Terminal contrast",
-        "body": "Use 4.5 to 1 for reading text and 3 to 1 for focus outlines.",
+        "body": "Keep text contrast at least 4.5 to 1 and focus edges at least 3 to 1 against their surfaces.",
         "section": "colors"
       }
     ],

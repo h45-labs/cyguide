@@ -20,6 +20,8 @@ Build a complete standalone application for independent cybersecurity learners. 
 | 6 | Bookmarks and learning progress | Define what learners can save and what counts as completion. Verify local persistence and recovery before showing progress on Home. |
 | 7 | Settings and onboarding · [#63](https://github.com/h45-labs/cyguide/issues/63) | Start without an account, discover both modes, change a preference and confirm it survives restart. |
 
+**Content foundation (Phase 4.5).** Use the [bundled offline exercises](../../content/README.md) to check short and long readings during the UI work. After the Practice review, start with one or two course modules to test lesson layout and images before expanding the curriculum.
+
 **UI delivery.** Follow the [UI standards and rollout](ui/README.md#rollout) within each stage. Track existing gaps and completion evidence in the [screen checklist](ui/verification.md#screen-checklist).
 
 **Review in the application.** Agree on the learner’s goal and keyboard path, then review the real screen at narrow and wide sizes. Exercise empty, returning and unavailable states with isolated local data. Keep synthetic scenarios in tests. Preserve CLI compatibility, personal shortcuts, AI-free operation and Blacksmith CI.

@@ -1,0 +1,40 @@
+id = "verifying-recovery-timeline"
+title = "Verifying a Recovery Timeline"
+body = """
+An import overwrote billing records at 14:12 UTC. Your team needs a copy
+from before the import. The recovery plan allows at most 15 minutes of
+lost updates and 45 minutes of downtime.
+
+Read the timeline
+
+13:45  Snapshot A completes.
+14:12  The import starts. The team pauses customer access.
+14:18  Snapshot B completes. Its checksum passes.
+14:24  The team restores A in an isolated workspace.
+14:31  A reviewer confirms that A contains the original billing records.
+14:40  A separate journal supplies every update through 14:10.
+14:47  The reviewer reconciles the totals and checks sample invoices.
+14:51  Customer access resumes.
+
+Before you read on
+
+1. Why would the team avoid the newer snapshot?
+2. Without the journal, how many minutes of updates would be at risk?
+3. With the journal, did the team meet both recovery targets?
+4. Can you tell how many updates were lost?
+
+Worked Answers
+
+1. Snapshot B was taken six minutes after the import began. It could
+   contain overwritten records. A matching checksum cannot tell you
+   whether those records are correct.
+
+2. From 13:45 to 14:12 is 27 minutes. Snapshot A alone would leave a
+   gap 12 minutes longer than the plan allows.
+
+3. The journal brings the recovered data forward to 14:10. The remaining
+   gap is two minutes. Access was paused for 39 minutes, from 14:12 to
+   14:51. Both intervals are within the agreed limits.
+
+4. The timeline gives a window of possible loss. To count missing updates,
+   compare receipts issued during those two minutes with restored records."""

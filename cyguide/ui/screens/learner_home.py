@@ -6,7 +6,7 @@ import logging
 
 from rich.markup import escape
 from rich.text import Text
-from textual import events
+from textual import events, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -15,7 +15,13 @@ from textual.widgets import Button, Footer, ListItem, ListView, Static
 
 from cyguide import __version__
 from cyguide.coordination.dashboard import HomeItem
-from cyguide.ui.presentation import build_hero_emblem, build_sidebar_brand, build_wordmark
+from cyguide.ui.presentation import (
+    build_h45_watermark,
+    build_hero_emblem,
+    build_sidebar_brand,
+    build_wordmark,
+)
+from cyguide.ui.screens.course_browser import courses_available, open_course_browser
 from cyguide.ui.widgets.panes import (
     DashboardRow,
     PaneEmptyState,
@@ -36,7 +42,7 @@ RED = "#f87171"
 SIDEBAR_MIN_WIDTH = 110
 SECONDARY_ROW_MIN_WIDTH = 80
 COMPACT_HEADER_WIDTH = 72
-COMPACT_ACTIONS_WIDTH = 56
+COMPACT_ACTIONS_WIDTH = 64
 TIMESTAMP_REFRESH_SECONDS = 60
 
 
@@ -50,6 +56,7 @@ class HomeScreen(Screen[None]):
             for key in ("left", "right", "up", "down")
         ],
         Binding("l,L", "open_learn", "Learn"),
+        Binding("c,C", "open_courses", "Courses"),
         Binding("p,P", "open_practice", "Practice"),
         Binding("ctrl+b", "toggle_sidebar", "Sidebar", show=False),
         Binding("s,S", "settings", "Settings", show=False),
@@ -62,121 +69,143 @@ class HomeScreen(Screen[None]):
         self._recent_items: list[HomeItem] = []
         self._recipes: list[tuple[str, int]] = []
         self._sidebar_hidden = False
+        self._watermark_large: bool | None = None
         self._last_content = ""
         self._restore_focus = ""
         self._restore_scroll: dict[str, float] = {}
         self._metrics: tuple[int | None, int | None, int | None] = (None, None, None)
 
     def compose(self) -> ComposeResult:
-        with Horizontal(id="home_body"):
-            with Vertical(id="home_sidebar", classes="sidebar-pane"):
-                yield SidebarBrand(
-                    build_sidebar_brand(f"  v{__version__}"),
-                    id="home_sidebar_brand",
+        has_courses = courses_available(self)
+        min_sidebar = max(22, build_sidebar_brand(f"  v{__version__}").cell_len + 2)
+        with Vertical(classes="app-frame"):
+            with Horizontal(id="home_body"):
+                with Vertical(id="home_sidebar", classes="sidebar-pane"):
+                    yield SidebarBrand(
+                        build_sidebar_brand(f"  v{__version__}"),
+                        id="home_sidebar_brand",
+                    )
+                    yield PaneHeader(Text("NAVIGATION", style=f"bold {MUTED}"))
+                    with ListView(id="home_nav_list"):
+                        for label in ("Home", "Learn", "Courses", "Practice"):
+                            if label == "Courses" and not has_courses:
+                                continue
+                            prefix = ("▸ ", CYAN) if label == "Home" else ("  ", MUTED)
+                            classes = "nav_active_route" if label == "Home" else ""
+                            yield ListItem(
+                                Static(Text.assemble(prefix, label), markup=False),
+                                id=f"nav_{label.lower()}_item",
+                                classes=classes,
+                            )
+                        yield ListItem(
+                            Static("", markup=False),
+                            id="nav_spacer",
+                            classes="nav_spacer",
+                            disabled=True,
+                        )
+                        yield ListItem(
+                            Static(Text("APPLICATION", style=f"bold {MUTED}"), markup=False),
+                            id="nav_application_heading",
+                            classes="nav_section_heading",
+                            disabled=True,
+                        )
+                        for label in ("Settings", "Help"):
+                            yield ListItem(
+                                Static(Text.assemble(("  ", MUTED), label), markup=False),
+                                id=f"nav_{label.lower()}_item",
+                            )
+                    yield Static(
+                        "", id="home_sidebar_status", classes="sidebar-status", markup=False
+                    )
+
+                yield ResizeHandle(
+                    target_id="home_sidebar",
+                    min_size=min_sidebar,
+                    max_size=70,
+                    setting_key="home_sidebar_width",
+                    id="home_sidebar_resizer",
                 )
-                yield PaneHeader(Text("NAVIGATION", style=f"bold {MUTED}"))
-                with ListView(id="home_nav_list"):
-                    for label in ("Home", "Learn", "Practice"):
-                        prefix = ("▸ ", CYAN) if label == "Home" else ("  ", MUTED)
-                        classes = "nav_active_route" if label == "Home" else ""
-                        yield ListItem(
-                            Static(Text.assemble(prefix, label), markup=False),
-                            id=f"nav_{label.lower()}_item",
-                            classes=classes,
+                with Vertical(id="home_content"):
+                    with ScreenHeader(id="home_header"):
+                        yield Static(id="home_brand", markup=False)
+                        yield Static(id="home_header_metrics", classes="hidden", markup=False)
+                        yield Button(
+                            Text(""),
+                            id="home_running_badge",
+                            classes="hidden",
                         )
-                    yield ListItem(
-                        Static("", markup=False),
-                        id="nav_spacer",
-                        classes="nav_spacer",
-                        disabled=True,
-                    )
-                    yield ListItem(
-                        Static(Text("APPLICATION", style=f"bold {MUTED}"), markup=False),
-                        id="nav_application_heading",
-                        classes="nav_section_heading",
-                        disabled=True,
-                    )
-                    for label in ("Settings", "Help"):
-                        yield ListItem(
-                            Static(Text.assemble(("  ", MUTED), label), markup=False),
-                            id=f"nav_{label.lower()}_item",
-                        )
-                yield Static("", id="home_sidebar_status", classes="sidebar-status", markup=False)
 
-            yield ResizeHandle(
-                target_id="home_sidebar",
-                min_size=20,
-                max_size=70,
-                setting_key="home_sidebar_width",
-                id="home_sidebar_resizer",
-            )
-            with Vertical(id="home_content"):
-                with ScreenHeader(id="home_header"):
-                    yield Static(id="home_brand", markup=False)
-                    yield Static(id="home_header_metrics", classes="hidden", markup=False)
-                    yield Button(
-                        Text(""),
-                        id="home_running_badge",
-                        classes="hidden",
-                    )
-
-                with VerticalScroll(id="home_main_scroll"):
-                    with Vertical(id="home_hero_pane", classes="surface-pane surface-pane-accent"):
-                        with Horizontal(id="home_hero_top"):
-                            with Vertical(id="home_hero_copy"):
-                                yield Static(
-                                    id="home_hero_kicker", classes="pane_title", markup=False
+                    with VerticalScroll(id="home_main_scroll"):
+                        with Vertical(
+                            id="home_hero_pane", classes="surface-pane surface-pane-accent"
+                        ):
+                            with Horizontal(id="home_hero_top"):
+                                with Vertical(id="home_hero_copy"):
+                                    yield Static(
+                                        id="home_hero_kicker", classes="pane_title", markup=False
+                                    )
+                                    yield Static(id="home_hero_title", markup=False)
+                                    yield Static(id="home_hero_subtitle", markup=False)
+                                yield Static(build_hero_emblem(), id="home_hero_art", markup=False)
+                            with Horizontal(id="home_hero_actions"):
+                                yield Button(
+                                    Text("▸ RESUME"),
+                                    id="home_resume_btn",
+                                    classes="hidden action-compact action-secondary",
                                 )
-                                yield Static(id="home_hero_title", markup=False)
-                                yield Static(id="home_hero_subtitle", markup=False)
-                            yield Static(build_hero_emblem(), id="home_hero_art", markup=False)
-                        with Horizontal(id="home_hero_actions"):
-                            yield Button(
-                                Text("▸ RESUME"),
-                                id="home_resume_btn",
-                                classes="hidden action-compact action-secondary",
-                            )
-                            yield Button(
-                                Text("▸ LEARN"),
-                                id="home_learn_btn",
-                                classes="action-compact action-primary",
-                            )
-                            yield Button(
-                                Text("PRACTICE"),
-                                id="home_practice_btn",
-                                classes="action-compact action-secondary",
-                            )
-                            yield Static("[Enter] open", id="home_hero_hint", markup=False)
+                                yield Button(
+                                    Text("▸ LEARN"),
+                                    id="home_learn_btn",
+                                    classes="action-compact action-primary",
+                                )
+                                if has_courses:
+                                    yield Button(
+                                        Text("COURSES"),
+                                        id="home_courses_btn",
+                                        classes="action-compact action-secondary",
+                                    )
+                                yield Button(
+                                    Text("PRACTICE"),
+                                    id="home_practice_btn",
+                                    classes="action-compact action-secondary",
+                                )
+                                yield Static("[Enter] open", id="home_hero_hint", markup=False)
 
-                    yield Static(id="home_metrics_inline", classes="hidden", markup=False)
+                        yield Static(id="home_metrics_inline", classes="hidden", markup=False)
 
-                    with Horizontal(id="home_secondary_row"):
-                        with Vertical(id="home_recipes_pane", classes="surface-pane"):
-                            yield PaneHeader(
-                                Text("EXPLORE TOOLS", style=f"bold {MUTED}"),
-                                title_id="home_recipes_title",
-                            )
-                            yield ListView(id="home_recipes_list")
-                            yield Button(
-                                Text("▸ Browse all"),
-                                id="home_browse_all_btn",
-                                classes="action-compact action-secondary",
-                            )
+                        with Horizontal(id="home_secondary_row"):
+                            with Vertical(id="home_recipes_pane", classes="surface-pane"):
+                                yield PaneHeader(
+                                    Text("EXPLORE TOOLS", style=f"bold {MUTED}"),
+                                    title_id="home_recipes_title",
+                                )
+                                yield ListView(id="home_recipes_list")
+                                yield Button(
+                                    Text("▸ Browse all"),
+                                    id="home_browse_all_btn",
+                                    classes="action-compact action-secondary",
+                                )
 
-                        with Vertical(id="home_recent_pane", classes="surface-pane"):
-                            yield PaneHeader(
-                                Text("RECENT SESSIONS", style=f"bold {MUTED}"),
-                                title_id="home_recent_title",
-                            )
-                            yield ListView(id="home_recent_list")
-                            yield PaneEmptyState(
-                                "No recent sessions",
-                                "Open a tool or workspace to start.",
-                                id="home_recent_guide",
-                                classes="hidden session_empty_card",
-                            )
+                            with Vertical(id="home_recent_pane", classes="surface-pane"):
+                                yield PaneHeader(
+                                    Text("RECENT SESSIONS", style=f"bold {MUTED}"),
+                                    title_id="home_recent_title",
+                                )
+                                yield ListView(id="home_recent_list")
+                                yield PaneEmptyState(
+                                    "No recent sessions",
+                                    "Open a tool or workspace to start.",
+                                    id="home_recent_guide",
+                                    classes="hidden session_empty_card",
+                                )
 
-        yield Footer()
+                        yield Static(
+                            build_h45_watermark(large=False),
+                            id="home_brand_watermark",
+                            markup=False,
+                        )
+
+            yield Footer()
 
     def on_mount(self) -> None:
         viewport = self.query_one("#home_main_scroll", VerticalScroll)
@@ -184,6 +213,11 @@ class HomeScreen(Screen[None]):
         # Stacking the lists can change the scroll extent after the resize event.
         self.watch(viewport, "virtual_size", self._layout_changed, init=False)
         self.set_interval(TIMESTAMP_REFRESH_SECONDS, self._refresh_timestamps)
+        self._sidebar_hidden = self.app.dashboard_service.sidebar_hidden
+        self._apply_responsive_layout(
+            self.size.width or self.app.size.width,
+            self.size.height or self.app.size.height,
+        )
 
     async def on_screen_resume(self) -> None:
         self._sidebar_hidden = self.app.dashboard_service.sidebar_hidden
@@ -198,6 +232,7 @@ class HomeScreen(Screen[None]):
         self.call_after_refresh(self._ensure_focused_visible)
 
     def on_screen_suspend(self) -> None:
+        self.workers.cancel_group(self, "courses")
         self._restore_focus = self.focused.id if self.focused else ""
         self._restore_scroll = {
             selector: self.query_one(f"#{selector}").scroll_y
@@ -299,6 +334,8 @@ class HomeScreen(Screen[None]):
             self._focus_control(target or "")
 
     def on_resize(self, event: events.Resize) -> None:
+        if self.app.screen is not self:
+            return
         self._apply_responsive_layout(event.size.width, event.size.height)
 
     def _layout_changed(self) -> None:
@@ -317,6 +354,7 @@ class HomeScreen(Screen[None]):
 
     def _apply_responsive_layout(self, width: int, height: int = 0) -> None:
         screen_width = width if width > 0 else max(1, self.size.width)
+        screen_height = height if height > 0 else max(1, self.size.height)
         wide_sidebar = screen_width >= SIDEBAR_MIN_WIDTH
         wide_panes = screen_width >= SECONDARY_ROW_MIN_WIDTH
         wide_header = screen_width >= COMPACT_HEADER_WIDTH
@@ -351,6 +389,19 @@ class HomeScreen(Screen[None]):
 
         secondary = self.query_one("#home_secondary_row", Horizontal)
         secondary.set_class(not wide_panes, "stacked")
+        watermark = self.query_one("#home_brand_watermark", Static)
+        show_watermark = wide_panes and screen_height >= 33
+        if show_watermark:
+            sidebar_w = (
+                (sidebar.region.width + 1)
+                if (visible and sidebar.region.width > 0)
+                else (25 if visible else 0)
+            )
+            use_large = screen_height >= 39 and (screen_width - sidebar_w) >= 54
+            if self._watermark_large != use_large:
+                self._watermark_large = use_large
+                watermark.update(build_h45_watermark(large=use_large))
+        watermark.set_class(not show_watermark, "hidden")
 
     async def _refresh_data(self) -> None:
         recipes_list = self.query_one("#home_recipes_list", ListView)
@@ -442,7 +493,7 @@ class HomeScreen(Screen[None]):
         # A resized sidebar always leaves at least two panes of content.
         if sidebar_visible:
             width = SECONDARY_ROW_MIN_WIDTH
-        available = width - 4  # Header padding and wordmark margin.
+        available = max(1, (width - 2) - 4)  # Outer app frame (2) + header padding (3).
         if badge.display:
             available -= badge.get_content_width(self.size, self.size) + badge.styles.gutter.width
         inline = width < COMPACT_HEADER_WIDTH
@@ -523,7 +574,9 @@ class HomeScreen(Screen[None]):
             title.update(Text("Welcome to CyGuide", style=f"bold {WHITE}"))
             subtitle.update(
                 Text(
-                    "Choose a tool to learn or open a workspace to practise.",
+                    "Explore a tool, start a course or practise in a workspace."
+                    if courses_available(self)
+                    else "Choose a tool to learn or open a workspace to practise.",
                     style=MUTED,
                 )
             )
@@ -673,6 +726,15 @@ class HomeScreen(Screen[None]):
             return
         self.app.switch_screen("tool_browser")
 
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "open_courses":
+            return courses_available(self)
+        return super().check_action(action, parameters)
+
+    @work(group="courses", exclusive=True)
+    async def action_open_courses(self) -> None:
+        await open_course_browser(self)
+
     def action_open_practice(self) -> None:
         self.app.switch_screen("dashboard")
 
@@ -709,6 +771,8 @@ class HomeScreen(Screen[None]):
         btn_id = event.button.id or ""
         if btn_id in ("home_learn_btn", "home_browse_all_btn"):
             self.action_open_learn()
+        elif btn_id == "home_courses_btn":
+            self.action_open_courses()
         elif btn_id == "home_practice_btn":
             self.action_open_practice()
         elif btn_id == "home_resume_btn":
@@ -730,6 +794,8 @@ class HomeScreen(Screen[None]):
                     self._focus_control()
             elif item_id == "nav_learn_item":
                 self.action_open_learn()
+            elif item_id == "nav_courses_item":
+                self.action_open_courses()
             elif item_id == "nav_practice_item":
                 self.action_open_practice()
             elif item_id == "nav_settings_item":

@@ -5,16 +5,19 @@ labeling, bullet symbols, colors, and human-readable activity formatting.
 """
 
 import json
+from itertools import groupby
 from typing import Any, Dict, List, Optional, Tuple
 
 from rich.text import Text
 
 __all__ = [
     "SCHEMA_DISPLAY_MAP",
+    "build_h45_watermark",
     "build_hero_emblem",
     "build_sidebar_brand",
     "build_wordmark",
     "get_schema_display_meta",
+    "format_activity_detail",
     "format_activity_entry",
     "format_node_label",
     "build_ip_to_name_map",
@@ -50,6 +53,48 @@ def build_hero_emblem() -> Text:
         ("▀▄▄  █  █▄█", "bold #7dd3fc"),
         (" LAB", "#8e929d"),
     )
+
+
+def build_h45_watermark(large: bool = True) -> Text:
+    """Build the subtle lowercase h45 background watermark and colophon."""
+    if large:
+        glyph_lines = (
+            "████╗            ████╗     ████╗  ██████████████╗",
+            "████║            ████║     ████║  ██████████████║",
+            "████║            ████║     ████║  ████╔═════════╝",
+            "████║            ████║     ████║  ████║          ",
+            "██████████████╗  ██████████████║  ██████████████╗",
+            "██████████████║  ██████████████║  ██████████████║",
+            "████╔═════████║  ╚═════════████║  ╚═════════████║",
+            "████║     ████║            ████║            ████║",
+            "████║     ████║            ████║  ██████████████║",
+            "████║     ████║            ████║  ██████████████║",
+            "╚═══╝     ╚═══╝            ╚═══╝  ╚═════════════╝",
+        )
+        colophon = "───────────────  h45 LABS · CYGUIDE  ───────────────"
+    else:
+        glyph_lines = (
+            "███╗        ███╗   ███╗  ██████████╗",
+            "███║        ███║   ███║  ███╔══════╝",
+            "██████████╗ ██████████║  ██████████╗",
+            "███╔═══███║ ╚══════███║  ╚══════███║",
+            "███║   ███║        ███║  ██████████║",
+            "╚══╝   ╚══╝        ╚══╝  ╚═════════╝",
+        )
+        colophon = "───────────  h45 LABS · CYGUIDE  ───────────"
+    text = Text()
+    for line in glyph_lines:
+        for ch, group in groupby(line):
+            run = "".join(group)
+            if ch == "█":
+                text.append(run, style="#2e3340")
+            elif ch in "╗║╔═╝╚":
+                text.append(run, style="#1e222b")
+            else:
+                text.append(run)
+        text.append("\n")
+    text.append(f"\n{colophon}", style="#3d4352")
+    return text
 
 
 # schema_type: (bullet_symbol, color_hex, display_name)
@@ -106,8 +151,21 @@ def format_activity_entry(
     if len(s_name) > 10:
         s_name = s_name[:8] + ".."
 
+    message = format_activity_detail(schema_type, human_readable, finding_json, finding_obj)
+    return f"[{s_name}] {message}"
+
+
+def format_activity_detail(
+    schema_type: str,
+    human_readable: str,
+    finding_json: Optional[str] = None,
+    finding_obj: Optional[Any] = None,
+) -> str:
+    """Format the event column independently of the session name."""
+    if schema_type == "system.session.created":
+        return "Session created"
     message = human_readable
-    if schema_type != "system.event":
+    if not schema_type.startswith("system."):
         try:
             if finding_obj:
                 pik = getattr(finding_obj, "pik", {})
@@ -156,7 +214,7 @@ def format_activity_entry(
     if message.startswith("Ran "):
         message = f"Run: {message[4:]}"
 
-    return f"[{s_name}] {message}"
+    return message
 
 
 def build_ip_to_name_map(nodes: List[Dict[str, Any]]) -> Dict[str, str]:

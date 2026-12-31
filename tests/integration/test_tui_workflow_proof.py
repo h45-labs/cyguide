@@ -216,3 +216,115 @@ async def test_end_to_end_learning_mode_stream_proof(tmp_path):
         app.switch_screen("dashboard")
         await pilot.pause(0.1)
         assert app.screen == app.get_screen("dashboard")
+
+
+@pytest.mark.asyncio
+async def test_practice_power_session_lifecycle_proof(tmp_path, monkeypatch):
+    """Proof (#65): Enter Power via Practice, interrupt a job, access queue, preserve shell lock,
+
+    reopen the saved session after restart without command replay, and return to Home.
+    """
+    from unittest.mock import AsyncMock
+
+    from ether.schemas.power import JobStatus, JobStatusEnum
+
+    from cyguide.ui.widgets.power import CommandPalette
+
+    replays = []
+
+    async def fake_run(action, **kwargs):
+        replays.append(action.tool_name)
+        await kwargs["on_output"]("formatted line 1\n")
+        await kwargs["on_complete"]()
+
+    app = CyGuideApp(data_dir=str(tmp_path), chooser_enabled=True)
+
+    async with app.run_test(size=(80, 24)) as pilot:
+        monkeypatch.setattr(app.power_facade, "validate_action", AsyncMock(return_value=None))
+        monkeypatch.setattr(app.power_facade, "submit_action", fake_run)
+        await pilot.press("p")
+        await pilot.pause()
+        dash = app.screen
+        ws_id = dash.selected_ws_id
+        sess_id = await app.workspaces.create_session(ws_id, "Proof Session")
+        await dash.refresh_session_list()
+
+        # Enter Power Mode via Practice keyboard flow and run a command
+        await pilot.press("right", "enter")
+        await pilot.pause()
+        power = app.screen
+        assert isinstance(power, PowerModeScreen)
+
+        await pilot.press(*"!echo hello", "enter")
+        await pilot.pause()
+        assert replays == ["echo"]
+        log = power.query_one("#log_term_1")
+        assert any("formatted line 1" in str(line) for line in log.lines)
+
+        # Register an active running job, access queue via Tab, and interrupt with Ctrl+K
+        running_id = uuid.uuid4()
+        app.power_facade.register_job(
+            JobStatus(
+                job_id=running_id,
+                session_id=uuid.UUID(sess_id),
+                tool_name="sleep",
+                status=JobStatusEnum.RUNNING,
+            )
+        )
+        power.tab_to_job["term_1"] = str(running_id)
+        kill_mock = AsyncMock()
+        monkeypatch.setattr(app.power_facade, "kill_job", kill_mock)
+        await power.refresh_ui()
+
+        await pilot.press("tab", "tab", "tab")
+        assert power.focused.id == "power_job_list"
+        await pilot.press("ctrl+k")
+        await pilot.pause()
+        kill_mock.assert_awaited_once_with(running_id)
+        assert any("SIGTERM" in str(line) for line in log.lines)
+
+        # Toggle shell lock, return through Practice to Home, then reopen and verify lock
+        await pilot.press("ctrl+l")
+        assert power.query_one("#command_palette", CommandPalette).shell_locked is True
+        await pilot.press("escape")
+        assert app.screen is dash
+        await pilot.press("escape")
+        assert app.screen is app.get_screen("home")
+
+        await pilot.press("p", "right", "enter")
+        await pilot.pause()
+        assert power.query_one("#command_palette", CommandPalette).shell_locked is True
+
+        from ether.schemas.power import ActionRequest, ActionSource
+
+        await app.store.append_event(
+            sess_id,
+            ActionRequest(
+                action_id=uuid.uuid4(),
+                session_id=uuid.UUID(sess_id),
+                tool_name="whois",
+                params={"raw_flags": "example.com"},
+                triggered_by=ActionSource.USER,
+            ),
+            {"output": "Domain Name: EXAMPLE.COM\n"},
+            "whois example.com",
+        )
+
+    # Restart on the same data_dir and verify reopening saved session restores output without replay
+    reopened = CyGuideApp(data_dir=str(tmp_path), chooser_enabled=True)
+    reopened_replays = []
+
+    async def forbid_replay(action, **kwargs):
+        reopened_replays.append(action.tool_name)
+
+    async with reopened.run_test(size=(80, 24)) as pilot:
+        monkeypatch.setattr(reopened.power_facade, "submit_action", forbid_replay)
+        await pilot.press("p", "right", "enter")
+        await pilot.pause()
+        reopened_power = reopened.screen
+        assert isinstance(reopened_power, PowerModeScreen)
+        assert reopened_replays == []
+        restored_log = reopened_power.query_one("#log_term_1")
+        assert any("Domain Name: EXAMPLE.COM" in str(line) for line in restored_log.lines)
+        await pilot.press("escape", "escape")
+        assert reopened.screen is reopened.get_screen("home")

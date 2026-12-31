@@ -323,7 +323,7 @@ async def test_power_mode_welcome_guide_lifecycle():
 
         guide_text = screen.query_one("#power_guide_text", Static)
         markup = getattr(guide_text.content, "markup", str(guide_text.content))
-        assert "OPERATOR WORKSPACE GUIDE" in markup
+        assert "Ctrl+N" in markup and "F3" in markup and "F1" in markup
 
         tab_id = await screen.action_new_terminal_tab("nmap 127.0.0.1")
         assert tab_id == "term_1"
@@ -374,26 +374,17 @@ async def test_power_mode_scratchpad_debounced_save(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_command_palette_lhost_badge_offloading():
-    """Verify that get_lhost_info is offloaded to a worker thread via asyncio.to_thread."""
-
+async def test_palette_does_not_query_network_for_display():
     class PaletteApp(App):
         def compose(self) -> ComposeResult:
             yield CommandPalette()
 
     app = PaletteApp()
-    with patch(
-        "cyguide.coordination.power_facade.get_lhost_info", return_value=("10.10.14.8", "tun0")
-    ) as mock_lhost:
+    with patch("cyguide.coordination.power_facade.get_lhost_info") as lookup:
         async with app.run_test() as pilot:
-            palette = app.query_one(CommandPalette)
-            palette._update_lhost_badge()
-            await pilot.pause(0.1)
-
-            assert mock_lhost.called
-            badge = palette.query_one("#lhost_badge")
-            assert "tun0: 10.10.14.8" in str(badge.render())
-            assert badge.has_class("vpn")
+            app.query_one(CommandPalette).update_context({})
+            await pilot.pause()
+            lookup.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -594,3 +585,363 @@ async def test_clear_and_copy_on_guide_tab_no_crash():
         await screen.action_close_terminal_tab()
         # action_kill_job should return early without crash
         await screen.action_kill_job()
+
+
+@pytest.mark.asyncio
+async def test_power_mode_responsive_header_context_and_local_editing(tmp_path):
+    from textual.widgets import Input, Label
+
+    from cyguide.app import CyGuideApp
+
+    app = CyGuideApp(data_dir=str(tmp_path), chooser_enabled=True)
+    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.press("p")
+        await pilot.pause()
+        dash = app.screen
+        await app.workspaces.create_session(
+            dash.selected_ws_id, "Very Long Penetration Testing Engagement Session Name 2026"
+        )
+        await dash.refresh_session_list()
+        await pilot.press("right", "enter")
+        await pilot.pause()
+
+        import os
+
+        power = app.screen
+        assert isinstance(power, PowerModeScreen)
+        palette = power.query_one("#command_palette", CommandPalette)
+        home_wordlist = os.path.join(
+            os.path.expanduser("~"), ".ether", "wordlists", "common_dirs.txt"
+        )
+        session_text = str(power.query_one("#session_label", Label).render())
+        assert "…" in session_text
+        assert "▪" in session_text
+
+        cmd = power.query_one("#command_input", Input)
+        await pilot.press(*"draft")
+        for size, dismiss in [((132, 42), "escape"), ((80, 24), "f3")]:
+            await pilot.resize_terminal(*size)
+            # Closing a modal refreshes session data. Seed the same values for each size.
+            palette.update_context(
+                {
+                    "LHOST": "10.94.159.210",
+                    "IFACE": "wlp59s0",
+                    "WORDLIST": home_wordlist,
+                },
+                cwd=str(tmp_path),
+            )
+            await pilot.pause()
+            assert cmd.region.height == 3
+            assert cmd.content_region.y == cmd.region.y + 1
+            assert cmd.content_region.height == 1
+            view = "\n".join(line.text for line in power._compositor.render_strips())
+            assert not any(ch in view for ch in "╭╮╰╯")
+            assert "F3 Context" in view and "F1 Help" in view
+            for value in ("10.94.159.210", "wlp59s0", "common_dirs.txt", "LOCK:", "pwd:"):
+                assert value not in view
+
+            await pilot.press("f3")
+            await pilot.pause()
+            assert app.screen is not power
+            details = "\n".join(line.text for line in app.screen._compositor.render_strips())
+            assert "common_dirs.txt" in details
+            assert "10.94.159.210" not in details and "wlp59s0" not in details
+            await pilot.press(dismiss)
+            assert app.screen is power and app.focused is cmd
+            assert cmd.value == "> draft"
+        await pilot.press("ctrl+u")
+
+        # Local editing keys protect "> " prefix without jumping cursor
+        await pilot.press(*"whois")
+        await pilot.press("home", *"dig ")
+        assert cmd.value == "> dig whois"
+        assert cmd.cursor_position == 6
+        await pilot.press("ctrl+a", "left", "backspace")
+        assert cmd.value == "> dig whois"
+        assert cmd.cursor_position == 2
+        await pilot.press("end", "ctrl+u", "backspace")
+        assert cmd.value == "> "
+        assert cmd.cursor_position == 2
+
+
+def _make_hermetic_power_app(store, facade, sess_id, settings=None):
+    from pathlib import Path
+
+    class HermeticPowerApp(App):
+        CSS_PATH = str(Path(__file__).resolve().parents[3] / "cyguide" / "ui" / "style.css")
+
+        def __init__(self):
+            super().__init__()
+            self.store = store
+            self.power_facade = facade
+            self.workspaces = facade.workspaces
+            self.selected_session_id = sess_id
+            self.settings = dict(settings or {})
+
+        def save_settings(self, updates: dict) -> None:
+            self.settings.update(updates)
+
+        def on_mount(self) -> None:
+            self.push_screen(PowerModeScreen())
+
+    return HermeticPowerApp()
+
+
+@pytest.mark.asyncio
+async def test_power_mode_notes_open_preserves_workbench_and_guide_at_80x24_and_75x15():
+    """With notes open at 80x24 and 75x15, sidebar auto-hides, command_input >= 36, guide fits."""
+    from textual.widgets import Input, TextArea
+
+    store = GraphStore(":memory:")
+    await store.initialize()
+    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
+    ws_id = await facade.workspaces.create_workspace("TestWS")
+    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
+
+    app = _make_hermetic_power_app(store, facade, sess_id)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        screen = app.screen
+        sidebar = screen.query_one("#power_sidebar")
+        sidebar_resizer = screen.query_one("#sidebar_resizer")
+        right_pane = screen.query_one("#power_right_pane")
+        cmd_input = screen.query_one("#command_input", Input)
+        scratchpad = screen.query_one("#scratchpad_pane")
+        scratchpad_ta = screen.query_one("#scratchpad_textarea", TextArea)
+        guide_text = screen.query_one("#power_guide_text", Static)
+
+        # Shortened empty-state guide points to prompt, notes, context, help
+        guide_markup = getattr(guide_text.content, "markup", str(guide_text.content))
+        assert "Ctrl+N" in guide_markup
+        assert "F3" in guide_markup
+        assert "F1" in guide_markup
+        assert "Shift+Enter" not in guide_markup
+
+        # Open scratchpad at 80x24 -> sidebar auto-hides, workbench >= 40, input >= 36
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        assert scratchpad.display is True
+        assert not scratchpad.has_class("hidden")
+        assert sidebar.display is False
+        assert sidebar.has_class("collapsed")
+        assert sidebar_resizer.display is False
+        assert right_pane.region.width >= 40
+        assert cmd_input.region.width >= 36
+        assert guide_text.region.width >= 35
+        assert app.focused is scratchpad_ta
+
+        # Resize to 75x15 with notes still open -> workbench >= 40, input >= 36, focus preserved
+        await pilot.resize_terminal(75, 15)
+        await pilot.pause()
+        assert scratchpad.display is True
+        assert sidebar.display is False
+        assert right_pane.region.width >= 40
+        assert cmd_input.region.width >= 36
+        assert guide_text.region.width >= 35
+        assert app.focused is scratchpad_ta
+
+    await store.close()
+
+
+@pytest.mark.asyncio
+async def test_power_mode_resize_preserves_scratchpad_focus_and_restores_widths():
+    """Resizing never steals scratchpad focus; widening or closing restores preferred widths."""
+    from textual.widgets import Input, TextArea
+
+    store = GraphStore(":memory:")
+    await store.initialize()
+    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
+    ws_id = await facade.workspaces.create_workspace("TestWS")
+    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
+
+    app = _make_hermetic_power_app(
+        store, facade, sess_id, settings={"power_sidebar_width": 30, "scratchpad_width": 36}
+    )
+    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.pause()
+        screen = app.screen
+        sidebar = screen.query_one("#power_sidebar")
+        scratchpad = screen.query_one("#scratchpad_pane")
+        scratchpad_ta = screen.query_one("#scratchpad_textarea", TextArea)
+        cmd_input = screen.query_one("#command_input", Input)
+
+        assert int(sidebar.styles.width.value) == 30
+
+        # Open notes at wide size -> both panes visible at saved widths, scratchpad focused
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        assert sidebar.display is True
+        assert scratchpad.display is True
+        assert int(sidebar.styles.width.value) == 30
+        assert int(scratchpad.styles.width.value) == 36
+        assert app.focused is scratchpad_ta
+
+        # Narrow to 80x24 -> sidebar auto-hides, scratchpad keeps focus
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        assert sidebar.display is False
+        assert scratchpad.display is True
+        assert app.focused is scratchpad_ta
+
+        # Drop below minimum (60x14) then widen back to 132x42 -> both widths & focus restore
+        await pilot.resize_terminal(60, 14)
+        await pilot.pause()
+        assert screen.query_one("#screen_container").display is False
+        assert screen.query_one("#size_warning").display is True
+
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
+        assert screen.query_one("#screen_container").display is True
+        assert sidebar.display is True
+        assert scratchpad.display is True
+        assert int(sidebar.styles.width.value) == 30
+        assert int(scratchpad.styles.width.value) == 36
+        assert app.focused is scratchpad_ta
+
+        # Close notes at 80x24 -> sidebar restores to preferred width, focus returns to cmd_input
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        assert scratchpad.display is False
+        assert sidebar.display is True
+        assert int(sidebar.styles.width.value) == 30
+        assert app.focused is cmd_input
+
+    await store.close()
+
+
+@pytest.mark.asyncio
+async def test_power_mode_drag_and_keyboard_resize_honor_budget_and_settings():
+    """Drag messages and keyboard steps preserve >=40 workbench and persist settings."""
+    from cyguide.ui.widgets.resizer import ResizeHandle
+
+    store = GraphStore(":memory:")
+    await store.initialize()
+    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
+    ws_id = await facade.workspaces.create_workspace("TestWS")
+    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
+
+    app = _make_hermetic_power_app(store, facade, sess_id)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        screen = app.screen
+        sidebar = screen.query_one("#power_sidebar")
+        right_pane = screen.query_one("#power_right_pane")
+        sidebar_resizer = screen.query_one("#sidebar_resizer", ResizeHandle)
+
+        # Keyboard expand at 80x24 clamps to <= 39 so workbench stays >= 40
+        for _ in range(4):
+            await pilot.press("ctrl+]")
+            await pilot.pause()
+        assert int(sidebar.styles.width.value) <= 39
+        assert right_pane.region.width >= 40
+        assert app.settings["power_sidebar_width"] == int(sidebar.styles.width.value)
+
+        # Simulate drag message on scratchpad_resizer after opening notes
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        scratchpad = screen.query_one("#scratchpad_pane")
+        screen.post_message(ResizeHandle.Resized("scratchpad_pane", 28))
+        await pilot.pause()
+        assert int(scratchpad.styles.width.value) == 28
+        assert right_pane.region.width >= 40
+
+        # Step scratchpad wider via keyboard while keeping workbench >= 40
+        await pilot.press("ctrl+alt+[")
+        await pilot.pause()
+        assert int(scratchpad.styles.width.value) == 32
+        assert app.settings["scratchpad_width"] == 32
+        assert right_pane.region.width >= 40
+        assert sidebar_resizer.min_size == 20
+
+    await store.close()
+
+
+@pytest.mark.asyncio
+async def test_power_mode_toggle_priority_and_user_hidden_sidebar_on_widen():
+    """Ctrl+B swaps priority at 80x24; explicit user hide stays hidden on widen."""
+    store = GraphStore(":memory:")
+    await store.initialize()
+    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
+    ws_id = await facade.workspaces.create_workspace("TestWS")
+    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
+
+    app = _make_hermetic_power_app(store, facade, sess_id)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        screen = app.screen
+        sidebar = screen.query_one("#power_sidebar")
+        scratchpad = screen.query_one("#scratchpad_pane")
+        right_pane = screen.query_one("#power_right_pane")
+
+        # Open notes -> sidebar auto-hides
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        assert scratchpad.display is True
+        assert sidebar.display is False
+
+        # Press Ctrl+B -> sidebar opens, notes auto-hide, workbench >= 40
+        await pilot.press("ctrl+b")
+        await pilot.pause()
+        assert sidebar.display is True
+        assert scratchpad.display is False
+        assert right_pane.region.width >= 40
+
+        # Widen to 132x42 -> both restore since neither was explicitly closed by user
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
+        assert sidebar.display is True
+        assert scratchpad.display is True
+
+        # Explicitly hide sidebar with Ctrl+B, narrow to 80x24, widen back -> stays hidden
+        await pilot.press("ctrl+b")
+        await pilot.pause()
+        assert sidebar.display is False
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
+        assert sidebar.display is False
+        assert scratchpad.display is True
+
+    await store.close()
+
+
+@pytest.mark.asyncio
+async def test_power_mode_applies_responsive_layout_on_screen_resume(monkeypatch):
+    """Resuming PowerModeScreen after a resize updates pane layout before async work."""
+    store = GraphStore(":memory:")
+    await store.initialize()
+    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
+    ws_id = await facade.workspaces.create_workspace("TestWS")
+    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
+
+    observed_on_resume: list[tuple[bool, bool]] = []
+    orig_get_session = facade.workspaces.get_session
+
+    async def spy_get_session(sid: str):
+        if len(app.screen_stack) and isinstance(app.screen, PowerModeScreen):
+            observed_on_resume.append(
+                (
+                    app.screen.query_one("#screen_container").display,
+                    app.screen.query_one("#size_warning").display,
+                )
+            )
+        return await orig_get_session(sid)
+
+    monkeypatch.setattr(facade.workspaces, "get_session", spy_get_session)
+
+    app = _make_hermetic_power_app(store, facade, sess_id)
+    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.pause()
+        screen = app.screen
+        assert screen.query_one("#power_sidebar").region.width == 34
+
+        await pilot.resize_terminal(60, 14)
+        await pilot.pause()
+        observed_on_resume.clear()
+        await screen.on_screen_resume()
+        assert observed_on_resume and observed_on_resume[0] == (False, True)
+
+    await store.close()

@@ -85,8 +85,10 @@ A rounded terminal border occupies rectangular cells. Keep outlined button backg
 ## Components
 
 - **Home** gives the next action priority. Offer Learn on first launch and Resume when a real destination exists. Keep counts secondary in one unboxed line.
-- **Catalogue and Learn** put the selected tool and actual lesson content first. When no recipe exists, describe what the learner can still do.
-- **Practice and Power** keep the session, command input and live output visible. Place diagnostics near the affected tool.
+- **Learn and Courses** share [CatalogueScreen](cyguide/ui/screens/catalogue.py) and the [CataloguePreview](cyguide/ui/widgets/panes.py) height budget. Keep search and grouped choices in the sidebar, with the selected row highlighted while searching. Show a brief summary, numbered recipes or a syllabus and one primary action in the preview. Show a green ✓ beside a tool or course only when it has at least one recipe or lesson and all are complete. Keep partial counts in the preview. Reserve full articles for the lesson.
+- **Learning Mode** puts the selected tool and lesson content first. Keep the selected reading in view when the panes resize. When no recipe exists, show the shortcut to Theory. Keep the Tutor model label separate from the AI preference.
+- **Tutor** keeps the conversation above a multiline prompt. Distinguish learner messages from replies with a label and a change in surface tone. Keep model details below the draft and preserve the lesson and draft while expanding or restoring the pane.
+- **Practice and Power** keep the session, command input and live output visible. Place diagnostics near the affected tool. In Practice, group active jobs and closed tabs together. Show the entity total once beside Discovered Entities and align category counts along the right edge. Keep pane focus visible without changing the layout.
 - **Lists** retain each pane’s cursor. Highlight only the focused selection in graphite. Use arrow keys for spatial movement and Tab as an alternative.
 - **Actions** use a quiet outline at rest, a brighter outline on hover and an underline on keyboard focus. Give at most one action primary emphasis. Separate destructive actions and keep their warning colour.
 - **Settings and the command palette** name the current context and show the exit key. Distinguish a configured preference from a service that is actually available.

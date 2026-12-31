@@ -223,6 +223,7 @@ def test_shortcut_hints_are_clear():
     assert "Ctrl+B" in DEFAULT_TUTOR_WELCOME_MARKDOWN
     assert "Ctrl+Alt+B" in DEFAULT_TUTOR_WELCOME_MARKDOWN
     assert "Ctrl+I" in DEFAULT_TUTOR_WELCOME_MARKDOWN
+    assert "F6" in DEFAULT_TUTOR_WELCOME_MARKDOWN
     binding_actions = {
         b[1] if isinstance(b, tuple) else b.action for b in LearningModeScreen.BINDINGS
     }

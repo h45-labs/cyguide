@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/benchmarks/preview.html"
+        ],
+        "createdAt": "2026-12-27T11:00:46.127Z",
+        "reason": "Codex review: all seven scrolling wrappers frame full-width tables. Each th and td already has 12px vertical and 16px horizontal padding."
+      }
+    ]
+  }
+}

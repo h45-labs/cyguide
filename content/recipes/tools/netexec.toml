@@ -1,0 +1,11 @@
+[[recipes]]
+name = "SMB Protocol Discovery & Signing Audit"
+description = "Require SMB packet signing through Windows Group Policy security settings so SMB communications are digitally signed."
+
+[[recipes]]
+name = "Anonymous SMB Share Access Review"
+description = "Disable anonymous share enumeration by enabling null-session access restrictions in Windows security configuration."
+
+[[recipes]]
+name = "Domain password policy"
+description = "Compare the domain’s password and account lockout settings with the approved policy. Which accounts still lack multi-factor authentication?"

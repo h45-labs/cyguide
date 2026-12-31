@@ -490,3 +490,35 @@ def test_recipe_selection_tracks_name_after_catalogue_changes():
     assert "Learn/invalid" not in state["home_opened"]
     service.remember_recipe("example", None)
     assert service.recipe_index("example", recipes) is None
+
+
+def test_recipe_marks_survive_restart_and_are_scoped_by_tool(tmp_path):
+    def dashboard():
+        _, read, save = _make_settings_pair({})
+        return DashboardService(
+            FakeRegistry(), FakeWorkspaceRepo(), read, save, progress_dir=tmp_path
+        )
+
+    first = dashboard()
+    assert first.completed_recipes("alpha") == frozenset()
+    assert first.toggle_recipe_complete("alpha", "Overview")
+    assert first.toggle_recipe_complete("alpha", "Reading")
+    assert first.completed_recipes("beta") == frozenset()
+    second = dashboard()
+    assert second.completed_recipes("alpha") == {"Reading", "Overview"}
+    assert not second.toggle_recipe_complete("alpha", "Overview")
+    assert dashboard().completed_recipes("alpha") == {"Reading"}
+    assert (tmp_path / "recipe-progress.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_broken_recipe_progress_does_not_block_startup_or_get_overwritten(tmp_path):
+    path = tmp_path / "recipe-progress.json"
+    path.write_text("invalid")
+    _, read, save = _make_settings_pair({})
+    service = DashboardService(
+        FakeRegistry(), FakeWorkspaceRepo(), read, save, progress_dir=tmp_path
+    )
+    assert not service.completed_recipes("alpha")
+    with pytest.raises(ValueError):
+        service.toggle_recipe_complete("alpha", "Overview")
+    assert path.read_text() == "invalid"

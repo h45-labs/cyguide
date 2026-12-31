@@ -13,6 +13,7 @@ import shlex
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -273,6 +274,7 @@ class LearningSession:
         workspace_id: Optional[UUID] = None,
         caller: Optional[CallerIdentity] = None,
         course_source: CourseSource | None = None,
+        course_progress_dir: str | Path | None = None,
     ):
         self.caller = caller
         self.store = store
@@ -282,6 +284,7 @@ class LearningSession:
         self.session_id = session_id or uuid4()
         self.workspace_id = workspace_id
         self._course_source: CourseSource | None = course_source
+        self._course_progress_dir: str | Path | None = course_progress_dir
         self._course_book: tuple[UUID, CourseBook] | None = None
 
         # Learning state
@@ -310,7 +313,10 @@ class LearningSession:
             raise RuntimeError("No course source is configured for this session.")
         session_id = self.session_id
         if self._course_book is None or self._course_book[0] != session_id:
-            book = CourseBook(await self._course_source.load())
+            book = CourseBook(
+                await self._course_source.load(),
+                progress_dir=self._course_progress_dir,
+            )
             if session_id != self.session_id:
                 raise ValueError("Learning session changed during course loading")
             self._course_book = (session_id, book)

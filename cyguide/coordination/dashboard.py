@@ -13,8 +13,10 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
+from cyguide.common.recipe_progress import RecipeProgress
 from cyguide.coordination.ether.discovery import learning_tools
 
 logger = logging.getLogger(__name__)
@@ -109,11 +111,20 @@ class DashboardService:
         workspaces: Any,
         settings: Callable[[], dict[str, Any]],
         save_settings: Callable[[dict[str, Any]], Any],
+        *,
+        progress_dir: str | Path | None = None,
     ) -> None:
         self._registry = registry
         self._workspaces = workspaces
         self._settings = settings
         self._save_settings = save_settings
+        self._progress = RecipeProgress(progress_dir)
+
+    def completed_recipes(self, tool: str) -> frozenset[str]:
+        return self._progress.completed(tool)
+
+    def toggle_recipe_complete(self, tool: str, name: str) -> bool:
+        return self._progress.toggle(tool, name)
 
     def _read_settings(self) -> dict[str, Any]:
         try:

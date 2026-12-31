@@ -1,0 +1,11 @@
+[[recipes]]
+name = "Parameterized SQL queries"
+description = "Review how a query handles user input. Replace string concatenation with bound parameters for data values."
+
+[[recipes]]
+name = "Database parameter binding"
+description = "Review any raw SQL used alongside the application’s database library. Are data values bound consistently in those queries too?"
+
+[[recipes]]
+name = "Database account privileges"
+description = "Compare each application account’s permissions with the operations it needs. Document any unnecessary access to unrelated schemas or administrative functions."

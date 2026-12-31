@@ -1,0 +1,19 @@
+[[recipes]]
+name = "Standard Directory Discovery"
+description = "Disable directory listings, require authentication on private routes, and monitor for high-volume probing with a web application firewall."
+
+[[recipes]]
+name = "Virtual host routing"
+description = "Review the default virtual host. Which site would receive a request with an unknown host name? Make sure the fallback cannot expose an internal site."
+
+[[recipes]]
+name = "Hidden Parameter Discovery"
+description = "Remove testing and debug parameters before production deployment and validate incoming query parameters against an allowlist."
+
+[[recipes]]
+name = "Backup & Configuration File Exposure"
+description = "Keep backup files out of the webroot and configure web server rules to block access to hidden files and directories outside required paths such as .well-known."
+
+[[recipes]]
+name = "Rate-Limiting and Anomaly Detection for Probing"
+description = "Pair fixed-threshold rate limiting with behavioral anomaly detection to identify slow or distributed automated probing."

@@ -48,11 +48,13 @@ Homepage = "https://github.com/h45-labs/cyguide"
 Repository = "https://github.com/h45-labs/cyguide"
 Issues = "https://github.com/h45-labs/cyguide/issues"
 
-[tool.setuptools.packages.find]
-include = ["cyguide*"]
+[tool.setuptools.package-dir]
+cyguide = "cyguide"
+"cyguide.content.recipes" = "content/recipes"
 
 [tool.setuptools.package-data]
 cyguide = ["ui/style.css"]
+"cyguide.content.recipes" = ["*.toml", "tools/*.toml"]
 
 [project.scripts]
 cyg = "cyguide.cli:main"

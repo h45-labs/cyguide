@@ -1,0 +1,11 @@
+[[recipes]]
+name = "Domain Registrar & Ownership Lookup"
+description = "Review the registration record for a domain you manage. Who controls renewals, and does the registrar account show the expected transfer lock?"
+
+[[recipes]]
+name = "Regional Internet Registry (RIR) Netblock Query"
+description = "Keep abuse and point-of-contact details accurate in regional internet registry records so incident notifications reach the right team."
+
+[[recipes]]
+name = "Direct ARIN / RIPE Host Query"
+description = "Keep organization and contact records synchronized across every regional internet registry where your infrastructure operates."

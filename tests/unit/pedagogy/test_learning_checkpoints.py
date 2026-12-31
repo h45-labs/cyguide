@@ -254,14 +254,14 @@ async def test_learning_ui_checkpoint_flow(tmp_path):
         assert save_btn is not None
         assert load_btn is not None
         assert reset_btn is not None
-        assert str(save_btn.label) in ("⤓", "⤓ SAVE")
-        assert str(load_btn.label) in ("⤒", "⤒ LOAD")
-        assert str(reset_btn.label) in ("↻", "↻ RESET")
+        assert str(save_btn.label) in ("^S", "SAVE")
+        assert str(load_btn.label) in ("^O", "LOAD")
+        assert str(reset_btn.label) in ("↻", "RESET")
         assert save_btn.tooltip is None
         assert load_btn.tooltip is None
         assert reset_btn.tooltip is None
 
-        # Verify responsive behavior: wide pane expands labels, standard pane shows SAVE/LOAD, narrow pane keeps icons
+        # Verify responsive behavior: wide pane expands labels, standard pane shows SAVE/LOAD, narrow pane uses shortcuts
         screen._sync_sidebar_responsive_layout(50)
         assert "SAVE" in str(save_btn.label)
         assert "LOAD" in str(load_btn.label)
@@ -270,11 +270,11 @@ async def test_learning_ui_checkpoint_flow(tmp_path):
         screen._sync_sidebar_responsive_layout(32)
         assert "SAVE" in str(save_btn.label)
         assert "LOAD" in str(load_btn.label)
-        assert str(reset_btn.label) == "↻"
+        assert str(reset_btn.label) == "RESET"
 
         screen._sync_sidebar_responsive_layout(22)
-        assert str(save_btn.label) == "⤓"
-        assert str(load_btn.label) == "⤒"
+        assert str(save_btn.label) == "^S"
+        assert str(load_btn.label) == "^O"
         assert str(reset_btn.label) == "↻"
 
         # 1b. Verify welcome text is in raw output terminal, and explanation_text has tutor prompt
@@ -475,7 +475,7 @@ async def test_learning_screen_reset_session_shortcut():
         assert screen.session.notes == ""
         assert screen.query_one("#learning_scratchpad_textarea").text == ""
         r = screen.query_one("#explanation_text").render()
-        assert "AI Copilot Tutor Ready" in r._renderable.markup
+        assert "Lesson help" in r._renderable.markup
 
 
 @pytest.mark.asyncio

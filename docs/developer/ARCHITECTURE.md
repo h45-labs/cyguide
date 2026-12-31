@@ -25,13 +25,23 @@ The following map shows the current paths through the application.
 4. The interface displays streamed output and a terminal result. A successful operation can yield no structured findings. [Invocation tests](../../tests/integration/test_invocation_contract.py) cover both modes using synthetic tools.
 5. Personal practice may retain notes, events and graph data. Use a lab checkpoint to restore learning state or a session export to inspect stored observations.
 
+### Tool recipes
+
+The CLI loads [bundled recipe cards](../../content/README.md#tool-recipes-in-learn) once at launch. The Learn catalogue searches their titles and displays counts. Learning Mode renders the same cards in the Recipes tab. The cards contain only a name and a description. Selecting one scrolls to its text without touching the workflow recipe index, flags or execution session. Existing workflow recipes supplied by a manifest take precedence for that tool.
+
+The Learn preview and recipe list read completion marks through `DashboardService`. [RecipeProgress](../../cyguide/common/recipe_progress.py) stores tool and recipe names in the local data directory. Marks change only when the learner toggles them. In-memory apps keep marks in memory.
+
 ### Local courses
 
-`CourseSource` ([`cyguide/pedagogy/courses.py`](../../cyguide/pedagogy/courses.py)) is an optional protocol passed to `CyGuideApp` and `LearningSession`. `LearningSession.open_courses()` loads `Provider`, `Course`, and plain-text `Lesson` models on demand into an in-memory `CourseBook`, retaining per-provider course and per-course lesson reading positions for the active session.
+`CourseSource` ([`cyguide/pedagogy/courses.py`](../../cyguide/pedagogy/courses.py)) is an optional protocol passed to `CyGuideApp` and `LearningSession`. `LearningSession.open_courses()` loads `Provider`, `Course`, and plain-text `Lesson` models on demand into a `CourseBook`. CyGuide saves the last lesson and explicit completion marks by provider, course and lesson ID in the local data directory. In-memory runs keep this state in memory.
 
-[`CourseScreen`](../../cyguide/ui/screens/courses.py) renders lessons from the loaded `CourseBook` with keyboard navigation (**←/→** between lessons, **C** to cycle courses, **P** to cycle providers, **Esc** to return to the tool browser). Tool identifiers on lessons are informational. Reading works without recipes and never launches tools. Data loading stays outside widgets.
+[`CourseBrowserScreen`](../../cyguide/ui/screens/course_browser.py) shares [the two-pane catalogue](../../cyguide/ui/screens/catalogue.py) with Learn. Browsing a syllabus leaves the reading position unchanged. Providers can supply a short course description. The preview falls back to the opening line of the first lesson.
 
-A normal installation has no configured `CourseSource`. Local JSON course fixtures under [tests](../../tests/fixtures/courses/) exercise [course navigation and isolation](../../tests/integration/test_provider_lessons.py). They stay outside the wheel and do not define a public import format.
+[`LearningModeScreen`](../../cyguide/ui/screens/learning.py) renders lessons from the loaded `CourseBook` alongside the AI Tutor and Notes, using **`↑/↓`** and **`Enter`** to switch lessons, **`M`** to toggle completion, and **`Esc`** to return to Courses. Tool identifiers on lessons are informational. Reading works without recipes and never launches tools. Data loading stays outside widgets.
+
+The normal `cyg` launch supplies [BundledStudySource](../../cyguide/pedagogy/study.py). It reads the [offline study exercises](../../content/README.md) on demand in a worker thread. Setuptools maps the data directory into `cyguide/content/recipes/` in the wheel. Each file becomes one plain-text lesson. Tool metadata and command arguments stay outside this format.
+
+Embedded callers can supply their own source or omit it to hide Courses. The [JSON fixtures](../../tests/fixtures/courses/) exercise [provider isolation](../../tests/integration/test_provider_lessons.py) and stay outside the wheel.
 
 ### State and privacy
 

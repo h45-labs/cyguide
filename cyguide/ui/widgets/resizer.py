@@ -181,7 +181,8 @@ class ResizeHandle(Widget):
         self._start_width: int = 0
 
     def render(self) -> Text:
-        return Text(self.char, style="bold")
+        height = max(1, self.size.height or 1)
+        return Text("\n".join([self.char] * height))
 
     def _get_target_widget(self) -> Optional[Widget]:
         try:
@@ -267,8 +268,11 @@ class ResizeHandle(Widget):
             except Exception:
                 final_width = int(target.region.width) if target.region.width > 0 else self.min_size
 
-            if self.setting_key and hasattr(self.app, "save_settings"):
-                self.app.save_settings({self.setting_key: final_width})
+            if self.setting_key:
+                if hasattr(self.app, "save_settings"):
+                    self.app.save_settings({self.setting_key: final_width})
+                elif hasattr(self.app, "settings") and isinstance(self.app.settings, dict):
+                    self.app.settings[self.setting_key] = final_width
             self.post_message(self.Resized(self.target_id, final_width))
         event.stop()
 
@@ -294,8 +298,11 @@ class ResizeHandle(Widget):
         target.add_class("-fast-stepping")
         target.styles.width = new_width
 
-        if self.setting_key and hasattr(self.app, "save_settings"):
-            self.app.save_settings({self.setting_key: new_width})
+        if self.setting_key:
+            if hasattr(self.app, "save_settings"):
+                self.app.save_settings({self.setting_key: new_width})
+            elif hasattr(self.app, "settings") and isinstance(self.app.settings, dict):
+                self.app.settings[self.setting_key] = new_width
 
         self.post_message(self.Resized(self.target_id, new_width))
 

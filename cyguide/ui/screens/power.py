@@ -16,6 +16,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
 from textual.screen import Screen
+from textual.widget import Widget
 from textual.widgets import (
     Input,
     Label,
@@ -32,15 +33,21 @@ from cyguide.coordination.ether.execution import power_action
 from cyguide.coordination.power_facade import send_desktop_notification
 from cyguide.coordination.session import display_command
 from cyguide.paths import get_default_exports_dir, get_default_reports_dir
-from cyguide.ui.dialogs import RenameDialog
-from cyguide.ui.widgets.markdown import render_markdown
+from cyguide.ui.widgets.controls import InlineRename
 from cyguide.ui.widgets.power import CommandPalette, EntityBrowser, JobQueue
-from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS, ResizeHandle
+from cyguide.ui.widgets.resizer import (
+    DEFAULT_MIN_CENTER_WIDTH,
+    SIDEBAR_BINDINGS,
+    PaneSpec,
+    ResizeHandle,
+    resolve_two_pane_layout,
+)
 
 
 class PowerModeScreen(Screen):
     """The advanced operator workspace."""
 
+    AUTO_FOCUS = "#command_input"
     ALLOW_SELECT = False
 
     BINDINGS = [
@@ -57,7 +64,7 @@ class PowerModeScreen(Screen):
         Binding("ctrl+g", "toggle_global_graph", "Toggle Global Graph"),
         Binding("ctrl+pageup", "prev_tab", "Prev Tab"),
         Binding("ctrl+pagedown", "next_tab", "Next Tab"),
-        Binding("f2", "rename_entity", "Set Alias / Name"),
+        Binding("f2", "rename_entity", "Rename"),
         *SIDEBAR_BINDINGS,
         Binding("ctrl+alt+[", "expand_scratchpad", "Expand Scratchpad", show=False, priority=True),
         Binding(
@@ -130,6 +137,12 @@ class PowerModeScreen(Screen):
         self._live_update_task: Optional[asyncio.Task] = None
         self._pending_live_update_session_id: Optional[str] = None
         self._pending_log_chunks: Dict[RichLog, List[str]] = {}
+        self._preferred_sidebar_width: int = 34
+        self._preferred_scratchpad_width: int = 38
+        self._sidebar_user_visible: bool = True
+        self._scratchpad_user_visible: bool = False
+        self._responsive_priority: str = "primary"
+        self._last_reachable_focus_id: Optional[str] = None
 
     @property
     def scratchpad_file(self) -> str:
@@ -156,7 +169,7 @@ class PowerModeScreen(Screen):
             yield ResizeHandle(
                 target_id="power_sidebar",
                 side="left",
-                min_size=16,
+                min_size=20,
                 max_size=70,
                 setting_key="power_sidebar_width",
                 id="sidebar_resizer",
@@ -193,35 +206,178 @@ class PowerModeScreen(Screen):
                 )
 
         yield Static(
-            "Terminal window too small (minimum 75x15).\nPlease resize your terminal or press [Esc] for Dashboard.",
+            "Terminal window too small (minimum 75x15).\nResize the terminal or press Esc to return to Practice.",
             id="size_warning",
             classes="hidden",
         )
 
-    async def on_resize(self, event: events.Resize) -> None:
-        is_too_small = event.size.width < 75 or event.size.height < 15
+    @staticmethod
+    def _can_reach(widget: Widget | None) -> bool:
+        return bool(
+            widget is not None
+            and widget.is_mounted
+            and widget.focusable
+            and all(
+                node.display and not node.has_class("hidden") and not node.has_class("collapsed")
+                for node in widget.ancestors_with_self
+            )
+        )
+
+    def _ensure_visible_focus(self) -> None:
+        """Preserve reachable focus across resizes; recover only when focus is lost or hidden."""
+        if not self.is_mounted:
+            return
+        if self._can_reach(self.focused):
+            if self.focused and self.focused.id:
+                self._last_reachable_focus_id = self.focused.id
+            return
+        try:
+            container = self.query_one("#screen_container")
+            if not container.display or container.has_class("hidden"):
+                self.set_focus(None)
+                return
+        except Exception:
+            return
+
+        candidates: List[str] = []
+        if self._last_reachable_focus_id:
+            candidates.append(f"#{self._last_reachable_focus_id}")
+        candidates.extend(
+            [
+                "#command_input",
+                "#scratchpad_textarea",
+                "#entity_search_input",
+                "#power_job_list",
+                "#entity_browser",
+            ]
+        )
+        for selector in candidates:
+            try:
+                candidate = self.query_one(selector)
+            except Exception:
+                continue
+            if self._can_reach(candidate):
+                candidate.focus()
+                if candidate.id:
+                    self._last_reachable_focus_id = candidate.id
+                return
+
+    def _apply_responsive_pane_layout(
+        self, screen_width: int | None = None, screen_height: int | None = None
+    ) -> None:
+        """Apply shared two-pane responsive layout preserving >=40-col center workbench."""
+        try:
+            width = (
+                int(screen_width)
+                if screen_width is not None
+                else (self.size.width or self.app.size.width)
+            )
+            height = (
+                int(screen_height)
+                if screen_height is not None
+                else (self.size.height or self.app.size.height)
+            )
+        except Exception:
+            return
+        if width <= 0 or height <= 0:
+            return
+
+        is_too_small = width < 75 or height < 15
         try:
             container = self.query_one("#screen_container")
             warning = self.query_one("#size_warning")
+        except Exception:
+            return
 
-            if is_too_small:
-                container.add_class("hidden")
-                warning.remove_class("hidden")
-            else:
-                container.remove_class("hidden")
-                warning.add_class("hidden")
-                try:
-                    palette = self.query_one("#command_palette", CommandPalette)
-                    palette.scroll_to(y=0, animate=False)
-                except Exception:
-                    pass
-                cmd_input = self.query_one("#command_input", Input)
-                if cmd_input and not self.query_one("#power_job_list").has_focus:
-                    cmd_input.focus()
+        container.set_class(is_too_small, "hidden")
+        container.display = not is_too_small
+        warning.set_class(not is_too_small, "hidden")
+        warning.display = is_too_small
+
+        if is_too_small:
+            self._ensure_visible_focus()
+            return
+
+        decision = resolve_two_pane_layout(
+            width,
+            primary=PaneSpec(
+                preferred_width=self._preferred_sidebar_width,
+                min_width=20,
+                max_width=70,
+                user_visible=self._sidebar_user_visible,
+                resizer_width=1,
+            ),
+            secondary=PaneSpec(
+                preferred_width=self._preferred_scratchpad_width,
+                min_width=20,
+                max_width=70,
+                user_visible=self._scratchpad_user_visible,
+                resizer_width=1,
+            ),
+            min_center_width=DEFAULT_MIN_CENTER_WIDTH,
+            priority=self._responsive_priority,
+        )
+
+        for pane_id, handle_id, hidden_class, layout in (
+            ("power_sidebar", "sidebar_resizer", "collapsed", decision.primary),
+            ("scratchpad_pane", "scratchpad_resizer", "hidden", decision.secondary),
+        ):
+            try:
+                pane = self.query_one(f"#{pane_id}")
+                handle = self.query_one(f"#{handle_id}")
+            except Exception:
+                continue
+            pane.set_class(not layout.visible, hidden_class)
+            pane.display = layout.visible
+            handle.set_class(not layout.visible, "hidden")
+            handle.display = layout.visible
+            if layout.visible:
+                pane.styles.width = layout.width
+
+        if decision.primary.visible and decision.secondary.visible:
+            self._responsive_priority = "primary"
+
+        try:
+            palette = self.query_one("#command_palette", CommandPalette)
+            palette.scroll_to(y=0, animate=False)
         except Exception:
             pass
 
+        self._ensure_visible_focus()
+
+    async def on_resize(self, event: events.Resize) -> None:
+        if self._scratchpad_user_visible and self._is_scratchpad_focused():
+            self._responsive_priority = "secondary"
+        self._apply_responsive_pane_layout(event.size.width, event.size.height)
+
+    def on_resize_handle_resized(self, event: ResizeHandle.Resized) -> None:
+        """Handle dynamic pane resizing from drag handle or keyboard step."""
+        if event.target_id == "power_sidebar":
+            self._preferred_sidebar_width = max(20, min(70, int(event.new_size)))
+            self._responsive_priority = "primary"
+        elif event.target_id == "scratchpad_pane":
+            self._preferred_scratchpad_width = max(20, min(70, int(event.new_size)))
+            self._responsive_priority = "secondary"
+        self._apply_responsive_pane_layout()
+
     async def on_mount(self) -> None:
+        # Restore persistent pane widths before layout
+        if hasattr(self.app, "settings") and self.app.settings:
+            saved_sb = self.app.settings.get("power_sidebar_width")
+            if saved_sb:
+                try:
+                    self._preferred_sidebar_width = max(20, min(70, int(saved_sb)))
+                except Exception:
+                    pass
+            saved_sp = self.app.settings.get("scratchpad_width")
+            if saved_sp:
+                try:
+                    self._preferred_scratchpad_width = max(20, min(70, int(saved_sp)))
+                except Exception:
+                    pass
+
+        self._apply_responsive_pane_layout()
+
         self.active_session_id = getattr(self.app, "selected_session_id", None)
         if not self.active_session_id:
             self.notify("No active session found. Returning to dashboard.", severity="error")
@@ -231,21 +387,6 @@ class PowerModeScreen(Screen):
                 except Exception:
                     pass
             return
-
-        # Restore persistent pane widths
-        if hasattr(self.app, "settings") and self.app.settings:
-            saved_sb = self.app.settings.get("power_sidebar_width")
-            if saved_sb:
-                try:
-                    self.query_one("#power_sidebar").styles.width = int(saved_sb)
-                except Exception:
-                    pass
-            saved_sp = self.app.settings.get("scratchpad_width")
-            if saved_sp:
-                try:
-                    self.query_one("#scratchpad_pane").styles.width = int(saved_sp)
-                except Exception:
-                    pass
 
         if hasattr(self.app, "power_facade"):
             self.app.power_facade.on_job_status_change(self._handle_job_status_change)
@@ -321,6 +462,7 @@ class PowerModeScreen(Screen):
 
     async def on_screen_resume(self) -> None:
         """Triggered when the screen is resumed (switched back to)."""
+        self._apply_responsive_pane_layout()
         target_id = self.app.selected_session_id or self.active_session_id
         if not target_id:
             self.app.switch_screen("dashboard")
@@ -525,33 +667,20 @@ class PowerModeScreen(Screen):
             return
 
         if self.terminal_count == 0 and not any(p.id == "tab_guide" for p in tabs.query(TabPane)):
-            guide_md = (
-                "# ◆ OPERATOR WORKSPACE GUIDE\n\n"
-                "Welcome to the CyGuide Power Mode live operator environment.\n\n"
-                "### Quick Start\n"
-                "* Select a target from the **Entity Browser** on the left or type directly in the **Command Palette** below.\n"
-                "* Launch a security tool command (e.g. `nmap -sV 192.168.1.1` or `whois example.com`) and press **Enter**.\n"
-                "* Output streams in a dedicated tab with live telemetry and automatic entity graph discovery.\n\n"
-                "### Keyboard Shortcuts & Hidden Features\n"
-                "* **`Alt+[` / `Alt+]` (or `Alt+{` / `Alt+}`)**: Shrink and expand sidebar width (or Scratchpad width when focused).\n"
-                "* **`Ctrl+N`**: Toggle the Markdown **Scratchpad** (persistent operator notes docked on the right).\n"
-                "* **`Ctrl+B`**: Toggle sidebar visibility (Entity Browser and Job Queue).\n"
-                "* **`Ctrl+T` / `Ctrl+W`**: Open a new terminal tab / Close active terminal tab.\n"
-                "* **`Ctrl+Left` / `Ctrl+Right` (or `Ctrl+PageUp` / `PageDown`)**: Switch between active terminal tabs.\n"
-                "* **`!` prefix or `Ctrl+L`**: Execute raw shell commands (`!ls -la` or lock into shell mode with tab completion).\n"
-                "* **`Shift+Enter` / `Alt+Enter` / `Ctrl+J`**: Launch command into a new terminal tab.\n"
-                "* **`Ctrl+K`**: Kill / terminate the currently running tool job (`SIGTERM`).\n"
-                "* **`Ctrl+Y`**: Copy active terminal output to clipboard (`Ctrl+C` copies active mouse selection).\n"
-                "* **`Ctrl+E`**: Export full session markdown report and database archive.\n"
-                "* **`F1` / `?` / `help`**: Open full Keyboard Shortcuts & Hotkeys cheatsheet.\n"
-                "* **`Esc`**: Return to Dashboard.\n"
-            )
+            guide = Text("Type a command below to start. Output opens in a tab.\n")
+            for key, action in (
+                ("Ctrl+N", "Open notes"),
+                ("F3", "View session variables"),
+                ("F1", "Show shortcuts"),
+            ):
+                guide.append(f"\n{key:<8}", style="bold")
+                guide.append(action)
             from textual.containers import VerticalScroll
 
             guide_pane = TabPane(
                 "◆ GUIDE",
                 VerticalScroll(
-                    Static(render_markdown(guide_md), id="power_guide_text", classes="selectable"),
+                    Static(guide, id="power_guide_text", classes="selectable"),
                     id="power_guide_scroll",
                 ),
                 id="tab_guide",
@@ -575,31 +704,39 @@ class PowerModeScreen(Screen):
         try:
             if is_closed:
                 status_suffix = " [dim #64748b]⊘ ARCHIVED[/]"
-                badge_len = len(" ⊘ ARCHIVED")
+                plain_suffix = " ⊘ ARCHIVED"
+                compact_suffix = " [dim #64748b]⊘[/]"
+                compact_plain = " ⊘"
             elif running_cnt > 0:
                 status_suffix = f" [bold #34d399]● {running_cnt} RUNNING[/]"
-                badge_len = len(f" ● {running_cnt} RUNNING")
+                plain_suffix = f" ● {running_cnt} RUNNING"
+                compact_suffix = f" [bold #34d399]● {running_cnt}[/]"
+                compact_plain = f" ● {running_cnt}"
             else:
                 status_suffix = " [dim #38bdf8]▪ IDLE[/]"
-                badge_len = len(" ▪ IDLE")
+                plain_suffix = " ▪ IDLE"
+                compact_suffix = " [dim #38bdf8]▪[/]"
+                compact_plain = " ▪"
 
-            # In a 34-column sidebar, usable text width is ~30 characters.
+            sidebar = self.query_one("#power_sidebar")
+            sidebar_width = sidebar.content_region.width or (
+                int(sidebar.styles.width.value)
+                if sidebar.styles.width and sidebar.styles.width.value is not None
+                else 34
+            )
+            usable_width = max(20, sidebar_width - 2)
+
             sess_name = ctx.session_name
-            if sess_name.lower().startswith("session"):
-                base_title = f"◆ {sess_name}"
-            else:
-                base_title = f"◆ SESSION: {sess_name}"
+            base_title = f"◆ {sess_name}"
 
-            if len(base_title) + badge_len > 29:
-                # Use compact status badge so it never truncates mid-text
-                if is_closed:
-                    status_suffix = " [dim #64748b]⊘[/]"
-                elif running_cnt > 0:
-                    status_suffix = f" [bold #34d399]● {running_cnt}[/]"
-                else:
-                    status_suffix = " [dim #38bdf8]▪[/]"
+            if len(base_title) + len(plain_suffix) > usable_width:
+                status_suffix = compact_suffix
+                plain_suffix = compact_plain
+                max_title = max(4, usable_width - len(plain_suffix))
+                if len(base_title) > max_title:
+                    base_title = base_title[: max_title - 1].rstrip() + "…"
 
-            self.query_one("#session_label", Label).update(f"{base_title}{status_suffix}")
+            self.query_one("#session_label", Label).update(f"{escape(base_title)}{status_suffix}")
         except NoMatches:
             pass
 
@@ -646,16 +783,7 @@ class PowerModeScreen(Screen):
             cmd_input.placeholder = (
                 "Enter tool command or ! <shell command>... (e.g., nmap -sV $IP)"
             )
-        try:
-            scratchpad = self.query_one("#scratchpad_textarea", TextArea)
-            browser = self.query_one("#entity_browser")
-            if not (
-                scratchpad.has_focus
-                or browser.has_focus
-                or self.query_one("#power_job_list").has_focus
-            ):
-                cmd_input.focus()
-        except NoMatches:
+        if self.focused is None or not self.focused.is_mounted or not self.focused.display:
             cmd_input.focus()
 
     async def handle_live_update_batch(self, session_id: str, findings: List[Any]) -> None:
@@ -1040,57 +1168,22 @@ class PowerModeScreen(Screen):
 
     def action_toggle_sidebar(self) -> None:
         sidebar = self.query_one("#power_sidebar")
-        resizer = None
-        try:
-            resizer = self.query_one("#sidebar_resizer")
-        except Exception:
-            pass
-
-        is_collapsing = not sidebar.has_class("collapsed")
-        target_w = getattr(self, "_saved_sidebar_width", 34)
-        if not is_collapsing:
-            if hasattr(self.app, "settings"):
-                target_w = self.app.settings.get("power_sidebar_width", target_w)
+        is_opening = sidebar.has_class("collapsed") or not sidebar.display
+        if is_opening:
+            self._sidebar_user_visible = True
+            self._responsive_priority = "primary"
         else:
-            curr_val = getattr(sidebar.styles.width, "value", None)
-            if curr_val and curr_val > 0:
-                self._saved_sidebar_width = int(curr_val)
+            self._sidebar_user_visible = False
+            if self._scratchpad_user_visible:
+                self._responsive_priority = "secondary"
 
-        is_animating = getattr(self.app, "animations_enabled", False)
-        if is_animating:
-            if is_collapsing:
-                curr_w = int(sidebar.region.width or target_w)
-                sidebar.styles.width = curr_w
-                if resizer:
-                    resizer.add_class("hidden")
-
-                def _on_power_collapse_complete() -> None:
-                    sidebar.add_class("collapsed")
-
-                sidebar.styles.animate(
-                    "width",
-                    value=0,
-                    duration=0.2,
-                    easing="in_out_cubic",
-                    on_complete=_on_power_collapse_complete,
-                )
-            else:
-                sidebar.remove_class("collapsed")
-                sidebar.styles.width = 0
-                if resizer:
-                    resizer.remove_class("hidden")
-                sidebar.styles.animate(
-                    "width",
-                    value=target_w,
-                    duration=0.2,
-                    easing="in_out_cubic",
-                )
-        else:
-            sidebar.set_class(is_collapsing, "collapsed")
-            sidebar.display = not is_collapsing
-            if resizer:
-                resizer.set_class(is_collapsing, "hidden")
-                resizer.display = not is_collapsing
+        self._apply_responsive_pane_layout()
+        if is_opening and sidebar.has_class("collapsed"):
+            self.notify(
+                "Terminal too narrow to show Sidebar while keeping workbench >= 40 cols.",
+                title="Layout",
+                timeout=2.5,
+            )
         self.refresh(layout=True)
 
     def action_nav_dashboard(self) -> None:
@@ -1392,29 +1485,65 @@ class PowerModeScreen(Screen):
             pass
 
     async def action_rename_entity(self) -> None:
-        if not self.selected_node_id or not self.active_session_id:
-            self.notify(
-                "Select an entity node in the browser first (Enter/Click) to set an alias.",
-                severity="warning",
-            )
+        session_id = self.active_session_id
+        browser = self.query_one("#entity_browser", EntityBrowser)
+        owner = self.focused
+        if not session_id or not owner or isinstance(owner, InlineRename):
             return
-        node = await self.app.workspaces.get_node(self.active_session_id, self.selected_node_id)
-        if not node:
+        repo = self.app.workspaces
+        session = await repo.get_session(session_id)
+        if not session:
             return
-        pik = json.loads(node.get("pik_json", "{}"))
-        data = json.loads(node.get("data_json", "{}"))
-        current_alias = data.get("alias") or data.get("hostname") or pik.get("ip") or ""
+        if session.get("status") == "CLOSED":
+            self.notify("Reopen this session before editing names.", severity="warning")
+            return
+        if browser.has_focus:
+            cursor = browser.cursor_node
+            node_id = cursor.data.get("id") if cursor and cursor.data else None
+            if not node_id:
+                return
+            node = await repo.get_node(session_id, node_id)
+            if not node or browser.cursor_node is not cursor:
+                return
+            data = json.loads(node.get("data_json", "{}"))
+            pik = json.loads(node.get("pik_json", "{}"))
+            name = data.get("alias") or data.get("hostname") or pik.get("ip") or ""
 
-        async def handle_alias(new_alias: str) -> None:
-            if new_alias:
-                await self.app.workspaces.set_entity_alias(
-                    self.active_session_id, self.selected_node_id, new_alias
-                )
-                self.notify(f"Entity alias updated to: {new_alias}")
+            def entity_anchor():
+                if browser.cursor_node is not cursor:
+                    return None
+                label = browser.cursor_label_region()
+                if not label:
+                    return None
+                bounds = browser.scrollable_content_region
+                x = max(0, label.x - browser.scroll_offset.x)
+                y = label.y - browser.scroll_offset.y
+                if not 0 <= y < bounds.height or x >= bounds.width:
+                    return None
+                return bounds.shrink((y, 0, bounds.height - y - 1, x))
+
+            async def save_alias(value: str) -> None:
+                await repo.set_entity_alias(session_id, node_id, value)
                 self._force_tree_refresh = True
                 await self.refresh_ui()
 
-        self.app.push_screen(RenameDialog("Set Entity Alias / Name", current_alias), handle_alias)
+            await self.mount(InlineRename(owner, name, entity_anchor, save_alias))
+        else:
+            if not self.query_one("#power_sidebar").display:
+                self.action_toggle_sidebar()
+
+            async def save_session(value: str) -> None:
+                await repo.rename_session(session_id, value)
+                await self.refresh_ui()
+
+            label = self.query_one("#session_label")
+
+            def session_anchor():
+                return label.content_region.shrink((0, 0, 0, 2))
+
+            self.call_after_refresh(
+                self.mount, InlineRename(owner, session["name"], session_anchor, save_session)
+            )
 
     def _is_scratchpad_focused(self) -> bool:
         try:
@@ -1432,46 +1561,14 @@ class PowerModeScreen(Screen):
     def _shrink_power_sidebar(self) -> None:
         """Shrink left power sidebar width."""
         try:
-            pane = self.query_one("#power_sidebar")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 34)
-            )
-            new_w = max(20, curr - 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            if hasattr(self.app, "settings"):
-                self.app.settings["power_sidebar_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"power_sidebar_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
+            self.query_one("#sidebar_resizer", ResizeHandle).step(-4)
         except Exception:
             pass
 
     def _expand_power_sidebar(self) -> None:
         """Expand left power sidebar width."""
         try:
-            pane = self.query_one("#power_sidebar")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 34)
-            )
-            new_w = min(80, curr + 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            if hasattr(self.app, "settings"):
-                self.app.settings["power_sidebar_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"power_sidebar_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
+            self.query_one("#sidebar_resizer", ResizeHandle).step(4)
         except Exception:
             pass
 
@@ -1479,34 +1576,14 @@ class PowerModeScreen(Screen):
         """Expand right scratchpad sidebar width on Ctrl+Alt+[."""
         try:
             pane = self.query_one("#scratchpad_pane")
-            resizer = None
-            try:
-                resizer = self.query_one("#scratchpad_resizer")
-            except Exception:
-                pass
             if pane.has_class("hidden") or not pane.display:
-                self._load_scratchpad()
-                pane.remove_class("hidden")
-                pane.display = True
-                if resizer:
-                    resizer.remove_class("hidden")
-                    resizer.display = True
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 32)
-            )
-            new_w = min(70, curr + 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            if hasattr(self.app, "settings"):
-                self.app.settings["scratchpad_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"scratchpad_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
+                if not getattr(self, "_scratchpad_loaded", False):
+                    self._load_scratchpad()
+                self._scratchpad_user_visible = True
+                self._responsive_priority = "secondary"
+                self._apply_responsive_pane_layout()
+            if pane.display and not pane.has_class("hidden"):
+                self.query_one("#scratchpad_resizer", ResizeHandle).step(4)
         except Exception:
             pass
 
@@ -1516,22 +1593,7 @@ class PowerModeScreen(Screen):
             pane = self.query_one("#scratchpad_pane")
             if pane.has_class("hidden") or not pane.display:
                 return
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 32)
-            )
-            new_w = max(20, curr - 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            if hasattr(self.app, "settings"):
-                self.app.settings["scratchpad_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"scratchpad_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
+            self.query_one("#scratchpad_resizer", ResizeHandle).step(-4)
         except Exception:
             pass
 
@@ -1644,28 +1706,32 @@ class PowerModeScreen(Screen):
         self._last_scratchpad_toggle_time = now
 
         pane = self.query_one("#scratchpad_pane")
-        try:
-            resizer = self.query_one("#scratchpad_resizer")
-        except Exception:
-            resizer = None
-
         if pane.has_class("hidden") or not pane.display:
             if not getattr(self, "_scratchpad_loaded", False):
                 self._load_scratchpad()
-            pane.remove_class("hidden")
-            pane.display = True
-            if resizer:
-                resizer.remove_class("hidden")
-                resizer.display = True
-            self.query_one("#scratchpad_textarea", TextArea).focus()
+            self._scratchpad_user_visible = True
+            self._responsive_priority = "secondary"
+            self._apply_responsive_pane_layout()
+            if pane.display and not pane.has_class("hidden"):
+                self.query_one("#scratchpad_textarea", TextArea).focus()
+            else:
+                self.notify(
+                    "Terminal too narrow to show Scratchpad while keeping workbench >= 40 cols.",
+                    title="Layout",
+                    timeout=2.5,
+                )
         else:
             self._save_scratchpad(immediate=True)
-            pane.add_class("hidden")
-            pane.display = False
-            if resizer:
-                resizer.add_class("hidden")
-                resizer.display = False
-            self.query_one("#command_input", Input).focus()
+            self._scratchpad_user_visible = False
+            if self._sidebar_user_visible:
+                self._responsive_priority = "primary"
+            self._apply_responsive_pane_layout()
+            try:
+                cmd_input = self.query_one("#command_input", Input)
+                if self._can_reach(cmd_input):
+                    cmd_input.focus()
+            except Exception:
+                pass
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         if event.text_area.id == "scratchpad_textarea":

@@ -16,6 +16,7 @@ async def test_tab_order_visits_only_usable_controls(launched_app):
         # Empty state: no resume, no recent list, no view_all, no running badge.
         expected_empty = [
             "home_learn_btn",
+            "home_courses_btn",
             "home_practice_btn",
             "home_recipes_list",
             "home_browse_all_btn",
@@ -52,6 +53,7 @@ async def test_tab_order_visits_only_usable_controls(launched_app):
             "home_running_badge",
             "home_resume_btn",
             "home_learn_btn",
+            "home_courses_btn",
             "home_practice_btn",
             "home_recipes_list",
             "home_browse_all_btn",
@@ -66,7 +68,12 @@ async def test_tab_order_visits_only_usable_controls(launched_app):
         assert seen_full == expected_full
 
         # Narrow size hides sidebar and keeps only usable controls in Tab order.
-        await pilot.resize_terminal(40, 16)
+        for width in (56, 40):
+            await pilot.resize_terminal(width, 16)
+            await pilot.pause()
+            for button in home.query("#home_hero_actions Button"):
+                assert button.content_region.width >= len(str(button.label))
+                assert home.query_one("#home_hero_actions").region.contains_region(button.region)
         home.query_one("#home_running_badge").focus()
         await pilot.pause()
         seen_narrow = [home.focused.id]
@@ -89,6 +96,8 @@ async def test_narrow_stacked_and_wide_arrow_navigation(launched_app):
 
         # Wide: hero actions -> recent via practice -> browse_all -> recipes -> nav.
         await pilot.press("right", "right")
+        assert home.focused.id == "home_courses_btn"
+        await pilot.press("right")
         assert home.focused.id == "home_practice_btn"
         await pilot.press("down")
         assert home.focused.id == "home_recent_list"
@@ -234,9 +243,9 @@ async def test_resize_keeps_focus_visible_and_collapses_sidebar_cleanly(launched
         await pilot.press("p", "escape")
         await pilot.pause()
 
-        # Focus sidebar from resume button, then shrink terminal below sidebar threshold.
+        # Focus sidebar from practice button, then shrink terminal below sidebar threshold.
         home.query_one("#home_practice_btn").focus()
-        await pilot.press("left", "left", "left")
+        await pilot.press("left", "left", "left", "left")
         assert home.focused.id == "home_nav_list"
         await pilot.resize_terminal(80, 24)
         await pilot.pause()
