@@ -5,8 +5,6 @@ import asyncio
 import sys
 from typing import Any, List, Optional
 
-from dotenv import load_dotenv
-
 from cyguide import __version__
 from cyguide.cli.context import (
     EXIT_RUNTIME_ERROR,
@@ -415,7 +413,6 @@ def build_parser() -> RichArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     """Execute CyGuide CLI dispatch."""
-    load_dotenv()
     parser = build_parser()
     args = parser.parse_args(argv)
 

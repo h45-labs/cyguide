@@ -492,7 +492,9 @@ def test_ui_layer_never_performs_raw_file_io():
                 ):
                     violations.append((py_file.name, node.lineno, f"from {node.module}"))
             elif isinstance(node, ast.Attribute):
-                # Catch os.environ / os.getenv in UI (except the temporary home.py CI/pytest timer guard)
+                # Catch os.environ / os.getenv in UI.
+                # Temporary allowlist: home.py still checks PYTEST_CURRENT_TEST / CI for its poll
+                # timer guard; PR #75 on another branch removes that usage from home.py.
                 if (
                     isinstance(node.value, ast.Name)
                     and node.value.id == "os"
@@ -537,8 +539,8 @@ def test_ui_layer_never_performs_raw_file_io():
     )
 
 
-def test_app_and_ui_never_mutate_os_environ_or_call_load_dotenv():
-    """Rule (Secrets & Env Isolation): cyguide/app.py and cyguide/ui must never mutate os.environ or call load_dotenv."""
+def test_app_and_ui_never_mutate_os_environ():
+    """Rule (Secrets & Env Isolation): cyguide/app.py and cyguide/ui must never mutate os.environ."""
     targets = [CYGUIDE_DIR / "app.py"] + _get_python_files(CYGUIDE_DIR / "ui")
     violations: List[Tuple[str, int, str]] = []
 
@@ -553,21 +555,19 @@ def test_app_and_ui_never_mutate_os_environ_or_call_load_dotenv():
     for py_file in targets:
         tree = _parse_ast(py_file)
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom):
-                if node.module == "dotenv" and any(a.name == "load_dotenv" for a in node.names):
-                    violations.append((py_file.name, node.lineno, "from dotenv import load_dotenv"))
-            elif isinstance(node, ast.Assign):
+            if isinstance(node, ast.Assign):
                 for tgt in node.targets:
                     if isinstance(tgt, ast.Subscript) and _is_os_environ(tgt.value):
                         violations.append((py_file.name, node.lineno, "os.environ[...] = ..."))
+            elif isinstance(node, ast.AugAssign):
+                if isinstance(node.target, ast.Subscript) and _is_os_environ(node.target.value):
+                    violations.append((py_file.name, node.lineno, "os.environ[...] |= ..."))
             elif isinstance(node, ast.Delete):
                 for tgt in node.targets:
                     if isinstance(tgt, ast.Subscript) and _is_os_environ(tgt.value):
                         violations.append((py_file.name, node.lineno, "del os.environ[...]"))
             elif isinstance(node, ast.Call):
-                if isinstance(node.func, ast.Name) and node.func.id == "load_dotenv":
-                    violations.append((py_file.name, node.lineno, "load_dotenv()"))
-                elif isinstance(node.func, ast.Attribute):
+                if isinstance(node.func, ast.Attribute):
                     if _is_os_environ(node.func.value) and node.func.attr in {
                         "update",
                         "pop",
@@ -585,7 +585,29 @@ def test_app_and_ui_never_mutate_os_environ_or_call_load_dotenv():
                     ):
                         violations.append((py_file.name, node.lineno, f"os.{node.func.attr}()"))
 
-    assert not violations, f"App or UI mutated os.environ or called load_dotenv: {violations}"
+    assert not violations, f"App or UI mutated os.environ: {violations}"
+
+
+def test_codebase_never_calls_load_dotenv():
+    """Rule (Secrets & Env Isolation): No module under cyguide/ may import or call load_dotenv.
+
+    Use config_service.get_cloud_env_defaults() (dotenv_values) instead of mutating os.environ.
+    """
+    violations: List[Tuple[str, int, str]] = []
+
+    for py_file in _get_python_files(CYGUIDE_DIR):
+        tree = _parse_ast(py_file)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                if node.module == "dotenv" and any(a.name == "load_dotenv" for a in node.names):
+                    violations.append((py_file.name, node.lineno, "from dotenv import load_dotenv"))
+            elif isinstance(node, ast.Call):
+                if isinstance(node.func, ast.Name) and node.func.id == "load_dotenv":
+                    violations.append((py_file.name, node.lineno, "load_dotenv()"))
+                elif isinstance(node.func, ast.Attribute) and node.func.attr == "load_dotenv":
+                    violations.append((py_file.name, node.lineno, "*.load_dotenv()"))
+
+    assert not violations, f"Found forbidden load_dotenv usage under cyguide/: {violations}"
 
 
 def test_ether_bridge_never_imports_ui_or_cli():
