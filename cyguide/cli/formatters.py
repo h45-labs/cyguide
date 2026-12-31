@@ -208,3 +208,19 @@ def print_warning(msg: str) -> None:
 def print_error(msg: str) -> None:
     """Print an error notification to stderr."""
     print(f"[!] {msg}", file=sys.stderr)
+
+
+def confirm_action(prompt: str, force: bool = False) -> bool:
+    """Prompt user for explicit yes confirmation unless force=True.
+
+    Returns True only when force is True or the user explicitly enters 'y' or 'yes'.
+    Returns False on declined input or EOF/KeyboardInterrupt (non-interactive stdin).
+    """
+    if force:
+        return True
+    try:
+        answer = input(f"{prompt} [y/N]: ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print("", file=sys.stderr)
+        return False
+    return answer in {"y", "yes"}

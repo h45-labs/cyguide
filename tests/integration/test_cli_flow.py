@@ -13,16 +13,19 @@ from cyguide.cli import main
 from cyguide.cli.context import EXIT_SUCCESS
 
 
-def _run_cli_in_thread(args):
+def _run_cli_in_thread(args, stdin_text=None):
     """Executes main() with given sys.argv in a fresh thread to support asyncio.run()."""
     old_stdout = sys.stdout
     old_stderr = sys.stderr
+    old_stdin = sys.stdin
     captured_out = io.StringIO()
     captured_err = io.StringIO()
     exit_code = 0
     try:
         sys.stdout = captured_out
         sys.stderr = captured_err
+        if stdin_text is not None:
+            sys.stdin = io.StringIO(stdin_text)
         with patch.object(sys, "argv", args):
             code = main()
             if isinstance(code, int):
@@ -32,6 +35,7 @@ def _run_cli_in_thread(args):
     finally:
         sys.stdout = old_stdout
         sys.stderr = old_stderr
+        sys.stdin = old_stdin
     return captured_out.getvalue(), captured_err.getvalue(), exit_code
 
 
@@ -340,3 +344,121 @@ async def test_cli_session_export_report_only(tmp_path):
     assert "[+] Markdown report exported successfully" in stdout
     assert report_md.exists()
     assert code == EXIT_SUCCESS
+
+
+@pytest.mark.asyncio
+async def test_cli_destructive_commands_require_confirmation_or_force(tmp_path, monkeypatch):
+    """Verify session delete, workspace delete, and lab reset prompt unless --force is passed."""
+    db_path = tmp_path / "confirm.db"
+    data_dir = str(tmp_path / "confirm_data")
+    monkeypatch.setenv("CYGUIDE_DATA_DIR", data_dir)
+
+    store = GraphStore(str(db_path))
+    await store.initialize()
+    _ws_id, sess_id = await store.get_or_create_learning_sandbox()
+    await store.close()
+
+    # Create a workspace to test workspace delete
+    stdout, _err, code = await asyncio.to_thread(
+        _run_cli_in_thread,
+        ["cyg", "--db", str(db_path), "workspace", "create", "Confirm-WS", "--json"],
+    )
+    assert code == EXIT_SUCCESS
+
+    # 1. session delete: declined and EOF abort without deleting
+    for stdin_val in ("n\n", ""):
+        _out, err, code = await asyncio.to_thread(
+            _run_cli_in_thread,
+            ["cyg", "--db", str(db_path), "session", "delete", str(sess_id)],
+            stdin_val,
+        )
+        assert code != EXIT_SUCCESS
+        assert "Aborted" in err
+
+    # Session still exists
+    out, _err, code = await asyncio.to_thread(
+        _run_cli_in_thread,
+        ["cyg", "--db", str(db_path), "session", "list", "--json"],
+    )
+    assert any(s["id"] == str(sess_id) for s in json.loads(out))
+
+    # session delete: confirmed with 'yes'
+    out, _err, code = await asyncio.to_thread(
+        _run_cli_in_thread,
+        ["cyg", "--db", str(db_path), "session", "delete", str(sess_id)],
+        "yes\n",
+    )
+    assert code == EXIT_SUCCESS
+    assert "deleted successfully" in out
+
+    # 2. workspace delete: declined and EOF abort without deleting
+    for stdin_val in ("no\n", ""):
+        _out, err, code = await asyncio.to_thread(
+            _run_cli_in_thread,
+            ["cyg", "--db", str(db_path), "workspace", "delete", "Confirm-WS"],
+            stdin_val,
+        )
+        assert code != EXIT_SUCCESS
+        assert "Aborted" in err
+
+    out, _err, code = await asyncio.to_thread(
+        _run_cli_in_thread,
+        ["cyg", "--db", str(db_path), "workspace", "list", "--json"],
+    )
+    assert any(w["name"] == "Confirm-WS" for w in json.loads(out))
+
+    # workspace delete: confirmed with 'y'
+    out, _err, code = await asyncio.to_thread(
+        _run_cli_in_thread,
+        ["cyg", "--db", str(db_path), "workspace", "delete", "Confirm-WS"],
+        "y\n",
+    )
+    assert code == EXIT_SUCCESS
+    assert "deleted successfully" in out
+
+    # 3. lab reset: declined and EOF abort, confirmed with 'y' succeeds
+    for stdin_val in ("n\n", ""):
+        _out, err, code = await asyncio.to_thread(
+            _run_cli_in_thread,
+            ["cyg", "--data-dir", data_dir, "lab", "reset"],
+            stdin_val,
+        )
+        assert code != EXIT_SUCCESS
+        assert "Aborted" in err
+
+    out, _err, code = await asyncio.to_thread(
+        _run_cli_in_thread,
+        ["cyg", "--data-dir", data_dir, "lab", "reset"],
+        "y\n",
+    )
+    assert code == EXIT_SUCCESS
+    assert "Learning sandbox reset successfully" in out
+
+
+@pytest.mark.asyncio
+async def test_cli_lab_save_and_load_reject_path_traversal(tmp_path, monkeypatch):
+    """Verify `cyg lab save` and fallback `cyg lab load` reject path traversal outside checkpoints dir."""
+    data_dir = tmp_path / "lab_sec"
+    monkeypatch.setenv("CYGUIDE_DATA_DIR", str(data_dir))
+    escaped_target = tmp_path / "escaped.cyglab"
+
+    for bad_name in ("../escaped", "../escaped.cyglab", "/tmp/escaped", "sub/escaped", ".."):
+        _out, err, code = await asyncio.to_thread(
+            _run_cli_in_thread,
+            ["cyg", "--data-dir", str(data_dir), "lab", "save", bad_name],
+        )
+        assert code != EXIT_SUCCESS
+        assert "Invalid checkpoint name" in err
+        assert not escaped_target.exists()
+
+    # Create an outside file and verify fallback `lab load` rejects traversal to it
+    outside_cp = data_dir / "outside.cyglab"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    outside_cp.write_text("not a real checkpoint", encoding="utf-8")
+
+    _out, err, code = await asyncio.to_thread(
+        _run_cli_in_thread,
+        ["cyg", "--data-dir", str(data_dir), "lab", "load", "../outside.cyglab"],
+    )
+    assert code != EXIT_SUCCESS
+    assert "Invalid checkpoint path" in err
