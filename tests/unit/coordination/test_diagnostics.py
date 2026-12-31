@@ -294,3 +294,207 @@ async def test_diagnostic_engine_direct():
     assert "System" in {c.category for c in report.checks}
     text = DiagnosticEngine.format_terminal_report(report)
     assert "STATUS: HEALTHY" in text
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_custom_ollama_url_normalized_and_probed(tmp_path, monkeypatch):
+    """DiagnosticEngine probes normalized saved ollama_base_url and reports it."""
+    from unittest.mock import AsyncMock
+
+    from cyguide.common.preferences import PreferencesStore
+
+    monkeypatch.delenv("CYGUIDE_API_KEY", raising=False)
+    db_file = tmp_path / "diag.db"
+    PreferencesStore(db_path=str(db_file)).update({"ollama_base_url": "10.20.30.40:11435///"})
+
+    probed_urls = []
+
+    class FakeResp:
+        status_code = 200
+
+        def json(self):
+            return {"models": [{"name": "gemma3:4b"}, {"name": "llama3.2:latest"}]}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        get = AsyncMock(side_effect=lambda url: probed_urls.append(url) or FakeResp())
+
+    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", FakeClient):
+        report = await run_diagnostics(db_path=str(db_file))
+
+    assert probed_urls == ["http://10.20.30.40:11435/api/tags"]
+    ollama_check = next(c for c in report.checks if c.name == "Ollama Local LLM")
+    assert ollama_check.status == "ok"
+    assert "http://10.20.30.40:11435" in ollama_check.message
+    assert "gemma3:4b" in ollama_check.message
+    assert ollama_check.details["base_url"] == "http://10.20.30.40:11435"
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_saved_cloud_profile_without_env_and_no_secret_leak(
+    tmp_path, monkeypatch
+):
+    """Saved active cloud profile is detected without env vars and never leaks the API key."""
+    from cyguide.common.preferences import PreferencesStore
+
+    for env_key in (
+        "CYGUIDE_API_KEY",
+        "CYGUIDE_API_TYPE",
+        "CYGUIDE_API_MODEL",
+        "GROQ_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "OPENROUTER_API_KEY",
+        "GROK_API_KEY",
+        "GEMINI_API_KEY",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+
+    secret_key = "gsk_super_secret_test_token_12345"
+    db_file = tmp_path / "diag.db"
+    PreferencesStore(db_path=str(db_file)).update(
+        {
+            "active_key_id": "prof_groq",
+            "cloud_keys": [
+                {
+                    "id": "prof_openai",
+                    "name": "Unused OpenAI",
+                    "provider": "openai",
+                    "model": "gpt-4o",
+                    "api_key": "your_api_key_here",
+                    "enabled": True,
+                },
+                {
+                    "id": "prof_groq",
+                    "name": "Work Groq",
+                    "provider": "groq",
+                    "model": "llama-3.3-70b-versatile",
+                    "api_key": secret_key,
+                    "enabled": True,
+                },
+            ],
+        }
+    )
+
+    class FailingClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url):
+            raise ConnectionError("offline")
+
+    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", FailingClient):
+        report = await run_diagnostics(db_path=str(db_file))
+
+    cloud_check = next(c for c in report.checks if c.name == "Cloud LLM Keys")
+    assert cloud_check.status == "ok"
+    assert "Work Groq" in cloud_check.message
+    assert "groq" in cloud_check.message
+    assert "llama-3.3-70b-versatile" in cloud_check.message
+    assert secret_key not in json.dumps(report.to_dict())
+    assert secret_key not in DiagnosticEngine.format_terminal_report(report)
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_cloud_env_fallback(tmp_path, monkeypatch):
+    """Environment cloud credentials still work when no saved profile is configured."""
+    monkeypatch.setenv("CYGUIDE_API_KEY", "sk-env-secret-9999")
+    monkeypatch.setenv("CYGUIDE_API_TYPE", "anthropic")
+    monkeypatch.setenv("CYGUIDE_API_MODEL", "claude-3-5-sonnet-20241022")
+
+    class FailingClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url):
+            raise ConnectionError("offline")
+
+    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", FailingClient):
+        report = await run_diagnostics(db_path=str(tmp_path / "diag.db"))
+
+    cloud_check = next(c for c in report.checks if c.name == "Cloud LLM Keys")
+    assert cloud_check.status == "ok"
+    assert "CYGUIDE_API_KEY" in cloud_check.message
+    assert "anthropic" in cloud_check.message
+    assert "claude-3-5-sonnet-20241022" in cloud_check.message
+    assert "sk-env-secret-9999" not in json.dumps(report.to_dict())
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_memory_mode_ignores_disk_settings(tmp_path, monkeypatch):
+    """db_path=':memory:' must stay self-contained and never load settings.json from data_dir."""
+    for env_key in (
+        "CYGUIDE_API_KEY",
+        "GROQ_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "OPENROUTER_API_KEY",
+        "GROK_API_KEY",
+        "GEMINI_API_KEY",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+
+    settings_file = tmp_path / "settings.json"
+    settings_file.write_text(
+        json.dumps(
+            {
+                "ollama_base_url": "http://disk-only-host:11434",
+                "cloud_keys": [
+                    {
+                        "id": "disk_key",
+                        "name": "Disk Profile",
+                        "provider": "openai",
+                        "model": "gpt-4o",
+                        "api_key": "sk-disk-only-secret",
+                        "enabled": True,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    probed_urls = []
+
+    class FailingClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url):
+            probed_urls.append(url)
+            raise ConnectionError("offline")
+
+    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", FailingClient):
+        report = await run_diagnostics(db_path=":memory:", data_dir=str(tmp_path))
+
+    assert probed_urls == ["http://localhost:11434/api/tags"]
+    cloud_check = next(c for c in report.checks if c.name == "Cloud LLM Keys")
+    assert cloud_check.status == "info"
+    assert "Disk Profile" not in cloud_check.message
+    assert "sk-disk-only-secret" not in json.dumps(report.to_dict())
