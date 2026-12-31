@@ -1,7 +1,6 @@
 """Workspace and Session Management Dashboard with refined Delete/Organize flows."""
 
 import asyncio
-import os
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional, Set
 
@@ -82,6 +81,10 @@ class SessionRule(Static):
         return Text("─" * column + joint + "─" * max(0, self.size.width - column - 1))
 
 
+_UNSET = object()
+DEFAULT_LIVE_POLL_INTERVAL: float = 5.0
+
+
 class DashboardScreen(Screen):
     """The central hub for managing engagements and investigations."""
 
@@ -105,8 +108,10 @@ class DashboardScreen(Screen):
         Binding("ctrl+q", "app.quit", "Quit", show=False),
     ]
 
-    def __init__(self):
+    def __init__(self, poll_interval: Any = _UNSET):
         super().__init__()
+        self._poll_interval = poll_interval
+        self._poll_timer: Any = None
         self.mode = "NORMAL"
         self._displayed_session_name: str | None = None
         self.session_filter = "ACTIVE"
@@ -126,8 +131,13 @@ class DashboardScreen(Screen):
         self._rendered_tool_health_state: tuple[bool, tuple[tuple[str, Any, Any], ...]] | None = (
             None
         )
+        self._previous_focus = None
 
     def compose(self) -> ComposeResult:
+        yield Label(
+            "Practice needs 80 × 24.\nResize or press Esc to return Home.",
+            id="practice_minimum",
+        )
         with Horizontal(id="workspace_manager"):
             with Vertical(id="workspace_sidebar"):
                 yield PaneHeader("WORKSPACES")
@@ -205,6 +215,15 @@ class DashboardScreen(Screen):
         if width_total <= 0 or height_total <= 0:
             return
 
+        was_small = self.has_class("too-small")
+        small = width_total < 80 or height_total < 24
+        if small and not was_small:
+            self._previous_focus = self.focused
+            self.set_focus(None)
+        self.set_class(small, "too-small")
+        if small:
+            return
+
         handle = self.query_one(WorkspaceDivider)
         handle.max_size = max(handle.min_size, min(56, width_total - 57))
         settings = getattr(self.app, "settings", None) or {}
@@ -214,6 +233,12 @@ class DashboardScreen(Screen):
         width = max(handle.min_size, min(preferred, handle.max_size))
         self.query_one("#workspace_sidebar").styles.width = width
         self._fit_workspace(width_total, width, height_total)
+
+        if was_small:
+            target = self._previous_focus
+            if target is None or not target.is_mounted or not target.display:
+                target = self.query_one("#workspace_list", ListView)
+            target.focus()
 
     def on_resize(self, event: events.Resize) -> None:
         self._apply_responsive_layout(event.size.width, event.size.height)
@@ -261,6 +286,11 @@ class DashboardScreen(Screen):
             title = "SESSIONS" if compact else "ACTIVE SESSIONS"
         self.query_one("#sessions_pane_title", Label).update(title)
 
+    def _get_poll_interval(self) -> Optional[float]:
+        if self._poll_interval is not _UNSET:
+            return self._poll_interval
+        return getattr(self.app, "home_poll_interval", DEFAULT_LIVE_POLL_INTERVAL)
+
     async def on_mount(self) -> None:
         self._apply_responsive_layout()
         if hasattr(self.app.power_facade, "on_findings_batch"):
@@ -268,8 +298,9 @@ class DashboardScreen(Screen):
         else:
             self.app.power_facade.on_finding_upsert(self.handle_new_finding)
         self.app.power_facade.on_job_status_change(self._handle_job_status_change)
-        if "PYTEST_CURRENT_TEST" not in os.environ and "CI" not in os.environ:
-            self._poll_timer = self.set_interval(5.0, self._poll_live_status)
+        poll_interval = self._get_poll_interval()
+        if poll_interval is not None and poll_interval > 0:
+            self._poll_timer = self.set_interval(poll_interval, self._poll_live_status)
         await self.refresh_workspaces()
         await self.refresh_diagnostics()
 
@@ -756,9 +787,21 @@ class DashboardScreen(Screen):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "nav_learning" and getattr(self.app, "chooser_enabled", False):
             return False
+        if self.has_class("too-small") and action not in {"cancel_mode", "show_shortcuts", "quit"}:
+            return False
         return super().check_action(action, parameters)
 
     async def action_cancel_mode(self) -> None:
+        if self.has_class("too-small"):
+            if self.mode != "NORMAL":
+                self.mode = "NORMAL"
+                self.organize_step = 1
+                self.selected_workspaces.clear()
+                self.selected_sessions.clear()
+                self.update_mode_ui()
+            if getattr(self.app, "chooser_enabled", False):
+                self.app.switch_screen("home")
+            return
         if self.mode == "NORMAL":
             if getattr(self.app, "chooser_enabled", False):
                 self.app.switch_screen("home")
@@ -1289,6 +1332,8 @@ class DashboardScreen(Screen):
 
     async def on_key(self, event: events.Key) -> None:
         """Handle left/right arrow keys to navigate between workspace and session lists across all modes."""
+        if self.has_class("too-small"):
+            return
         ws_list = self.query_one("#workspace_list", ListView)
         sess_list = self.query_one("#session_list", ListView)
 

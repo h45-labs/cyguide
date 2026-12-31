@@ -492,16 +492,13 @@ def test_ui_layer_never_performs_raw_file_io():
                 ):
                     violations.append((py_file.name, node.lineno, f"from {node.module}"))
             elif isinstance(node, ast.Attribute):
-                # Catch os.environ / os.getenv in UI.
-                # Temporary allowlist: home.py still checks PYTEST_CURRENT_TEST / CI for its poll
-                # timer guard; PR #75 on another branch removes that usage from home.py.
+                # Catch os.environ / os.getenv anywhere in UI
                 if (
                     isinstance(node.value, ast.Name)
                     and node.value.id == "os"
                     and node.attr in ("environ", "getenv")
                 ):
-                    if py_file.name != "home.py":
-                        violations.append((py_file.name, node.lineno, f"os.{node.attr}"))
+                    violations.append((py_file.name, node.lineno, f"os.{node.attr}"))
             elif isinstance(node, ast.Call):
                 if isinstance(node.func, ast.Name) and node.func.id == "open":
                     violations.append((py_file.name, node.lineno, "built-in open()"))

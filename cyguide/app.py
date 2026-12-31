@@ -106,9 +106,15 @@ class CyGuideCommandPalette(CommandPalette):
         )
         self.is_sub_palette = is_sub_palette
         self.parent_action = parent_action
+        self._previous_focus: Any = None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="--container"):
+            yield Label(
+                "Command Palette needs 80 × 24.\nResize or press Esc to close.",
+                id="palette_minimum",
+                markup=False,
+            )
             with Horizontal(id="palette_header_row"):
                 yield Label(
                     build_wordmark("  /  Command Palette"),
@@ -162,7 +168,41 @@ class CyGuideCommandPalette(CommandPalette):
                         command_list.highlighted = i
                         break
 
+    def on_mount(self) -> None:
+        self._apply_responsive_layout(self.size)
+
+        def sync_focus() -> None:
+            if self.has_class("too-small"):
+                self.set_focus(None)
+
+        self.call_after_refresh(sync_focus)
+
+    def on_resize(self, event: events.Resize) -> None:
+        self._apply_responsive_layout(event.size)
+
+    def _apply_responsive_layout(self, size: Any) -> None:
+        was_small = self.has_class("too-small")
+        small = size.width < 80 or size.height < 24
+        if small and not was_small:
+            if self.focused is not None:
+                self._previous_focus = self.focused
+            self.set_focus(None)
+        self.set_class(small, "too-small")
+        if small:
+            self.set_focus(None)
+        elif was_small and not small:
+            target = self._previous_focus
+            if target is None or not target.is_mounted or not target.display:
+                try:
+                    target = self.query_one(CyGuideCommandInput)
+                except Exception:
+                    target = None
+            if target is not None:
+                target.focus()
+
     def handle_right_arrow(self) -> None:
+        if self.has_class("too-small"):
+            return
         try:
             command_list = self.query_one(CommandList)
             if command_list.option_count > 0:
@@ -178,6 +218,8 @@ class CyGuideCommandPalette(CommandPalette):
             pass
 
     def handle_left_arrow(self) -> None:
+        if self.has_class("too-small"):
+            return
         if self.is_sub_palette:
             self.dismiss()
             if self.parent_action is not None:
@@ -203,6 +245,10 @@ class CyGuideCommandPalette(CommandPalette):
         await self.on_tool_health_changed(event)
 
     def on_key(self, event: events.Key) -> None:
+        if self.has_class("too-small"):
+            if event.key in ("right", "left", "up", "down", "enter", "pageup", "pagedown"):
+                event.stop()
+            return
         if event.key == "right":
             event.stop()
             self.handle_right_arrow()
@@ -266,6 +312,12 @@ def _load_home() -> Any:
     return HomeScreen()
 
 
+DEFAULT_TOOL_HEALTH_INTERVAL: float = 2.0
+DEFAULT_HOME_POLL_INTERVAL: float = 5.0
+DEFAULT_CAPTURE_SHELL_ENV: bool = True
+_UNSET = object()
+
+
 class CyGuideApp(App):
     """The central orchestrator for the CyGuide TUI."""
 
@@ -296,6 +348,9 @@ class CyGuideApp(App):
     }
 
     _disable_tooltips: bool = True
+    DEFAULT_TOOL_HEALTH_INTERVAL: Optional[float] = DEFAULT_TOOL_HEALTH_INTERVAL
+    DEFAULT_HOME_POLL_INTERVAL: Optional[float] = DEFAULT_HOME_POLL_INTERVAL
+    DEFAULT_CAPTURE_SHELL_ENV: bool = DEFAULT_CAPTURE_SHELL_ENV
 
     def __init__(
         self,
@@ -307,10 +362,27 @@ class CyGuideApp(App):
         course_source: "CourseSource | None" = None,
         chooser_enabled: bool = False,
         study_cards: "dict[str, tuple[StudyCard, ...]] | None" = None,
+        tool_health_interval: Any = _UNSET,
+        home_poll_interval: Any = _UNSET,
+        capture_shell_env: Any = _UNSET,
         **kwargs,
     ):
         super().__init__(**kwargs)
         self._disable_tooltips = True
+        self.tool_health_interval: Optional[float] = (
+            self.DEFAULT_TOOL_HEALTH_INTERVAL
+            if tool_health_interval is _UNSET
+            else tool_health_interval
+        )
+        self.home_poll_interval: Optional[float] = (
+            self.DEFAULT_HOME_POLL_INTERVAL if home_poll_interval is _UNSET else home_poll_interval
+        )
+        self.capture_shell_env: bool = (
+            self.DEFAULT_CAPTURE_SHELL_ENV
+            if capture_shell_env is _UNSET
+            else bool(capture_shell_env)
+        )
+        self._tool_health_timer: Any = None
         self.data_dir = data_dir or get_default_data_dir()
         self.db_path = db_path or get_default_db_path(self.data_dir)
         self.use_ollama = use_ollama
@@ -561,30 +633,29 @@ class CyGuideApp(App):
         """Find the user's default shell."""
         return os.environ.get("SHELL", "/bin/bash")
 
-    def get_shell_environment(self) -> Dict[str, str]:
+    def get_shell_environment(self, *, force_subshell: bool = False) -> Dict[str, str]:
         """Capture the full shell environment.
 
         If already running within an active user environment (PATH contains user/home bins),
         returns a copy of os.environ immediately without forking an expensive login subshell.
+        When ``capture_shell_env`` is False and ``force_subshell`` is False, returns a copy
+        of ``os.environ`` without spawning a login subshell.
         """
         current_env = os.environ.copy()
-        if (
-            "PYTEST_CURRENT_TEST" in current_env
-            or "CI" in current_env
-            or "GITHUB_ACTIONS" in current_env
-        ):
+        if not self.capture_shell_env and not force_subshell:
             return current_env
 
-        path = current_env.get("PATH", "")
-        home = current_env.get("HOME", "")
-        if home and (
-            home in path
-            or "/Users" in path
-            or "/home" in path
-            or "/opt" in path
-            or "/usr/local/bin" in path
-        ):
-            return current_env
+        if not force_subshell:
+            path = current_env.get("PATH", "")
+            home = current_env.get("HOME", "")
+            if home and (
+                home in path
+                or "/Users" in path
+                or "/home" in path
+                or "/opt" in path
+                or "/usr/local/bin" in path
+            ):
+                return current_env
 
         shell = self.detect_user_shell()
         try:
@@ -665,17 +736,20 @@ class CyGuideApp(App):
         """Initialize the core components and open the requested start screen."""
         self.user_shell = self.detect_user_shell()
         self.user_env = os.environ.copy()
-        self._async_load_shell_env()
+        if self.capture_shell_env:
+            self._async_load_shell_env()
 
         self.learning_mode_tool = "nmap"  # Default
         # 1. Initialize Engines
         self.registry = load_registry(self.tools_dir)
 
-        # Initial tool health check and start real-time periodic watcher (2s interval)
+        # Initial tool health check and start real-time periodic watcher
         self.check_and_update_tool_health()
-        if "PYTEST_CURRENT_TEST" not in os.environ and "CI" not in os.environ:
+        if self.tool_health_interval is not None and self.tool_health_interval > 0:
             self._tool_health_timer = self.set_interval(
-                2.0, self.check_and_update_tool_health, name="tool_health_watcher"
+                self.tool_health_interval,
+                self.check_and_update_tool_health,
+                name="tool_health_watcher",
             )
 
         self.store = await initialized_store(self.db_path)

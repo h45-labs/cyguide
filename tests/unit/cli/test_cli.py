@@ -69,3 +69,18 @@ def test_cli_main_does_not_load_dotenv_into_os_environ(tmp_path, monkeypatch):
     rc = router.main(["--data-dir", str(data_dir), "doctor", "--json"])
     assert rc == 0
     assert "CYGUIDE_API_KEY" not in os.environ
+
+
+def test_cli_doctor_help_describes_actual_checks():
+    """Verify doctor help and root examples describe actual checks without wordlists."""
+    parser = build_parser()
+    root_help = " ".join(parser.format_help().lower().split())
+    assert "wordlists" not in root_help
+    assert "optional ai backends" in root_help
+
+    subparsers_action = next(a for a in parser._actions if a.dest == "subcommand")
+    doctor_help = " ".join(subparsers_action.choices["doctor"].format_help().lower().split())
+    assert "wordlists" not in doctor_help
+    assert "logs" in doctor_help
+    assert "database" in doctor_help
+    assert "ai backends" in doctor_help

@@ -338,9 +338,15 @@ class ShortcutsDialog(ModalScreen):
         self._last_f1_time = 0.0
         self._pending_dismiss_timer = None
         self._is_holding_f1 = False
+        self._previous_focus: Any = None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="shortcuts_dialog"):
+            yield Label(
+                "Help needs 80 × 24.\nResize or press Esc to close.",
+                id="shortcuts_minimum",
+                markup=False,
+            )
             with Horizontal(id="shortcuts_header_row"):
                 yield Label(build_wordmark("  /  Help"), id="shortcuts_header_title", markup=False)
                 yield ShortcutHints("[Esc] Close", "[Up/Down] Scroll", id="shortcuts_nav_hint")
@@ -356,14 +362,41 @@ class ShortcutsDialog(ModalScreen):
 
     def on_mount(self) -> None:
         self._mounted_at = time.monotonic()
+        self._apply_responsive_layout(self.size)
 
         def focus_scroll():
+            if self.has_class("too-small"):
+                self.set_focus(None)
+                return
             try:
                 self.query_one("#shortcuts_scroll", VerticalScroll).focus()
             except Exception:
                 pass
 
         self.call_after_refresh(focus_scroll)
+
+    def on_resize(self, event: events.Resize) -> None:
+        self._apply_responsive_layout(event.size)
+
+    def _apply_responsive_layout(self, size: Any) -> None:
+        was_small = self.has_class("too-small")
+        small = size.width < 80 or size.height < 24
+        if small and not was_small:
+            if self.focused is not None:
+                self._previous_focus = self.focused
+            self.set_focus(None)
+        self.set_class(small, "too-small")
+        if small:
+            self.set_focus(None)
+        elif was_small and not small:
+            target = self._previous_focus
+            if target is None or not target.is_mounted or not target.display:
+                try:
+                    target = self.query_one("#shortcuts_scroll", VerticalScroll)
+                except Exception:
+                    target = None
+            if target is not None:
+                target.focus()
 
     def on_unmount(self) -> None:
         if self._pending_dismiss_timer is not None:

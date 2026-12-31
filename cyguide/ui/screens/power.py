@@ -349,6 +349,7 @@ class PowerModeScreen(Screen):
         if self._scratchpad_user_visible and self._is_scratchpad_focused():
             self._responsive_priority = "secondary"
         self._apply_responsive_pane_layout(event.size.width, event.size.height)
+        self._refresh_session_label_for_width()
 
     def on_resize_handle_resized(self, event: ResizeHandle.Resized) -> None:
         """Handle dynamic pane resizing from drag handle or keyboard step."""
@@ -691,47 +692,33 @@ class PowerModeScreen(Screen):
             except Exception:
                 pass
 
-    async def refresh_ui(self) -> None:
-        if not self.active_session_id:
+    def _refresh_session_label_for_width(self) -> None:
+        state = getattr(self, "_session_label_state", None)
+        if not state:
             return
-
-        ctx = await self.app.power_facade.get_context(self.active_session_id, self.selected_node_id)
-
-        session_data = await self.app.workspaces.get_session(self.active_session_id)
-        is_closed = session_data and session_data.get("status") == "CLOSED"
-        running_cnt = self.app.power_facade.get_active_jobs_count(self.active_session_id)
-
+        sess_name, is_closed, running_cnt = state
         try:
             if is_closed:
                 status_suffix = " [dim #64748b]⊘ ARCHIVED[/]"
                 plain_suffix = " ⊘ ARCHIVED"
-                compact_suffix = " [dim #64748b]⊘[/]"
-                compact_plain = " ⊘"
             elif running_cnt > 0:
                 status_suffix = f" [bold #34d399]● {running_cnt} RUNNING[/]"
                 plain_suffix = f" ● {running_cnt} RUNNING"
-                compact_suffix = f" [bold #34d399]● {running_cnt}[/]"
-                compact_plain = f" ● {running_cnt}"
             else:
                 status_suffix = " [dim #38bdf8]▪ IDLE[/]"
                 plain_suffix = " ▪ IDLE"
-                compact_suffix = " [dim #38bdf8]▪[/]"
-                compact_plain = " ▪"
 
             sidebar = self.query_one("#power_sidebar")
-            sidebar_width = sidebar.content_region.width or (
+            style_width = (
                 int(sidebar.styles.width.value)
                 if sidebar.styles.width and sidebar.styles.width.value is not None
-                else 34
+                else 0
             )
-            usable_width = max(20, sidebar_width - 2)
+            sidebar_width = style_width or sidebar.content_region.width or 34
+            usable_width = max(16, sidebar_width - 2)
 
-            sess_name = ctx.session_name
             base_title = f"◆ {sess_name}"
-
             if len(base_title) + len(plain_suffix) > usable_width:
-                status_suffix = compact_suffix
-                plain_suffix = compact_plain
                 max_title = max(4, usable_width - len(plain_suffix))
                 if len(base_title) > max_title:
                     base_title = base_title[: max_title - 1].rstrip() + "…"
@@ -739,6 +726,19 @@ class PowerModeScreen(Screen):
             self.query_one("#session_label", Label).update(f"{escape(base_title)}{status_suffix}")
         except NoMatches:
             pass
+
+    async def refresh_ui(self) -> None:
+        if not self.active_session_id:
+            return
+
+        ctx = await self.app.power_facade.get_context(self.active_session_id, self.selected_node_id)
+
+        session_data = await self.app.workspaces.get_session(self.active_session_id)
+        is_closed = bool(session_data and session_data.get("status") == "CLOSED")
+        running_cnt = self.app.power_facade.get_active_jobs_count(self.active_session_id)
+
+        self._session_label_state = (ctx.session_name, is_closed, running_cnt)
+        self._refresh_session_label_for_width()
 
         if self.show_global_graph:
             if session_data:

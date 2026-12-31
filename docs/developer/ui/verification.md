@@ -61,11 +61,13 @@ Launch `cyg`, open Courses at 80 × 24 with **C** from Home and press Enter to o
 
 ## Learning Mode review
 
-Local Textual review · 2026-12-30. From Home, press L and Enter at 132 × 42. The recipe list, reading and Tutor share the available width. Choose the seventh reading with Down and Enter. At 80 × 24, Tutor collapses first and the sidebar cursor and selected reading stay in view. At 40 × 16 the reading occupies the available width. Check that Esc returns to the catalogue.
+Local Textual review · 2026-12-30 (remains valid as of 2026-12-31; maintainer visual sign-off pending). From Home, press L and Enter at 132 × 42. The recipe list, reading and Tutor share the available width. Choose the seventh reading with Down and Enter. At 80 × 24, Tutor collapses first and the sidebar cursor and selected reading stay in view. At 40 × 16 the reading occupies the available width. Check that Esc returns to the catalogue.
 
 With no model configured, check the **No model** label and open Notes with Ctrl+N. For a tool without recipes, open **rustscan** and press Ctrl+Left to reach Theory. The [reading tests](../../../tests/integration/test_lesson_reading.py) and [layout tests](../../../tests/integration/test_learning_layout.py) cover selection, offline reading and pane recovery.
 
 ## Practice and Power Mode review
+
+Local rendered review · 2026-12-31 (ordinary `cyg` app with isolated data at `40 × 16`, `80 × 24` and `132 × 42`, empty and populated states, animations off; maintainer visual sign-off pending). Practice and Power Mode defects found during review were fixed in [PR #67](https://github.com/h45-labs/cyguide/pull/67). Rendered re-check against the PR #67 worktree on 2026-12-31 confirmed that at `40 × 16` Practice displays `"Practice needs 80 × 24."` and `Esc` returns Home, at `80 × 24` the empty overview/placeholder wraps without clipping, and at `132 × 42` the Practice layout is readable. PR #67 also adds rendered/regression coverage for Power Mode title truncation preserving the full status badge.
 
 Open Practice at 80 × 24 and select a session. Drag the workspace divider, use Ctrl+[ and Ctrl+] and toggle the sidebar twice with Ctrl+B. Verify that the header and activity rules meet both vertical dividers and the previous width returns after widening the terminal. Check that the two job metrics fit and **Discovered Entities** shows a single total. Switch between empty and populated sessions, then widen to 132 × 42. Verify that category counts align on the right, the focus indicator moves without shifting the panes, and **C Archive** and **Enter Power** are visible. The [Practice tests](../../../tests/unit/ui/test_panes.py) cover resizing and count updates. The [session overview test](../../../tests/unit/ui/test_app.py) checks stored findings and the launch action.
 
@@ -73,7 +75,7 @@ Enter Power Mode, verify session header truncation with the status badge, check 
 
 ## Supporting interfaces review
 
-Local headless review · 2026-12-31 at 80 × 24 and 132 × 42.
+Local rendered and headless review · 2026-12-31 (ordinary `cyg` app with isolated data at `40 × 16`, `80 × 24` and `132 × 42`, empty and populated states, animations off; maintainer visual sign-off pending). Settings, Help and Command Palette defects found during review were fixed in [PR #68](https://github.com/h45-labs/cyguide/pull/68). Rendered re-check against the PR #68 worktree on 2026-12-31 confirmed that at `40 × 16` Settings, Help and Command Palette each show their `80 × 24` recovery message with `Esc` dismissal, and PR #68 pilot tests cover Settings, Help and Command Palette recovery, focus and `Esc` handling.
 
 - **Command Palette (`Ctrl+P`):** Displays the `›_ CyGuide  /  Command Palette` header and exit/navigation hints, handles search and empty no-matches feedback cleanly, opens Settings and Tool Health, and restores focus back to the opener across Home, Practice, Learn, Learning Mode and Power Mode.
 - **Settings (`ConfigModal`):** Fits all four tabs (`Local LLM (Ollama)`, `Cloud AI`, `Database`, `Tools`), the key editor and the four footer actions at 80 × 24 using compact one-row left-bordered inset controls without nested rounded boxes. Distinguishes enabled, configured and reachable AI states, separates loaded tool manifests from available `PATH` binaries, and persists saved preferences across restart.
@@ -86,13 +88,15 @@ Covered by [form control tests](../../../tests/unit/ui/test_form_controls.py), [
 
 **Q18 · Apply immediately to new and changed controls.** Exercise every consuming screen when changing a shared control. Keep existing gaps open until verified. To finish a redesigned screen, pass the common checks above and every applicable item in its row. Replace the open marker with a link to the evidence and date. A passing subset of tests alone cannot close a row.
 
+Phase 1 local acceptance evidence (audit tracking [#69](https://github.com/h45-labs/cyguide/issues/69), roadmap [#40](https://github.com/h45-labs/cyguide/issues/40)) records local rendered reviews and PR re-checks below, while every checklist row remains open (`[ ]`) until maintainer visual sign-off is completed.
+
 | Open scope | Required journey and outstanding checks |
 | --- | --- |
-| [Home · #52](https://github.com/h45-labs/cyguide/issues/52) | [Local review · 2026-12-30](#personal-home-review) · Maintainer review pending. |
+| [ ] [Home · #52](https://github.com/h45-labs/cyguide/issues/52) | [Local review · 2026-12-30](#personal-home-review) · Maintainer review pending. |
 | [ ] [Learn catalogue · #64](https://github.com/h45-labs/cyguide/issues/64) | [Local review · 2026-12-30](#learn-catalogue-review) · Confirm the search, lesson return and offline paths with the maintainer. |
-| [ ] [Learning Mode · #64](https://github.com/h45-labs/cyguide/issues/64) | [Local review · 2026-12-30](#learning-mode-review) · Confirm pane recovery and offline reading with the maintainer. |
-| [ ] [Practice · #65](https://github.com/h45-labs/cyguide/issues/65) | Select a workspace and session, enter Power and return. Keep long session names identifiable and the launch action readable. Check compact workspace totals and long tool alerts at 80 × 24. |
-| [ ] [Power Mode · #65](https://github.com/h45-labs/cyguide/issues/65) | [Local review · 2026-12-30](#practice-and-power-mode-review) · Confirm command editing, queue access, interruption and non-replay restart with the maintainer. |
-| [ ] [Command palette · #63](https://github.com/h45-labs/cyguide/issues/63) | [Local review · 2026-12-31](#supporting-interfaces-review) · Confirm search, no-matches feedback and focus return with the maintainer. |
-| [ ] [Settings · #63](https://github.com/h45-labs/cyguide/issues/63) | [Local review · 2026-12-31](#supporting-interfaces-review) · Confirm enabled/configured/reachable states, 80 × 24 layout and restart persistence with the maintainer. |
-| [ ] [Help and Tool Health · #63](https://github.com/h45-labs/cyguide/issues/63) | [Local review · 2026-12-31](#supporting-interfaces-review) · Confirm updated shortcuts, missing-tool recovery hints and focus return with the maintainer. |
+| [ ] [Learning Mode · #64](https://github.com/h45-labs/cyguide/issues/64) | [Local review · 2026-12-30](#learning-mode-review) (valid as of 2026-12-31) · Maintainer visual sign-off pending. |
+| [ ] [Practice · #65](https://github.com/h45-labs/cyguide/issues/65) | [Local review · 2026-12-31](#practice-and-power-mode-review) ([PR #67](https://github.com/h45-labs/cyguide/pull/67)) · `40 × 16` size message + `Esc` to Home, `80 × 24` overview wrapping and `132 × 42` layout verified locally; maintainer visual sign-off pending. |
+| [ ] [Power Mode · #65](https://github.com/h45-labs/cyguide/issues/65) | [Local review · 2026-12-31](#practice-and-power-mode-review) ([PR #67](https://github.com/h45-labs/cyguide/pull/67)) · Title truncation preserving full status badge covered in PR #67; maintainer visual sign-off pending. |
+| [ ] [Command palette · #63](https://github.com/h45-labs/cyguide/issues/63) | [Local review · 2026-12-31](#supporting-interfaces-review) ([PR #68](https://github.com/h45-labs/cyguide/pull/68)) · `40 × 16` `80 × 24` recovery message, `Esc` dismissal, recovery and focus verified locally; maintainer visual sign-off pending. |
+| [ ] [Settings · #63](https://github.com/h45-labs/cyguide/issues/63) | [Local review · 2026-12-31](#supporting-interfaces-review) ([PR #68](https://github.com/h45-labs/cyguide/pull/68)) · `40 × 16` `80 × 24` recovery message, `Esc` dismissal, recovery and focus verified locally; maintainer visual sign-off pending. |
+| [ ] [Help and Tool Health · #63](https://github.com/h45-labs/cyguide/issues/63) | [Local review · 2026-12-31](#supporting-interfaces-review) ([PR #68](https://github.com/h45-labs/cyguide/pull/68)) · `40 × 16` `80 × 24` recovery message, `Esc` dismissal, recovery and focus verified locally; maintainer visual sign-off pending. |

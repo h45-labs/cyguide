@@ -945,3 +945,40 @@ async def test_power_mode_applies_responsive_layout_on_screen_resume(monkeypatch
         assert observed_on_resume and observed_on_resume[0] == (False, True)
 
     await store.close()
+
+
+@pytest.mark.asyncio
+async def test_power_mode_long_session_name_preserves_status_badge(tmp_path):
+    from textual.widgets import Label
+
+    from cyguide.app import CyGuideApp
+
+    app = CyGuideApp(data_dir=str(tmp_path), chooser_enabled=True)
+    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.press("p")
+        await pilot.pause()
+        dash = app.screen
+        await app.workspaces.create_session(
+            dash.selected_ws_id,
+            "A very long reconnaissance session name for layout checking",
+        )
+        await dash.refresh_session_list()
+        await pilot.press("right", "enter")
+        await pilot.pause()
+
+        power = app.screen
+        assert isinstance(power, PowerModeScreen)
+        label = power.query_one("#session_label", Label)
+        rendered_wide = str(label.render())
+        assert "…" in rendered_wide
+        assert "▪ IDLE" in rendered_wide
+        assert label.virtual_size.width <= label.region.width
+        assert len(rendered_wide) <= label.content_region.width
+
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        rendered_narrow = str(label.render())
+        assert "…" in rendered_narrow
+        assert "▪ IDLE" in rendered_narrow
+        assert label.virtual_size.width <= label.region.width
+        assert len(rendered_narrow) <= label.content_region.width

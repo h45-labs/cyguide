@@ -50,11 +50,15 @@ def run_workbench(context: CliContext) -> int:
 
 
 async def handle_doctor(args: Any, context: CliContext) -> int:
-    """Run comprehensive system, database, permissions, and tool health diagnostics."""
+    """Run comprehensive system, logs, database, tool health, and AI backend diagnostics."""
     from cyguide.cli.formatters import print_json
     from cyguide.coordination.diagnostics import DiagnosticEngine, run_diagnostics
 
-    report = await run_diagnostics(db_path=context.db_path, tools_dir=context.tools_dir)
+    report = await run_diagnostics(
+        db_path=context.db_path,
+        tools_dir=context.tools_dir,
+        data_dir=context.data_dir,
+    )
 
     if context.is_json:
         print_json(report.to_dict())
@@ -270,7 +274,8 @@ def build_parser() -> RichArgumentParser:
     doc_parser = subparsers.add_parser(
         "doctor",
         parents=[common_options],
-        help="Verify environment, permissions, database, wordlists, and tool health",
+        help="Verify system, logs, database, tools, and optional AI backends",
+        description="Audit system runtime, logs, database integrity, security tools, and optional AI backends.",
     )
     doc_parser.add_argument(
         "-j", "--json", action="store_true", help="Output diagnostics in JSON format"
@@ -349,7 +354,7 @@ def build_parser() -> RichArgumentParser:
     # Configure helpful real-world examples across all parsers
     parser.examples = [
         ("cyg", "Launch the interactive dual-mode TUI workbench"),
-        ("cyg doctor", "Audit environment, database, wordlists, and scanner tools"),
+        ("cyg doctor", "Audit system, logs, database, tools, and optional AI backends"),
         ("cyg logs", "Inspect recent application and crash logs"),
         ("cyg logs --crashes", "Filter and display recent crash/panic tracebacks"),
         ("cyg tool list", "List installed security tools and recipe counts"),
