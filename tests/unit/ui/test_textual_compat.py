@@ -461,12 +461,120 @@ async def test_toastrack_max_visible_toasts_and_deduplication():
         # Verify layer: _toastrack is enforced on ToastRack, ToastHolder, and Toast
         rack = app.screen.get_child_by_type(ToastRack)
         assert rack.styles.layer == "_toastrack"
+        assert len(list(rack.query(ToastHolder))) == len(list(rack.query(Toast)))
         for holder in rack.children:
             if isinstance(holder, ToastHolder):
                 assert holder.styles.layer == "_toastrack"
                 for toast in holder.children:
                     if isinstance(toast, Toast):
                         assert toast.styles.layer == "_toastrack"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("size", "expected_max"),
+    [
+        ((80, 24), 3),
+        ((132, 42), 3),
+        ((40, 16), 2),
+    ],
+)
+async def test_toastrack_responsive_cap_and_no_orphan_holders(
+    size: tuple[int, int], expected_max: int
+):
+    """Verify 6-toast burst across severities respects responsive cap and leaves zero orphan ToastHolders."""
+    setup_textual_compat()
+    from textual.widgets._toast import Toast, ToastHolder, ToastRack
+
+    from cyguide.app import CyGuideApp
+
+    severities = ["information", "warning", "error", "success", "information", "warning"]
+    app = CyGuideApp()
+    async with app.run_test(notifications=True, size=size) as pilot:
+        await pilot.pause()
+        for idx, severity in enumerate(severities):
+            app.notify(f"Payload {idx}", title=f"Notice {idx}", severity=severity)  # type: ignore[arg-type]
+        await pilot.pause()
+
+        rack = app.screen.get_child_by_type(ToastRack)
+        toasts = list(rack.query(Toast))
+        holders = list(rack.query(ToastHolder))
+
+        assert len(toasts) == expected_max
+        assert len(holders) == len(toasts), (
+            f"Orphaned ToastHolder detected: {len(holders)} != {len(toasts)}"
+        )
+        expected_titles = [f"Notice {i}" for i in range(6 - expected_max, 6)]
+        assert [t._notification.title for t in toasts] == expected_titles
+
+        # Every toast must share the exact same uniform size and anchor in the bottom-right corner
+        screen_region = app.screen.region
+        uniform_size = toasts[0].region.size
+        assert uniform_size.height == 3
+        for toast in toasts:
+            assert toast.region.size == uniform_size
+            assert toast.region.right == screen_region.right - 1
+            assert toast.region.x >= screen_region.width - uniform_size.width - 1
+        assert rack.region.bottom <= screen_region.bottom - 1
+
+
+@pytest.mark.asyncio
+async def test_toastrack_dedup_normalization_ctrl_slash_and_click():
+    """Verify dedup ordering, message normalization, Ctrl+/ sequential dismissal, and click dismissal."""
+    setup_textual_compat()
+    from textual.widgets._toast import Toast, ToastHolder, ToastRack
+
+    from cyguide.app import CyGuideApp
+
+    app = CyGuideApp()
+    async with app.run_test(notifications=True, size=(80, 24)) as pilot:
+        await pilot.pause()
+
+        # Blank-only title collapses to "" and excessive newlines are capped
+        app.notify(
+            "\n\nLine 1\n\n\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\n\n",
+            title="   \n  ",
+            severity="information",
+        )
+        app.notify("Second", title="Two", severity="warning")
+        app.notify("Third", title="Three", severity="error")
+        await pilot.pause()
+
+        rack = app.screen.get_child_by_type(ToastRack)
+        toasts = list(rack.query(Toast))
+        assert len(toasts) == 3
+        assert toasts[0]._notification.title == ""
+        assert toasts[0]._notification.message.count("\n") <= 3
+
+        # Duplicate of "Two" moves it to newest position with zero orphaned holders
+        app.notify("Second", title="Two", severity="warning")
+        await pilot.pause()
+        toasts = list(rack.query(Toast))
+        holders = list(rack.query(ToastHolder))
+        assert len(toasts) == 3
+        assert len(holders) == 3
+        assert [t._notification.title for t in toasts] == ["", "Three", "Two"]
+
+        # Ctrl+/ sequential dismissal removes both Toast and ToastHolder one-by-one
+        await pilot.press("ctrl+slash")
+        await pilot.pause()
+        assert len(list(rack.query(Toast))) == 2
+        assert len(list(rack.query(ToastHolder))) == 2
+        assert rack.display is True
+
+        await pilot.press("ctrl+slash")
+        await pilot.pause()
+        assert len(list(rack.query(Toast))) == 1
+        assert len(list(rack.query(ToastHolder))) == 1
+        assert rack.display is True
+
+        # Clicking the remaining Toast dismisses both Toast and ToastHolder and hides ToastRack
+        remaining = rack.query_one(Toast)
+        await pilot.click(remaining)
+        await pilot.pause()
+        assert len(list(rack.query(Toast))) == 0
+        assert len(list(rack.query(ToastHolder))) == 0
+        assert rack.display is False
 
 
 def test_thin_scrollbar_render_horizontal():

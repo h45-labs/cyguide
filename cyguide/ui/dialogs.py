@@ -3,11 +3,12 @@ from typing import Any, Callable, Optional
 
 from textual import events
 from textual.app import ComposeResult
-from textual.containers import Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static
 
-from cyguide.ui.widgets.controls import ActionBar
+from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.widgets.controls import ActionBar, ShortcutHints
 from cyguide.ui.widgets.forms import (
     FieldValidationIssue,
     FormErrorLabel,
@@ -21,7 +22,6 @@ SHORTCUTS_MD = """
 ## Global & Help
 * **`F1`**: Show this Keyboard Shortcuts & Hotkeys Help dialog
 * **`Ctrl+P`**: Open Command Palette (Commands, Settings, Diagnostics, Health)
-* **`Ctrl+Shift+C`**: Open In-App Configuration Panel
 * **`Ctrl+/`**: Dismiss active notification (one at a time)
 * **`Q` / `Ctrl+Q`**: Quit Application
 
@@ -31,7 +31,7 @@ SHORTCUTS_MD = """
 * **`Up` / `Down`**: Navigate matching commands
 * **`Enter` / `Right (→)`**: Execute highlighted command or open Config
 * **`Left (←)`**: Return to parent command list or dismiss modal
-* **`PageUp` / `PageDown`**: Navigate tabs in Configuration dialog (`Ollama` ↔ `Cloud AI` ↔ `Database` ↔ `Tools`)
+* **`PageUp` / `PageDown`** or **`F2`–`F5`**: Switch Configuration tabs (`Ollama` ↔ `Cloud AI` ↔ `Database` ↔ `Tools`)
 * **`Esc`**: Dismiss Command Palette
 * **Quick Commands**: `Toggle Animations`, `Tool Health`, `Config`, `Hotkeys`
 
@@ -161,13 +161,17 @@ class ConfirmationDialog(ModalScreen[bool]):
             yield Label(self.message, id="dialog_message")
             with ActionBar(classes="dialog_buttons dialog-actions"):
                 variant = "error" if self.is_destructive else "primary"
-                confirm_cls = "action-danger" if self.is_destructive else "action-primary"
+                confirm_cls = (
+                    "action-danger action-compact"
+                    if self.is_destructive
+                    else "action-primary action-compact"
+                )
                 yield Button(self.confirm_label, variant=variant, id="confirm", classes=confirm_cls)
                 yield Button(
                     self.cancel_label,
                     variant="default",
                     id="cancel",
-                    classes="action-secondary",
+                    classes="action-secondary action-compact",
                 )
 
     def on_mount(self) -> None:
@@ -224,8 +228,18 @@ class RenameDialog(ModalScreen[str]):
             yield Input(value=self.initial_value, id="rename_input")
             yield FormErrorLabel("rename_input")
             with ActionBar(classes="dialog_buttons dialog-actions"):
-                yield Button("Save", variant="primary", id="save", classes="action-primary")
-                yield Button("Cancel", variant="default", id="cancel", classes="action-secondary")
+                yield Button(
+                    "Save",
+                    variant="primary",
+                    id="save",
+                    classes="action-primary action-compact",
+                )
+                yield Button(
+                    "Cancel",
+                    variant="default",
+                    id="cancel",
+                    classes="action-secondary action-compact",
+                )
 
     def on_mount(self) -> None:
         def focus_input():
@@ -327,6 +341,9 @@ class ShortcutsDialog(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="shortcuts_dialog"):
+            with Horizontal(id="shortcuts_header_row"):
+                yield Label(build_wordmark("  /  Help"), id="shortcuts_header_title", markup=False)
+                yield ShortcutHints("[Esc] Close", "[Up/Down] Scroll", id="shortcuts_nav_hint")
             with VerticalScroll(id="shortcuts_scroll"):
                 yield Static(get_rich_shortcuts(), id="shortcuts_content")
             with ActionBar(classes="dialog_buttons dialog-actions"):
@@ -334,7 +351,7 @@ class ShortcutsDialog(ModalScreen):
                     "Close",
                     variant="primary",
                     id="close_shortcuts",
-                    classes="action-primary",
+                    classes="action-primary action-compact",
                 )
 
     def on_mount(self) -> None:

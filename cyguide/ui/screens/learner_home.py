@@ -74,6 +74,10 @@ class HomeScreen(Screen[None]):
         self._restore_focus = ""
         self._restore_scroll: dict[str, float] = {}
         self._metrics: tuple[int | None, int | None, int | None] = (None, None, None)
+        self._rendered_recipes_state: tuple[int | None, tuple[tuple[str, int], ...]] | None = None
+        self._rendered_recent_state: (
+            tuple[bool, bool, tuple[tuple[str, str, str, str, str, str], ...]] | None
+        ) = None
 
     def compose(self) -> ComposeResult:
         has_courses = courses_available(self)
@@ -603,6 +607,10 @@ class HomeScreen(Screen[None]):
 
     async def _render_recipes(self) -> None:
         list_view = self.query_one("#home_recipes_list", ListView)
+        state = (self._metrics[0], tuple((str(c), int(n)) for c, n in self._recipes))
+        if state == self._rendered_recipes_state and list_view.children:
+            return
+        self._rendered_recipes_state = state
         await list_view.clear()
 
         unavailable = self._metrics[0] is None
@@ -653,9 +661,35 @@ class HomeScreen(Screen[None]):
         guide = self.query_one("#home_recent_guide", Vertical)
 
         previous_index = list_view.index or 0
-        await list_view.clear()
-
         partial = None in self._metrics
+        state = (
+            self._snapshot_error,
+            partial,
+            tuple(
+                (
+                    str(i.kind),
+                    str(i.key),
+                    str(i.title),
+                    str(i.workspace),
+                    str(i.activity),
+                    str(i.when),
+                )
+                for i in self._recent_items
+            ),
+        )
+        if state == self._rendered_recent_state and (not self._recent_items or list_view.children):
+            if self._recent_items:
+                list_view.index = next(
+                    (
+                        i
+                        for i, item in enumerate(self._recent_items)
+                        if selected and (item.kind, item.key) == (selected.kind, selected.key)
+                    ),
+                    min(previous_index, len(self._recent_items) - 1),
+                )
+            return
+        self._rendered_recent_state = state
+        await list_view.clear()
         list_view.disabled = not self._recent_items
         if partial and not self._recent_items:
             title_widget.update(Text.assemble(("RECENT SESSIONS", f"bold {MUTED}"), ("  —", RED)))

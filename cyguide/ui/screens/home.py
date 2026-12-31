@@ -12,7 +12,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
-from textual.screen import Screen
+from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Footer, Label, ListItem, ListView, Static
 
 from cyguide.ui.dialogs import ConfirmationDialog, RenameDialog
@@ -121,6 +121,11 @@ class DashboardScreen(Screen):
         self._sess_debounce_task: Optional[asyncio.Task] = None
         self._metrics_debounce_task: Optional[asyncio.Task] = None
         self._last_activity_insert_time: float = 0.0
+        self._suspended_for_modal: bool = False
+        self._suspended_modal_cls: str = ""
+        self._rendered_tool_health_state: tuple[bool, tuple[tuple[str, Any, Any], ...]] | None = (
+            None
+        )
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="workspace_manager"):
@@ -301,6 +306,10 @@ class DashboardScreen(Screen):
         except Exception:
             pass
 
+    def on_screen_suspend(self) -> None:
+        self._suspended_for_modal = isinstance(self.app.screen, ModalScreen)
+        self._suspended_modal_cls = type(self.app.screen).__name__
+
     async def on_screen_resume(self) -> None:
         """Refresh diagnostics and live status when dashboard is resumed (e.g. closing modals or returning from Power mode)."""
         if not getattr(self, "is_mounted", False):
@@ -311,6 +320,18 @@ class DashboardScreen(Screen):
             or self.app.check_and_update_tool_health()
         )
         self.run_worker(self.apply_tool_health(health))
+        dirty = (
+            self.app.consume_home_refresh_needed()
+            if hasattr(self.app, "consume_home_refresh_needed")
+            else False
+        )
+        if (
+            self._suspended_for_modal
+            and self._suspended_modal_cls
+            in ("CyGuideCommandPalette", "ShortcutsDialog", "ToolHealthModal")
+            and not dirty
+        ):
+            return
         await self.refresh_workspaces()
         if self.selected_ws_id:
             await self.refresh_session_list()
@@ -352,6 +373,20 @@ class DashboardScreen(Screen):
             return
 
         issues = {name: info for name, info in health.items() if not info.get("healthy", False)}
+        state = (
+            bool(issues),
+            tuple(
+                (name, info.get("status"), info.get("message"))
+                for name, info in sorted(issues.items())
+            ),
+        )
+        if (
+            state == self._rendered_tool_health_state
+            and container.has_class("hidden") == (not issues)
+            and (not issues or len(diag_list.children) == len(issues))
+        ):
+            return
+        self._rendered_tool_health_state = state
         await diag_list.clear()
 
         if not issues:

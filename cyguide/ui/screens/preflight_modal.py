@@ -11,6 +11,8 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Label, Static
 
 from cyguide.coordination.ether.discovery import Preflight, PreflightIssue, PreflightReport
+from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.widgets.controls import ActionBar, ShortcutHints
 
 
 @dataclass
@@ -33,40 +35,40 @@ class PreflightModal(ModalScreen[Optional[PreflightModalResult]]):
 
     #preflight_modal_card {
         width: 78;
-        max-width: 90%;
-        max-height: 85%;
-        background: #121316;
-        border: heavy #ef4444;
+        max-width: 92%;
+        max-height: 92%;
+        background: #131317;
+        border: round #f87171;
         padding: 1 2;
     }
 
     #preflight_modal_card.is_ready {
-        border: heavy #10b981;
+        border: round #34d399;
     }
 
     #preflight_modal_card.is_warning_only {
-        border: heavy #f59e0b;
+        border: round #f59e0b;
     }
 
     #preflight_header {
-        height: auto;
+        height: 1;
         margin-bottom: 1;
     }
 
     #preflight_title {
         text-style: bold;
-        color: #fca5a5;
+        color: #ececf0;
         width: 1fr;
     }
 
     #preflight_meta_row {
-        height: auto;
+        height: 1;
         margin-bottom: 1;
     }
 
     .preflight_tool_badge {
-        background: #27272a;
-        color: #38bdf8;
+        background: #1a1a20;
+        color: #7dd3fc;
         text-style: bold;
         padding: 0 1;
         margin-right: 1;
@@ -79,38 +81,43 @@ class PreflightModal(ModalScreen[Optional[PreflightModalResult]]):
     }
 
     .badge_error {
-        background: #450a0a;
-        color: #ef4444;
+        background: #2a1215;
+        color: #f87171;
     }
 
     .badge_warning {
-        background: #451a03;
+        background: #241d0f;
         color: #f59e0b;
     }
 
     .badge_ok {
-        background: #064e3b;
-        color: #10b981;
+        background: #0d201a;
+        color: #34d399;
     }
 
     #preflight_desc {
-        color: #71717a;
+        color: #8e929d;
+        width: 100%;
+        height: auto;
+        text-wrap: wrap;
         margin-bottom: 1;
     }
 
     #preflight_issues_scroll {
-        max-height: 18;
-        background: #09090b;
-        border: solid #27272a;
-        padding: 1;
+        height: auto;
+        max-height: 12;
+        background: #0f0f13;
+        border: none;
+        border-left: wide #303038;
+        padding: 0 1;
         margin-bottom: 1;
     }
 
     .preflight_issue_card {
         height: auto;
-        background: #18181b;
-        border-left: wide #ef4444;
-        padding: 1;
+        background: #1a1a20;
+        border-left: wide #f87171;
+        padding: 0 1;
         margin-bottom: 1;
     }
 
@@ -119,31 +126,32 @@ class PreflightModal(ModalScreen[Optional[PreflightModalResult]]):
     }
 
     .issue_header {
-        height: auto;
+        height: 1;
         margin-bottom: 0;
     }
 
     .issue_tag {
         text-style: bold;
         margin-right: 1;
+        width: auto;
     }
 
     .issue_title {
-        color: #ffffff;
+        color: #ececf0;
         text-style: bold;
+        width: 1fr;
     }
 
     .issue_desc {
-        color: #a1a1aa;
+        color: #c8c9d0;
         margin-top: 0;
         margin-bottom: 0;
     }
 
     .issue_hint {
-        color: #38bdf8;
-        text-style: italic;
+        color: #7dd3fc;
         margin-top: 0;
-        margin-bottom: 1;
+        margin-bottom: 0;
     }
 
     .remedy_btn {
@@ -152,7 +160,7 @@ class PreflightModal(ModalScreen[Optional[PreflightModalResult]]):
     }
 
     #preflight_actions_row {
-        height: auto;
+        height: 1;
         align: right middle;
     }
 
@@ -189,8 +197,12 @@ class PreflightModal(ModalScreen[Optional[PreflightModalResult]]):
 
         with Vertical(id="preflight_modal_card", classes=card_class):
             with Horizontal(id="preflight_header"):
-                yield Label("◆ PRE-FLIGHT VERIFICATION", id="preflight_title")
-                yield Label("Esc: Cancel", id="preflight_modal_esc")
+                yield Label(
+                    build_wordmark("  /  Preflight"),
+                    id="preflight_title",
+                    markup=False,
+                )
+                yield ShortcutHints("[Esc] Cancel", id="preflight_modal_esc")
 
             with Horizontal(id="preflight_meta_row"):
                 yield Label(
@@ -210,20 +222,27 @@ class PreflightModal(ModalScreen[Optional[PreflightModalResult]]):
                 )
 
             yield Label(
-                "Potential execution issues or missing dependencies were detected before launching the scan.",
+                "Checks or dependencies need attention before launching the scan.",
                 id="preflight_desc",
+                markup=False,
             )
 
             with VerticalScroll(id="preflight_issues_scroll"):
                 for idx, issue in enumerate(self.report.issues):
                     yield from self._render_issue_card(idx, issue)
 
-            with Horizontal(id="preflight_actions_row"):
-                yield Button("Cancel", variant="default", id="preflight_cancel_btn")
+            with ActionBar(id="preflight_actions_row", classes="dialog_buttons dialog-actions"):
                 yield Button(
-                    "▶ Proceed with Scan",
+                    "Cancel",
+                    variant="default",
+                    id="preflight_cancel_btn",
+                    classes="action-secondary action-compact",
+                )
+                yield Button(
+                    "Proceed with Scan",
                     variant="success",
                     id="preflight_proceed_btn",
+                    classes="action-primary action-compact",
                     disabled=not self.report.is_valid,
                 )
 
@@ -361,25 +380,25 @@ class PreflightModal(ModalScreen[Optional[PreflightModalResult]]):
         """Produce UI widgets for an individual issue card."""
         is_warn = issue.severity == "warning"
         card_class = "preflight_issue_card issue_warning" if is_warn else "preflight_issue_card"
-        tag_color = "#f59e0b" if is_warn else "#ef4444"
-        tag_text = f"[{tag_color} bold][{issue.category.upper()}][/]"
+        tag_color = "#f59e0b" if is_warn else "#f87171"
+        tag_text = f"[{tag_color} bold]{issue.category.upper()}[/]"
 
-        widgets = []
-        with Vertical(classes=card_class):
-            with Horizontal(classes="issue_header"):
-                widgets.append(Label(tag_text, classes="issue_tag"))
-                widgets.append(Label(issue.title, classes="issue_title"))
-            widgets.append(Label(issue.description, classes="issue_desc"))
-            widgets.append(Label(f"💡 {issue.remediation_hint}", classes="issue_hint"))
-
-            if issue.can_auto_remedy and issue.remedy_label:
-                widgets.append(
-                    Button(
-                        issue.remedy_label,
-                        id=f"remedy_btn_{idx}",
-                        variant="primary",
-                        classes="remedy_btn",
-                    )
+        children: List[Any] = [
+            Horizontal(
+                Label(tag_text, classes="issue_tag"),
+                Label(issue.title, classes="issue_title", markup=False),
+                classes="issue_header",
+            ),
+            Label(issue.description, classes="issue_desc", markup=False),
+            Label(f"Hint: {issue.remediation_hint}", classes="issue_hint", markup=False),
+        ]
+        if issue.can_auto_remedy and issue.remedy_label:
+            children.append(
+                Button(
+                    issue.remedy_label,
+                    id=f"remedy_btn_{idx}",
+                    variant="primary",
+                    classes="remedy_btn action-secondary action-compact",
                 )
-
-        return [Vertical(*widgets, classes=card_class)]
+            )
+        return [Vertical(*children, classes=card_class)]

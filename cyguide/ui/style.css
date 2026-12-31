@@ -1102,7 +1102,12 @@ ConfirmationDialog {
 
 .dialog_buttons {
     width: 100%;
-    height: 3;
+    height: auto;
+    align: center middle;
+}
+
+#confirm_dialog_card .dialog_buttons {
+    height: 1;
     align: center middle;
 }
 
@@ -1110,6 +1115,13 @@ ConfirmationDialog {
     margin: 0 1;
     min-width: 14;
     height: 3;
+}
+
+.dialog_buttons Button.action-compact {
+    height: 1;
+    min-height: 1;
+    min-width: 0;
+    margin: 0 0 0 1;
 }
 
 /* ==========================================================================
@@ -2571,11 +2583,15 @@ RenameDialog {
 
 #rename_dialog {
     width: 55;
-    max-width: 100%;
+    max-width: 92%;
     height: auto;
     padding: 1 2;
-    border: round #3e4451;
+    border: round $border-default;
     background: $bg-surface;
+}
+
+#rename_dialog:focus-within {
+    border: round $border-focus;
 }
 
 #rename_prompt {
@@ -2588,20 +2604,36 @@ RenameDialog {
 
 #rename_dialog Input {
     width: 100%;
+    height: 1;
     margin-bottom: 1;
+    padding: 0 1;
     background: $bg-inset;
-    border: round #23272f;
+    border: none;
+    border-left: wide $border-subtle;
     color: $text-primary;
 }
 
 #rename_dialog Input:focus {
-    border: round $border-focus;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
+}
+
+#rename_dialog Input.field-invalid {
+    border: none !important;
+    border-left: wide $semantic-red !important;
+}
+
+#rename_dialog Input.field-invalid:focus {
+    border: none !important;
+    border-left: wide $border-focus !important;
 }
 
 #rename_dialog .dialog_buttons {
     align: center middle;
-    height: auto;
+    height: 1;
     width: 100%;
+    margin-top: 1;
 }
 
 #rename_dialog Button {
@@ -2615,10 +2647,31 @@ ShortcutsDialog {
 
 #shortcuts_dialog {
     width: 80;
-    height: 80%;
+    max-width: 92%;
+    height: 84%;
+    max-height: 95%;
     padding: 1 2;
-    border: round #3e4451;
+    border: round $border-default;
     background: $bg-surface;
+}
+
+#shortcuts_dialog:focus-within {
+    border: round $border-focus;
+}
+
+#shortcuts_header_row {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#shortcuts_header_title {
+    color: $text-primary;
+    text-style: bold;
+    width: 1fr;
+}
+
+#shortcuts_nav_hint {
+    color: $text-secondary;
 }
 
 #shortcuts_dialog #shortcuts_scroll {
@@ -2638,7 +2691,7 @@ ShortcutsDialog {
 
 #shortcuts_dialog .dialog_buttons {
     align: right middle;
-    height: auto;
+    height: 1;
     margin-top: 1;
 }
 
@@ -3008,11 +3061,11 @@ CyGuideCommandPalette #--container {
     width: 68;
     max-width: 85%;
     height: auto;
-    max-height: 95%;
+    max-height: 92%;
     background: $bg-surface !important;
     border: round $border-default;
     padding: 1;
-    margin-top: 3;
+    margin-top: 2;
     visibility: visible;
 }
 
@@ -3020,29 +3073,60 @@ CyGuideCommandPalette #--container:focus-within {
     border: round $border-focus;
 }
 
+#palette_header_row {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#palette_header_title {
+    color: $text-primary;
+    text-style: bold;
+    width: 1fr;
+}
+
+#palette_nav_hint {
+    color: $text-secondary;
+}
+
 CyGuideCommandPalette #--input {
     background: $bg-inset;
-    border: round $border-default;
+    border: none;
+    border-left: wide $border-subtle;
     color: $text-primary;
-    height: 3;
+    height: 1;
     padding: 0 1;
     margin-bottom: 1;
 }
 
 CyGuideCommandPalette #--input:focus-within {
-    border: round $border-focus;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
 }
 
 CyGuideCommandPalette SearchIcon {
     color: $text-secondary;
-    margin-top: 0;
-    margin-left: 0;
+    height: 1;
+    margin: 0 1 0 0;
+    padding: 0;
 }
 
 CyGuideCommandPalette CommandInput, CyGuideCommandPalette CommandInput:focus {
     background: transparent;
     border: none;
+    height: 1;
+    padding: 0;
     color: $text-primary;
+}
+
+#palette_empty_label {
+    color: $text-secondary;
+    padding: 0 1;
+    height: auto;
+}
+
+#palette_empty_label.hidden {
+    display: none;
 }
 
 CyGuideCommandPalette .command-palette--help-text {
@@ -3074,7 +3158,7 @@ CommandList {
     border-top: none;
     border-bottom: none;
     padding: 0;
-    max-height: 14;
+    max-height: 12;
     scrollbar-size: 1 1;
 }
 
@@ -3119,7 +3203,7 @@ ToolHealthModal {
 #tool_health_card {
     width: 68;
     max-width: 85%;
-    height: auto;
+    height: 22;
     max-height: 95%;
     background: $bg-surface !important;
     border: round $border-default;
@@ -3161,20 +3245,51 @@ ToolHealthModal {
 }
 
 #tool_health_list_container {
-    height: auto;
-    max-height: 12;
+    height: 1fr;
+    min-height: 5;
     background: $bg-inset;
-    border: round $border-subtle;
+    border: none;
+    border-left: wide $border-subtle;
     padding: 0;
     margin-bottom: 1;
 }
 
 #tool_health_items {
     background: transparent;
-    height: auto;
-    max-height: 11;
+    height: 1fr;
     border: none;
     scrollbar-size: 1 1;
+}
+
+#tool_health_detail {
+    height: 4;
+    background: $bg-inset;
+    border-left: wide $border-default;
+    padding: 0 1;
+    margin-bottom: 1;
+}
+
+#tool_health_detail_title {
+    height: 1;
+    color: $text-primary;
+    text-style: bold;
+    width: 100%;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    overflow-x: hidden;
+}
+
+#tool_health_detail_scroll {
+    height: 3;
+    width: 100%;
+    scrollbar-size-vertical: 1;
+}
+
+#tool_health_recovery_hint {
+    color: $text-secondary;
+    width: 1fr;
+    height: auto;
+    text-wrap: wrap;
 }
 
 #tool_health_items > ListItem {
@@ -3220,7 +3335,7 @@ ConfigModal {
 #config_card {
     width: 82;
     max-width: 95%;
-    height: 35;
+    height: 26;
     max-height: 95%;
     background: $bg-surface !important;
     border: round $border-default;
@@ -3234,7 +3349,7 @@ ConfigModal {
 
 #config_header_row {
     height: 1;
-    margin-bottom: 1;
+    margin-bottom: 0;
 }
 
 #config_header_title {
@@ -3250,7 +3365,7 @@ ConfigModal {
 #config_status_label {
     height: 1;
     width: 100%;
-    margin-bottom: 1;
+    margin-bottom: 0;
     padding: 0 1;
     color: $accent-primary;
     text-style: bold;
@@ -3259,38 +3374,68 @@ ConfigModal {
 }
 
 #config_feedback_banner {
-    display: none !important;
+    height: auto;
+    max-height: 2;
+    width: 100%;
+    padding: 0 1;
+    margin-bottom: 0;
+    color: $text-secondary;
+    text-wrap: wrap;
+}
+
+#config_feedback_banner.banner_info {
+    color: $accent-primary;
+    background: $bg-inset;
+}
+
+#config_feedback_banner.banner_ok {
+    color: $semantic-green;
+    background: $bg-inset;
+}
+
+#config_feedback_banner.banner_warn {
+    color: $semantic-amber;
+    background: $bg-inset;
+}
+
+#config_feedback_banner.banner_error {
+    color: $semantic-red;
+    background: $bg-inset;
 }
 
 .config_tab_banner {
     width: 100%;
     height: auto;
     min-height: 1;
+    max-height: 2;
     padding: 0 1;
-    margin-bottom: 1;
+    margin-bottom: 0;
     color: $text-secondary;
-    background: #0f172a;
-    border: round #1e293b;
-    text-overflow: ellipsis;
-    overflow-x: hidden;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-default;
+    text-wrap: wrap;
 }
 
 .config_tab_banner.status_ok {
-    color: #86efac;
-    background: #063726;
-    border: round #10b981;
+    color: $semantic-green;
+    background: #0d201a;
+    border: none;
+    border-left: wide $semantic-green;
 }
 
 .config_tab_banner.status_warn {
     color: $semantic-amber;
     background: #241d0f;
-    border: round #d97706;
+    border: none;
+    border-left: wide $semantic-amber;
 }
 
 .config_tab_banner.status_error {
-    color: #fca5a5;
-    background: #381212;
-    border: round #ef4444;
+    color: $semantic-red;
+    background: #2a1215;
+    border: none;
+    border-left: wide $semantic-red;
 }
 
 #config_tabs {
@@ -3301,7 +3446,7 @@ ConfigModal {
 #config_tabs Tabs {
     background: #101318;
     border-bottom: solid $border-subtle;
-    margin-bottom: 1;
+    margin-bottom: 0;
 }
 
 #config_tabs Tabs .underline--bar {
@@ -3339,7 +3484,7 @@ ConfigModal {
 
 .config_field_label {
     color: $text-body;
-    margin-top: 0;
+    margin-top: 1;
     margin-bottom: 0;
     height: 1;
     width: 100%;
@@ -3350,7 +3495,8 @@ ConfigModal {
 .config_switch_row {
     height: 1;
     align: left middle;
-    margin-bottom: 1;
+    margin-top: 1;
+    margin-bottom: 0;
     width: 100%;
 }
 
@@ -3481,10 +3627,11 @@ ConfigModal {
 
 .cfg_empty_keys_msg {
     color: $text-secondary;
-    padding: 1 1;
+    padding: 0 1;
     text-style: italic;
     background: $bg-inset;
-    border: round #1e293b;
+    border: none;
+    border-left: wide $border-default;
     margin-bottom: 1;
     width: 100%;
 }
@@ -3492,23 +3639,27 @@ ConfigModal {
 .cfg_key_card {
     height: auto;
     background: $bg-inset;
-    border: round $border-subtle;
+    border: none;
+    border-left: wide $border-subtle;
     padding: 0 1;
     margin-bottom: 1;
     width: 100%;
 }
 
 .cfg_key_card:hover {
-    border: round #475569;
+    border: none;
+    border-left: wide #475569;
+    background: $bg-elevated;
 }
 
 .cfg_key_card.cfg_key_card_selected {
-    border: round $accent-primary;
+    border: none;
+    border-left: wide $accent-primary;
     background: #141a24;
 }
 
 .cfg_key_card.cfg_key_card_active_key {
-    border-left: wide #10b981;
+    border-left: wide $semantic-green;
 }
 
 .cfg_key_card_row_info {
@@ -3617,11 +3768,11 @@ ConfigModal {
 
 #cfg_key_editor {
     height: auto;
-    background: #101318;
-    border: round $border-default;
-    padding: 1 1;
-    margin-top: 1;
-    margin-bottom: 1;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin-top: 0;
+    margin-bottom: 0;
     width: 100%;
 }
 
@@ -3631,15 +3782,36 @@ ConfigModal {
     width: 100%;
     height: 1;
     padding: 0;
-    margin-bottom: 1;
+    margin-bottom: 0;
+}
+
+.cfg_editor_field_row {
+    height: 1;
+    width: 100%;
+    align: left middle;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.cfg_inline_label {
+    width: 14;
+    height: 1;
+    color: $text-body;
+    margin: 0;
+    padding: 0;
+}
+
+#config_tabs .cfg_inline_input {
+    width: 1fr;
+    height: 1;
 }
 
 #cfg_editor_switch_row {
     height: 1;
     width: 100%;
     align: left middle;
-    margin-top: 1;
-    margin-bottom: 1;
+    margin-top: 0;
+    margin-bottom: 0;
 }
 
 #cfg_editor_footer_row {
@@ -3661,9 +3833,10 @@ ConfigModal {
 
 #config_tabs Input {
     width: 100%;
-    height: 3;
+    height: 1;
     background: $bg-inset;
-    border: round $border-subtle;
+    border: none;
+    border-left: wide $border-subtle;
     color: $text-primary;
     margin-bottom: 0;
     padding: 0 1;
@@ -3672,8 +3845,20 @@ ConfigModal {
 }
 
 #config_tabs Input:focus {
-    border: round $border-focus;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
     color: #f8fafc;
+}
+
+#config_tabs Input.field-invalid {
+    border: none !important;
+    border-left: wide $semantic-red !important;
+}
+
+#config_tabs Input.field-invalid:focus {
+    border: none !important;
+    border-left: wide $border-focus !important;
 }
 
 #config_btn_row {
@@ -3700,7 +3885,7 @@ ConfigModal {
 
 /* ==========================================================================
    Modern Toast & Notification System
-   Aligned with CyGuide Cyber / Low-Contrast Rounded Framing & WCAG Standards
+   Boxless left-accent surfaces aligned with CyGuide Design Tokens
    ========================================================================== */
 
 ToastRack {
@@ -3708,9 +3893,10 @@ ToastRack {
     dock: bottom;
     align: right bottom;
     margin-bottom: 1;
-    margin-right: 1;
-    width: auto;
+    margin-right: 0;
+    width: 1fr;
     height: auto;
+    max-height: 70%;
     background: transparent;
     overflow-y: hidden;
     scrollbar-size-vertical: 0;
@@ -3731,44 +3917,53 @@ ToastHolder {
 Toast {
     layer: _toastrack !important;
     visibility: visible;
-    width: auto;
-    min-width: 38;
-    max-width: 52;
-    height: auto;
+    width: 42;
+    max-width: 90%;
+    height: 3;
+    min-height: 3;
+    max-height: 3;
     padding: 0 1;
     margin: 0;
-    border: round $border-default;
-    background: #11141c;
-    color: $text-primary;
+    border: none;
+    border-left: wide $border-default;
+    background: $bg-elevated;
+    color: $text-body;
+    content-align: left middle;
     text-wrap: wrap;
+    overflow-y: hidden;
+}
+
+Toast:hover {
+    background: $bg-active;
 }
 
 .toast--title {
     text-style: bold;
-    color: #f1f5f9;
+    color: $text-primary;
 }
 
-/* --- Category 1: Information (Cyber Sky Blue) --- */
+/* --- Category 1: Information (Cyan Accent) --- */
 Toast.-information {
-    background: #09131f;
-    border: round #0284c7;
-    color: #e0f2fe;
+    background: $bg-elevated;
+    border-left: wide $accent-primary;
+    color: $text-body;
 }
 
 Toast.-information .toast--title {
-    color: $accent-primary;
+    color: $accent-cyan;
     text-style: bold;
 }
 
 Toast.-information:hover {
-    border: round $accent-primary;
+    background: $bg-active;
+    border-left: wide $accent-cyan;
 }
 
-/* --- Category 2: Warning (Warm Amber) --- */
+/* --- Category 2: Warning (Amber Accent) --- */
 Toast.-warning {
-    background: #181208;
-    border: round #d97706;
-    color: #fef3c7;
+    background: $bg-elevated;
+    border-left: wide $semantic-amber;
+    color: $text-body;
 }
 
 Toast.-warning .toast--title {
@@ -3777,14 +3972,15 @@ Toast.-warning .toast--title {
 }
 
 Toast.-warning:hover {
-    border: round #d97706;
+    background: $bg-active;
+    border-left: wide $semantic-amber;
 }
 
-/* --- Category 3: Error (Crimson Red) --- */
+/* --- Category 3: Error (Red Accent) --- */
 Toast.-error {
-    background: #1c0d10;
-    border: round #ef4444;
-    color: #fee2e2;
+    background: $bg-elevated;
+    border-left: wide $semantic-red;
+    color: $text-body;
 }
 
 Toast.-error .toast--title {
@@ -3793,14 +3989,15 @@ Toast.-error .toast--title {
 }
 
 Toast.-error:hover {
-    border: round $semantic-red;
+    background: $bg-active;
+    border-left: wide $semantic-red;
 }
 
-/* --- Category 4: Success (Emerald Mint) --- */
+/* --- Category 4: Success (Green Accent) --- */
 Toast.-success {
-    background: #061811;
-    border: round #10b981;
-    color: #d1fae5;
+    background: $bg-elevated;
+    border-left: wide $semantic-green;
+    color: $text-body;
 }
 
 Toast.-success .toast--title {
@@ -3809,7 +4006,8 @@ Toast.-success .toast--title {
 }
 
 Toast.-success:hover {
-    border: round $semantic-green;
+    background: $bg-active;
+    border-left: wide $semantic-green;
 }
 
 /* ==========================================================================
@@ -3885,25 +4083,27 @@ LoadCheckpointModal {
 
 #checkpoint_modal_card {
     background: $bg-surface !important;
-    border: round $accent-primary;
+    border: round $border-default;
     padding: 1 2;
     visibility: visible;
 }
 
+#checkpoint_modal_card:focus-within {
+    border: round $border-focus;
+}
+
 .checkpoint_save_card {
     width: 74;
-    max-width: 90%;
+    max-width: 92%;
     height: auto;
-    min-height: 19;
-    max-height: 24;
+    max-height: 92%;
 }
 
 .checkpoint_load_card {
     width: 84;
     max-width: 94%;
-    height: 26;
-    min-height: 20;
-    max-height: 32;
+    height: auto;
+    max-height: 92%;
 }
 
 #checkpoint_modal_header {
@@ -3953,14 +4153,18 @@ LoadCheckpointModal {
 
 #checkpoint_name_input {
     background: $bg-inset;
-    border: tall $border-default;
-    color: #f1f5f9;
+    border: none;
+    border-left: wide $border-subtle;
+    color: $text-primary;
+    padding: 0 1;
     margin-bottom: 1;
-    height: 3;
+    height: 1;
 }
 
 #checkpoint_name_input:focus {
-    border: tall $border-focus;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
 }
 
 #checkpoint_list_subbar {
@@ -3976,17 +4180,24 @@ LoadCheckpointModal {
 }
 
 .checkpoint_nav_hint {
-    color: #64748b;
+    color: $text-secondary;
 }
 
 #checkpoint_list_container {
-    height: 1fr;
-    min-height: 8;
+    height: auto;
+    min-height: 5;
+    max-height: 10;
     background: $bg-inset;
-    border: round $border-subtle;
+    border: none;
+    border-left: wide $border-subtle;
     padding: 0;
     margin-top: 1;
     margin-bottom: 1;
+}
+
+#checkpoint_modal_card .dialog_buttons {
+    height: 1;
+    align: right middle;
 }
 
 #checkpoint_list_view {

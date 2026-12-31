@@ -20,9 +20,11 @@ from textual.command import (
 from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.system_commands import SystemCommandsProvider
-from textual.widgets import Button, LoadingIndicator
+from textual.widgets import Button, Label, LoadingIndicator
 
 from cyguide.common import is_placeholder_key
+from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.widgets.controls import ShortcutHints
 
 if TYPE_CHECKING:
     from cyguide.coordination.dashboard import HomeItem
@@ -107,6 +109,18 @@ class CyGuideCommandPalette(CommandPalette):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="--container"):
+            with Horizontal(id="palette_header_row"):
+                yield Label(
+                    build_wordmark("  /  Command Palette"),
+                    id="palette_header_title",
+                    markup=False,
+                )
+                yield ShortcutHints(
+                    "[Esc] Close",
+                    "[Up/Down] Select",
+                    "[Right] Open",
+                    id="palette_nav_hint",
+                )
             with Horizontal(id="--input"):
                 yield SearchIcon()
                 yield CyGuideCommandInput(placeholder=self._placeholder, select_on_focus=False)
@@ -114,6 +128,12 @@ class CyGuideCommandPalette(CommandPalette):
                     yield Button("\u25b6")
             with Vertical(id="--results"):
                 yield CommandList()
+                yield Label(
+                    "No matching commands. Press Esc to close or clear your search.",
+                    id="palette_empty_label",
+                    classes="hidden",
+                    markup=False,
+                )
                 yield LoadingIndicator()
 
     def _refresh_command_list(
@@ -122,6 +142,16 @@ class CyGuideCommandPalette(CommandPalette):
         super()._refresh_command_list(
             command_list, commands, clear_current
         )  # codeguard: ignore[PRIVATE_STATE_LEAK,PRIVATE_STATE_LEAK_REGEX]
+        try:
+            empty_label = self.query_one("#palette_empty_label", Label)
+            cmd_input = self.query_one(CyGuideCommandInput)
+            has_query = bool(cmd_input.value.strip())
+            empty_label.set_class(
+                not (has_query and command_list.option_count == 0),
+                "hidden",
+            )
+        except Exception:
+            pass
         last = getattr(self.app, "last_palette_highlight", None)
         if last is not None and command_list.option_count > 0:
             if isinstance(last, int) and 0 <= last < command_list.option_count:
@@ -298,6 +328,7 @@ class CyGuideApp(App):
 
         self.console.push_theme(CYGUIDE_MARKDOWN_THEME)
         self._cached_tool_health: Dict[str, Dict[str, Any]] = {}
+        self._home_refresh_needed: bool = False
         self.navigating_sub_palette: bool = False
         self.last_palette_highlight: Optional[Any] = None
         self._last_f1_time: float = 0.0
@@ -933,6 +964,7 @@ class CyGuideApp(App):
         self._configure_dashboard()
         self.selected_session_id = self.selected_workspace_id = None
         self.save_settings({"db_path": new_db_path})
+        self.mark_home_refresh_needed()
         await old_power.shutdown()
         await old_power.executor.shutdown()
         await old_store.close()
@@ -1014,9 +1046,20 @@ class CyGuideApp(App):
         )
         self.reload_explainer()
         self.reload_registry()
+        self.mark_home_refresh_needed()
         self.notify(
             "Configuration reset to CLI defaults (API keys preserved)", title="Config Reset"
         )
+
+    def mark_home_refresh_needed(self) -> None:
+        """Mark the Home screen as needing a data refresh on next resume."""
+        self._home_refresh_needed = True
+
+    def consume_home_refresh_needed(self) -> bool:
+        """Return whether the Home screen needs a data refresh and clear the flag."""
+        needed = self._home_refresh_needed
+        self._home_refresh_needed = False
+        return needed
 
     def record_shortcuts_toggle(self, timestamp: Optional[float] = None) -> None:
         """Record the timestamp when the shortcuts modal was opened or dismissed for debounce."""

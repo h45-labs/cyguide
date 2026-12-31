@@ -27,6 +27,14 @@ from cyguide.ui.widgets.forms import (
 )
 
 
+def _strip_leading_glyph(text: str) -> str:
+    """Strip repeated leading status glyphs ('▲ ', '● ') from diagnostic messages."""
+    clean = (text or "").strip()
+    while clean.startswith(("▲ ", "● ")):
+        clean = clean[2:].lstrip()
+    return clean
+
+
 def format_key_status_pill(raw_key: Optional[str], is_active: bool) -> str:
     """Format the status indicator pill for an AI provider key."""
     if not raw_key or is_placeholder_key(raw_key):
@@ -594,6 +602,8 @@ class ConfigModal(ModalScreen[None]):
         self.active_key_id: Optional[str] = None
         self.editing_profile_id: Optional[str] = None
         self.is_dirty: bool = False
+        self._is_loading_inputs: bool = True
+        self._ollama_reachable: Optional[bool] = None
 
     def action_dismiss_modal(self) -> None:
         self.dismiss()
@@ -798,7 +808,7 @@ class ConfigModal(ModalScreen[None]):
                 yield ShortcutHints("[Esc] Close", "[PgUp/PgDn] Tabs", id="config_nav_hint")
 
             yield Label(self._get_active_status_text(), id="config_status_label")
-            yield Label("", id="config_feedback_banner", markup=False)
+            yield Label("", id="config_feedback_banner", classes="hidden", markup=False)
 
             with TabbedContent(id="config_tabs"):
                 with TabPane("Local LLM (Ollama)", id="tab_ollama"):
@@ -809,14 +819,18 @@ class ConfigModal(ModalScreen[None]):
                     )
 
                     with Horizontal(classes="config_switch_row"):
-                        yield Label("Enable Local Ollama:", classes="config_switch_label")
+                        yield Label(
+                            "Enable Local Ollama:",
+                            classes="config_switch_label",
+                            markup=False,
+                        )
                         yield Switch(value=use_ollama, id="cfg_use_ollama")
                         badge_text = (
                             "[bold green]● ON[/bold green]" if use_ollama else "[dim]⊘ OFF[/dim]"
                         )
                         yield Label(badge_text, id="cfg_ollama_switch_badge")
 
-                    yield Label("Model Name [--model]:", classes="config_field_label")
+                    yield Label("Model Name", classes="config_field_label", markup=False)
                     yield Input(
                         value=ollama_model,
                         placeholder="e.g. gemma, llama3, mistral",
@@ -824,7 +838,7 @@ class ConfigModal(ModalScreen[None]):
                     )
                     yield FormErrorLabel("cfg_ollama_model")
 
-                    yield Label("Base URL:", classes="config_field_label")
+                    yield Label("Base URL", classes="config_field_label", markup=False)
                     yield Input(
                         value=ollama_base_url,
                         placeholder="http://localhost:11434",
@@ -840,22 +854,30 @@ class ConfigModal(ModalScreen[None]):
                     )
 
                     use_cloud_api = getattr(app, "use_cloud_api", True)
-                    with Horizontal(classes="config_switch_row"):
-                        yield Label("Enable Cloud AI Access:", classes="config_switch_label")
-                        yield Switch(value=use_cloud_api, id="cfg_use_cloud_api")
-                        cloud_badge_text = (
-                            "[bold green]● ON[/bold green]" if use_cloud_api else "[dim]⊘ OFF[/dim]"
-                        )
-                        yield Label(cloud_badge_text, id="cfg_cloud_switch_badge")
 
                     # View 1: Keys List View (Visible by default)
                     with Vertical(id="cfg_cloud_list_view"):
+                        with Horizontal(classes="config_switch_row", id="cfg_cloud_switch_row"):
+                            yield Label(
+                                "Enable Cloud AI Access:",
+                                classes="config_switch_label",
+                                markup=False,
+                            )
+                            yield Switch(value=use_cloud_api, id="cfg_use_cloud_api")
+                            cloud_badge_text = (
+                                "[bold green]● ON[/bold green]"
+                                if use_cloud_api
+                                else "[dim]⊘ OFF[/dim]"
+                            )
+                            yield Label(cloud_badge_text, id="cfg_cloud_switch_badge")
+
                         # Key Profiles Toolbar Header (Title + Add Key)
                         with Horizontal(classes="cfg_section_header", id="cfg_key_bar"):
                             yield Label(
                                 f"Configured Keys ({len(self.cloud_keys)}):",
                                 classes="cfg_section_title",
                                 id="cfg_keys_title_lbl",
+                                markup=False,
                             )
                             yield Button(
                                 "+ Add Key",
@@ -870,51 +892,65 @@ class ConfigModal(ModalScreen[None]):
 
                     # View 2: Key Editor View (Hidden by default, opened by Edit or + Add Key)
                     with Vertical(id="cfg_key_editor", classes="hidden"):
-                        yield Label("✎ Edit Key Profile", id="cfg_editor_title")
+                        yield Label("✎ Edit Key Profile", id="cfg_editor_title", markup=False)
 
-                        yield Label("Profile Label / Name:", classes="config_field_label")
-                        yield Input(
-                            value=key_name,
-                            placeholder="e.g. Primary OpenAI, Groq Backup, Claude Work",
-                            id="cfg_key_name",
-                        )
+                        with Horizontal(classes="cfg_editor_field_row"):
+                            yield Label("Profile Name", classes="cfg_inline_label", markup=False)
+                            yield Input(
+                                value=key_name,
+                                placeholder="e.g. Primary OpenAI, Groq Backup",
+                                id="cfg_key_name",
+                                classes="cfg_inline_input",
+                            )
                         yield FormErrorLabel("cfg_key_name")
 
-                        yield Label("Provider [CYGUIDE_API_TYPE]:", classes="config_field_label")
-                        yield Input(
-                            value=api_type,
-                            placeholder="openai, groq, anthropic, openrouter (or leave blank)",
-                            id="cfg_api_type",
-                        )
+                        with Horizontal(classes="cfg_editor_field_row"):
+                            yield Label("Provider", classes="cfg_inline_label", markup=False)
+                            yield Input(
+                                value=api_type,
+                                placeholder="openai, groq, anthropic, openrouter",
+                                id="cfg_api_type",
+                                classes="cfg_inline_input",
+                            )
                         yield FormErrorLabel("cfg_api_type")
 
-                        yield Label("API Key [CYGUIDE_API_KEY]:", classes="config_field_label")
-                        yield Input(
-                            value=api_key,
-                            password=True,
-                            placeholder="API key (leave blank to clear / use local LLM)",
-                            id="cfg_api_key",
-                        )
+                        with Horizontal(classes="cfg_editor_field_row"):
+                            yield Label("API Key", classes="cfg_inline_label", markup=False)
+                            yield Input(
+                                value=api_key,
+                                password=True,
+                                placeholder="API key (leave blank to clear)",
+                                id="cfg_api_key",
+                                classes="cfg_inline_input",
+                            )
                         yield FormErrorLabel("cfg_api_key")
 
-                        yield Label("Model [CYGUIDE_API_MODEL]:", classes="config_field_label")
-                        yield Input(
-                            value=api_model,
-                            placeholder="e.g. gpt-4o, llama-3.3-70b-versatile, claude-3-5-sonnet",
-                            id="cfg_api_model",
-                        )
+                        with Horizontal(classes="cfg_editor_field_row"):
+                            yield Label("Model", classes="cfg_inline_label", markup=False)
+                            yield Input(
+                                value=api_model,
+                                placeholder="e.g. gpt-4o, llama-3.3-70b-versatile",
+                                id="cfg_api_model",
+                                classes="cfg_inline_input",
+                            )
                         yield FormErrorLabel("cfg_api_model")
 
-                        yield Label("Base URL [CYGUIDE_API_BASE]:", classes="config_field_label")
-                        yield Input(
-                            value=api_base,
-                            placeholder="e.g. https://api.openai.com/v1",
-                            id="cfg_api_base",
-                        )
+                        with Horizontal(classes="cfg_editor_field_row"):
+                            yield Label("Base URL", classes="cfg_inline_label", markup=False)
+                            yield Input(
+                                value=api_base,
+                                placeholder="e.g. https://api.openai.com/v1",
+                                id="cfg_api_base",
+                                classes="cfg_inline_input",
+                            )
                         yield FormErrorLabel("cfg_api_base")
 
                         with Horizontal(classes="config_switch_row", id="cfg_editor_switch_row"):
-                            yield Label("Include in Fallback Chain:", classes="config_switch_label")
+                            yield Label(
+                                "Include in Fallback Chain:",
+                                classes="config_switch_label",
+                                markup=False,
+                            )
                             yield Switch(value=key_enabled, id="cfg_key_enabled")
                             badge_txt = (
                                 "[bold green]● YES[/bold green]"
@@ -946,11 +982,11 @@ class ConfigModal(ModalScreen[None]):
                         id="cfg_db_status_msg",
                         classes="config_tab_banner",
                     )
-                    yield Label("SQLite Database Path [--db]:", classes="config_field_label")
+                    yield Label("Database Path", classes="config_field_label", markup=False)
                     yield Input(value=db_path, placeholder=default_db_placeholder, id="cfg_db_path")
                     yield FormErrorLabel("cfg_db_path")
 
-                    yield Label("Session Exports Directory Path:", classes="config_field_label")
+                    yield Label("Session Exports", classes="config_field_label", markup=False)
                     yield Input(
                         value=exports_dir,
                         placeholder=default_exports_placeholder,
@@ -958,7 +994,7 @@ class ConfigModal(ModalScreen[None]):
                     )
                     yield FormErrorLabel("cfg_exports_dir")
 
-                    yield Label("Markdown Reports Directory Path:", classes="config_field_label")
+                    yield Label("Markdown Reports", classes="config_field_label", markup=False)
                     yield Input(
                         value=reports_dir,
                         placeholder=default_reports_placeholder,
@@ -970,9 +1006,9 @@ class ConfigModal(ModalScreen[None]):
                     yield Label(
                         self._get_tools_quick_status(tools_dir),
                         id="cfg_tools_status_msg",
-                        classes="config_tab_banner",
+                        classes=f"config_tab_banner {self._get_tools_status_class(tools_dir)}",
                     )
-                    yield Label("Custom Tools Directory [--tools]:", classes="config_field_label")
+                    yield Label("Custom Tools Dir", classes="config_field_label", markup=False)
                     yield Input(
                         value=tools_dir,
                         placeholder="bundled tools/ (leave blank for default)",
@@ -1020,12 +1056,6 @@ class ConfigModal(ModalScreen[None]):
         except Exception:
             pass
 
-        if use_ollama:
-            return "● Active Engine: Local Ollama"
-
-        if not use_cloud_api:
-            return "◆ Active Engine: Local Ollama (Cloud AI Access Disabled)"
-
         keys = getattr(self, "cloud_keys", None)
         if keys is None:
             keys = getattr(app, "cloud_keys", [])
@@ -1033,10 +1063,31 @@ class ConfigModal(ModalScreen[None]):
         valid_keys = [
             k for k in keys if k.get("api_key") and not is_placeholder_key(k.get("api_key"))
         ]
-        if valid_keys:
-            return "● Active Engine: Cloud AI"
 
-        return "◆ Active Engine: Local Ollama (No Cloud API Key Configured)"
+        if use_ollama:
+            if self._ollama_reachable is True:
+                reach = "Reachable"
+            elif self._ollama_reachable is False:
+                reach = "Offline"
+            else:
+                reach = "Checking…"
+            fallback = " · Cloud fallback ready" if (use_cloud_api and valid_keys) else ""
+            return f"● Active Engine: Local Ollama (Enabled · {reach}{fallback})"
+
+        if not use_cloud_api:
+            return "⊘ No AI Engine Active (AI-free mode · Ollama & Cloud AI disabled)"
+
+        if valid_keys:
+            active_prof = self._get_active_profile_dict()
+            active_key = (active_prof.get("api_key") or "").strip() if active_prof else ""
+            if active_key and not is_placeholder_key(active_key):
+                return "● Active Engine: Cloud AI (Enabled · Configured)"
+            enabled_valid = [k for k in valid_keys if k.get("enabled", True)]
+            if enabled_valid:
+                return "● Active Engine: Cloud AI (Enabled · Fallback key configured)"
+            return "▲ Cloud AI Enabled (Active profile missing key · Standby disabled)"
+
+        return "⊘ No AI Engine Active (Ollama disabled · No Cloud key configured)"
 
     def _get_ollama_quick_status(self, url: str, model: str) -> str:
         norm_url = normalize_ollama_url(url)
@@ -1088,70 +1139,128 @@ class ConfigModal(ModalScreen[None]):
                 return "● Database file exists"
         return "◆ Database file will be created on first use"
 
-    def _get_tools_quick_status(self, path: str) -> str:
+    def _get_tool_health_counts(self) -> Tuple[int, int, int]:
+        """Return (total_loaded, ready_count, missing_count) for registered tools."""
         reg = getattr(self.app, "registry", None)
-        count = len(tool_names(reg)) if reg else 0
+        names = tool_names(reg) if reg else []
+        count = len(names)
+        if count == 0:
+            return 0, 0, 0
+        health = getattr(self.app, "_cached_tool_health", None)
+        if not health and reg:
+            if hasattr(self.app, "check_and_update_tool_health"):
+                health = self.app.check_and_update_tool_health()
+            else:
+                from cyguide.coordination.diagnostics import DiagnosticEngine
+
+                health = DiagnosticEngine.check_tool_health(reg)
+        if not health:
+            return count, 0, 0
+        ready = sum(1 for name in names if (health.get(name) or {}).get("healthy"))
+        missing = max(0, count - ready)
+        return count, ready, missing
+
+    def _get_tools_status_class(self, path: str) -> str:
+        if path:
+            expanded = os.path.abspath(os.path.expanduser(path))
+            if not os.path.isdir(expanded):
+                return "status_error"
+        count, _ready, missing = self._get_tool_health_counts()
+        if count == 0 or missing > 0:
+            return "status_warn"
+        return "status_ok"
+
+    def _refresh_tools_status_banner(self, path: Optional[str] = None) -> None:
+        try:
+            if path is None:
+                path = self.query_one("#cfg_tools_dir", Input).value.strip()
+            lbl = self.query_one("#cfg_tools_status_msg", Label)
+            lbl.update(self._get_tools_quick_status(path))
+            lbl.remove_class("status_ok", "status_warn", "status_error")
+            lbl.add_class(self._get_tools_status_class(path))
+        except Exception:
+            pass
+
+    def _get_tools_quick_status(self, path: str) -> str:
+        count, ready, missing = self._get_tool_health_counts()
         if not path:
-            return f"● Bundled tools active ({count} tools loaded)"
+            if count == 0:
+                return "▲ No bundled tools loaded (0 tools)"
+            if missing > 0:
+                return f"▲ {count} tools loaded ({ready} ready, {missing} missing on PATH · see Tool Health)"
+            return f"● Bundled tools ready ({ready}/{count} binaries available)"
         expanded = os.path.abspath(os.path.expanduser(path))
         if os.path.isdir(expanded):
+            if count > 0 and missing > 0:
+                return f"▲ {count} tools loaded from {os.path.basename(expanded)} ({ready} ready, {missing} missing on PATH · see Tool Health)"
+            if count > 0:
+                return f"● Custom tools ready ({ready}/{count} binaries available from {os.path.basename(expanded)})"
             return f"● Custom tools folder ({count} tools loaded from {os.path.basename(expanded)})"
         if not os.path.exists(expanded):
             return f"▲ Directory does not exist: {expanded}"
         return f"▲ Path is not a directory: {expanded}"
 
     def on_mount(self) -> None:
+        def finish_initial_load():
+            self._is_loading_inputs = False
+            self.is_dirty = False
+
         def apply_focus():
-            tabs_map = {
-                "ollama": ("tab_ollama", "#cfg_use_ollama"),
-                "use_ollama": ("tab_ollama", "#cfg_use_ollama"),
-                "ollama_model": ("tab_ollama", "#cfg_ollama_model"),
-                "model": (
-                    "tab_ollama" if getattr(self.app, "use_ollama", False) else "tab_cloud",
-                    "#cfg_ollama_model"
-                    if getattr(self.app, "use_ollama", False)
-                    else "#cfg_api_model",
-                ),
-                "ollama_base_url": ("tab_ollama", "#cfg_ollama_base_url"),
-                "cloud": ("tab_cloud", "#cfg_use_cloud_api"),
-                "use_cloud_api": ("tab_cloud", "#cfg_use_cloud_api"),
-                "api": ("tab_cloud", "#cfg_api_key"),
-                "api_key": ("tab_cloud", "#cfg_api_key"),
-                "api_type": ("tab_cloud", "#cfg_api_type"),
-                "api_model": ("tab_cloud", "#cfg_api_model"),
-                "api_base": ("tab_cloud", "#cfg_api_base"),
-                "db": ("tab_db", "#cfg_db_path"),
-                "db_path": ("tab_db", "#cfg_db_path"),
-                "exports": ("tab_db", "#cfg_exports_dir"),
-                "exports_dir": ("tab_db", "#cfg_exports_dir"),
-                "reports": ("tab_db", "#cfg_reports_dir"),
-                "reports_dir": ("tab_db", "#cfg_reports_dir"),
-                "tools": ("tab_tools", "#cfg_tools_dir"),
-                "tools_dir": ("tab_tools", "#cfg_tools_dir"),
-            }
-            target = tabs_map.get(self.focus_target or "")
-            if target:
-                tab_id, input_id = target
+            try:
+                tabs_map = {
+                    "ollama": ("tab_ollama", "#cfg_use_ollama"),
+                    "use_ollama": ("tab_ollama", "#cfg_use_ollama"),
+                    "ollama_model": ("tab_ollama", "#cfg_ollama_model"),
+                    "model": (
+                        "tab_ollama" if getattr(self.app, "use_ollama", False) else "tab_cloud",
+                        "#cfg_ollama_model"
+                        if getattr(self.app, "use_ollama", False)
+                        else "#cfg_api_model",
+                    ),
+                    "ollama_base_url": ("tab_ollama", "#cfg_ollama_base_url"),
+                    "cloud": ("tab_cloud", "#cfg_use_cloud_api"),
+                    "use_cloud_api": ("tab_cloud", "#cfg_use_cloud_api"),
+                    "api": ("tab_cloud", "#cfg_api_key"),
+                    "api_key": ("tab_cloud", "#cfg_api_key"),
+                    "api_type": ("tab_cloud", "#cfg_api_type"),
+                    "api_model": ("tab_cloud", "#cfg_api_model"),
+                    "api_base": ("tab_cloud", "#cfg_api_base"),
+                    "db": ("tab_db", "#cfg_db_path"),
+                    "db_path": ("tab_db", "#cfg_db_path"),
+                    "exports": ("tab_db", "#cfg_exports_dir"),
+                    "exports_dir": ("tab_db", "#cfg_exports_dir"),
+                    "reports": ("tab_db", "#cfg_reports_dir"),
+                    "reports_dir": ("tab_db", "#cfg_reports_dir"),
+                    "tools": ("tab_tools", "#cfg_tools_dir"),
+                    "tools_dir": ("tab_tools", "#cfg_tools_dir"),
+                }
+                target = tabs_map.get(self.focus_target or "")
+                if target:
+                    tab_id, input_id = target
+                    try:
+                        tabs = self.query_one("#config_tabs", TabbedContent)
+                        tabs.active = tab_id
+                        if input_id in (
+                            "#cfg_api_key",
+                            "#cfg_api_type",
+                            "#cfg_api_model",
+                            "#cfg_api_base",
+                            "#cfg_key_name",
+                        ):
+                            self.switch_cloud_view_sync("editor")
+                        elif input_id == "#cfg_use_cloud_api":
+                            self.switch_cloud_view_sync("list")
+                        self.query_one(input_id).focus()
+                        return
+                    except Exception:
+                        pass
                 try:
-                    tabs = self.query_one("#config_tabs", TabbedContent)
-                    tabs.active = tab_id
-                    if input_id in (
-                        "#cfg_api_key",
-                        "#cfg_api_type",
-                        "#cfg_api_model",
-                        "#cfg_api_base",
-                        "#cfg_key_name",
-                    ):
-                        self.switch_cloud_view_sync("editor")
-                    self.query_one(input_id).focus()
-                    return
+                    self.query_one("#cfg_use_ollama", Switch).focus()
                 except Exception:
                     pass
-            try:
-                self.query_one("#cfg_use_ollama", Switch).focus()
-            except Exception:
-                pass
-            self._update_test_button_label()
+                self._update_test_button_label()
+            finally:
+                self.call_later(finish_initial_load)
 
         self.call_after_refresh(apply_focus)
         self.run_worker(self.probe_status_async())
@@ -1181,6 +1290,7 @@ class ConfigModal(ModalScreen[None]):
             url = self.query_one("#cfg_ollama_base_url", Input).value
             model = self.query_one("#cfg_ollama_model", Input).value
             online, msg = await check_ollama_status(url, model)
+            self._ollama_reachable = online
             lbl = self.query_one("#cfg_ollama_status_msg", Label)
             lbl.update(msg)
             if online and "ready" in msg:
@@ -1192,13 +1302,29 @@ class ConfigModal(ModalScreen[None]):
             else:
                 lbl.remove_class("status_ok", "status_warn")
                 lbl.add_class("status_error")
+            self.query_one("#config_status_label", Label).update(self._get_active_status_text())
         except Exception:
             pass
+
+    def _set_feedback(self, message: str, level: str = "info") -> None:
+        """Update the modal feedback banner with normalized status text and visibility."""
+        try:
+            banner = self.query_one("#config_feedback_banner", Label)
+        except Exception:
+            return
+        banner.remove_class("banner_info", "banner_ok", "banner_warn", "banner_error")
+        text = (message or "").strip()
+        if not text:
+            banner.update("")
+            banner.add_class("hidden")
+            return
+        banner.update(text)
+        banner.add_class(f"banner_{level}")
+        banner.remove_class("hidden")
 
     @work(exclusive=True, group="config_diagnostics")
     async def run_diagnostics(self, target_tab: Optional[str] = None) -> None:
         """Test configuration specific to the currently active tab asynchronously without freezing UI."""
-        banner = self.query_one("#config_feedback_banner", Label)
         test_btn = None
         try:
             test_btn = self.query_one("#cfg_test_btn", Button)
@@ -1214,38 +1340,36 @@ class ConfigModal(ModalScreen[None]):
                 except Exception:
                     target_tab = "tab_ollama"
 
-            banner.remove_class("banner_error", "banner_ok", "banner_warn")
-
             if target_tab == "tab_ollama":
-                banner.update("Testing Ollama connectivity and model...")
-                banner.add_class("banner_info")
+                self._set_feedback("Testing Ollama connectivity and model...", "info")
                 url = self.query_one("#cfg_ollama_base_url", Input).value
                 model = self.query_one("#cfg_ollama_model", Input).value
                 online, msg = await check_ollama_status(url, model)
+                self._ollama_reachable = online
+                clean_msg = _strip_leading_glyph(msg)
                 lbl = self.query_one("#cfg_ollama_status_msg", Label)
                 lbl.update(msg)
                 if online and "ready" in msg:
                     lbl.remove_class("status_error", "status_warn")
                     lbl.add_class("status_ok")
-                    banner.update(f"● Ollama online: {msg}")
-                    banner.remove_class("banner_info", "banner_error", "banner_warn")
-                    banner.add_class("banner_ok")
+                    self._set_feedback(f"● {clean_msg}", "ok")
                 elif online:
                     lbl.remove_class("status_error", "status_ok")
                     lbl.add_class("status_warn")
-                    banner.update(f"▲ Ready with notice: {msg}")
-                    banner.remove_class("banner_info", "banner_error", "banner_ok")
-                    banner.add_class("banner_warn")
+                    self._set_feedback(f"▲ Ready with notice: {clean_msg}", "warn")
                 else:
                     lbl.remove_class("status_ok", "status_warn")
                     lbl.add_class("status_error")
-                    banner.update(f"▲ Issues detected: {msg}")
-                    banner.remove_class("banner_info", "banner_ok", "banner_warn")
-                    banner.add_class("banner_error")
+                    self._set_feedback(f"▲ Issues detected: {clean_msg}", "error")
+                try:
+                    self.query_one("#config_status_label", Label).update(
+                        self._get_active_status_text()
+                    )
+                except Exception:
+                    pass
 
             elif target_tab == "tab_cloud":
-                banner.update("Testing Cloud AI credentials and endpoint...")
-                banner.add_class("banner_info")
+                self._set_feedback("Testing Cloud AI credentials and endpoint...", "info")
                 active_prof = next(
                     (k for k in self.cloud_keys if k.get("id") == self.active_key_id), None
                 )
@@ -1272,29 +1396,23 @@ class ConfigModal(ModalScreen[None]):
                     lbl.update(f"▲ {err_msg}")
                     lbl.remove_class("status_ok")
                     lbl.add_class("status_warn")
-                    banner.update(f"▲ Ready with notice: {err_msg}")
-                    banner.remove_class("banner_info", "banner_error", "banner_ok")
-                    banner.add_class("banner_warn")
+                    self._set_feedback(f"▲ Ready with notice: {err_msg}", "warn")
                 else:
                     ok, msg = await self._test_cloud_api(api_key, api_type, api_model, api_base)
                     msg = sanitize_feedback_message(msg, self._collect_secrets())
+                    clean_msg = _strip_leading_glyph(msg)
                     lbl.update(msg)
                     if ok:
                         lbl.remove_class("status_error", "status_warn")
                         lbl.add_class("status_ok")
-                        banner.update(f"● {msg}")
-                        banner.remove_class("banner_info", "banner_error", "banner_warn")
-                        banner.add_class("banner_ok")
+                        self._set_feedback(f"● {clean_msg}", "ok")
                     else:
                         lbl.remove_class("status_ok", "status_warn")
                         lbl.add_class("status_error")
-                        banner.update(f"▲ Issues detected: {msg}")
-                        banner.remove_class("banner_info", "banner_error", "banner_warn")
-                        banner.add_class("banner_error")
+                        self._set_feedback(f"▲ Issues detected: {clean_msg}", "error")
 
             elif target_tab == "tab_db":
-                banner.update("Testing Database, exports, and reports paths...")
-                banner.add_class("banner_info")
+                self._set_feedback("Testing Database, exports, and reports paths...", "info")
                 raw_db = self.query_one("#cfg_db_path", Input).value
                 norm_db, db_err = normalize_and_validate_db_path(
                     raw_db, getattr(self.app, "data_dir", None)
@@ -1310,29 +1428,23 @@ class ConfigModal(ModalScreen[None]):
                     lbl.update(f"▲ {msg}")
                     lbl.remove_class("status_ok", "status_warn")
                     lbl.add_class("status_error")
-                    banner.update(f"▲ Issues detected: {msg}")
-                    banner.remove_class("banner_info", "banner_error", "banner_warn")
-                    banner.add_class("banner_error")
+                    self._set_feedback(f"▲ Issues detected (Database): {msg}", "error")
                 else:
                     ok, msg = await asyncio.to_thread(self._test_db_writable, norm_db)
+                    clean_msg = _strip_leading_glyph(msg)
                     if ok:
                         lbl.update(msg)
                         lbl.remove_class("status_error", "status_warn")
                         lbl.add_class("status_ok")
-                        banner.update(f"● {msg}")
-                        banner.remove_class("banner_info", "banner_error", "banner_warn")
-                        banner.add_class("banner_ok")
+                        self._set_feedback(f"● {clean_msg}", "ok")
                     else:
                         lbl.update(f"▲ {msg}")
                         lbl.remove_class("status_ok", "status_warn")
                         lbl.add_class("status_error")
-                        banner.update(f"▲ Issues detected: {msg}")
-                        banner.remove_class("banner_info", "banner_error", "banner_warn")
-                        banner.add_class("banner_error")
+                        self._set_feedback(f"▲ Issues detected (Database): {clean_msg}", "error")
 
             elif target_tab == "tab_tools":
-                banner.update("Testing Custom Tools directory...")
-                banner.add_class("banner_info")
+                self._set_feedback("Testing Custom Tools directory...", "info")
                 raw_tools = self.query_one("#cfg_tools_dir", Input).value
                 norm_tools, tools_err = normalize_and_validate_tools_dir(raw_tools)
                 lbl = self.query_one("#cfg_tools_status_msg", Label)
@@ -1340,25 +1452,24 @@ class ConfigModal(ModalScreen[None]):
                     lbl.update(f"▲ {tools_err}")
                     lbl.remove_class("status_ok", "status_warn")
                     lbl.add_class("status_error")
-                    banner.update(f"▲ Issues detected: {tools_err}")
-                    banner.remove_class("banner_info", "banner_error", "banner_warn")
-                    banner.add_class("banner_error")
+                    self._set_feedback(f"▲ Issues detected (Tools): {tools_err}", "error")
                 else:
                     ok, msg = await asyncio.to_thread(self._test_tools_directory, norm_tools or "")
+                    clean_msg = _strip_leading_glyph(msg)
                     if ok:
                         lbl.update(msg)
-                        lbl.remove_class("status_error", "status_warn")
-                        lbl.add_class("status_ok")
-                        banner.update(f"● {msg}")
-                        banner.remove_class("banner_info", "banner_error", "banner_warn")
-                        banner.add_class("banner_ok")
+                        lbl.remove_class("status_error", "status_warn", "status_ok")
+                        if "missing on PATH" in msg:
+                            lbl.add_class("status_warn")
+                            self._set_feedback(f"▲ {clean_msg}", "warn")
+                        else:
+                            lbl.add_class("status_ok")
+                            self._set_feedback(f"● {clean_msg}", "ok")
                     else:
                         lbl.update(f"▲ {msg}")
                         lbl.remove_class("status_ok", "status_warn")
                         lbl.add_class("status_error")
-                        banner.update(f"▲ Issues detected: {msg}")
-                        banner.remove_class("banner_info", "banner_error", "banner_warn")
-                        banner.add_class("banner_error")
+                        self._set_feedback(f"▲ Issues detected (Tools): {clean_msg}", "error")
         finally:
             if test_btn is not None:
                 try:
@@ -1375,13 +1486,14 @@ class ConfigModal(ModalScreen[None]):
         return DiagnosticEngine.validate_db_path(path)
 
     def _test_tools_directory(self, path: str) -> Tuple[bool, str]:
+        count, ready, missing = self._get_tool_health_counts()
         if not path or not path.strip():
-            count = (
-                len(tool_names(self.app.registry))
-                if hasattr(self.app, "registry") and self.app.registry
-                else 0
-            )
-            return True, f"Using bundled CyGuide tools ({count} tools available)."
+            if count > 0 and missing > 0:
+                return (
+                    True,
+                    f"Bundled tools: {count} tools loaded ({ready} ready, {missing} missing on PATH · see Tool Health).",
+                )
+            return True, f"Using bundled CyGuide tools ({ready}/{count} tools ready on PATH)."
         expanded = os.path.abspath(os.path.expanduser(path.strip()))
         if not os.path.exists(expanded):
             return False, f"Tools directory does not exist: {expanded}"
@@ -1395,7 +1507,7 @@ class ConfigModal(ModalScreen[None]):
             ]
             return (
                 True,
-                f"Custom tools directory verified ({len(files)} files/folders in {os.path.basename(expanded)}).",
+                f"Custom tools directory verified ({len(files)} files/folders in {os.path.basename(expanded)}; {count} tools loaded, {ready} ready).",
             )
         except Exception as e:
             return False, f"Cannot read tools directory: {e}"
@@ -1781,6 +1893,13 @@ class ConfigModal(ModalScreen[None]):
         if event.input.id:
             clear_field_error(self, event.input.id)
         self.is_dirty = True
+        if event.input.id in ("cfg_ollama_base_url", "cfg_ollama_model"):
+            self._ollama_reachable = None
+            try:
+                self.query_one("#config_status_label", Label).update(self._get_active_status_text())
+            except Exception:
+                pass
+
         cloud_inputs = {
             "cfg_key_name",
             "cfg_api_type",
@@ -1887,13 +2006,7 @@ class ConfigModal(ModalScreen[None]):
                 except Exception:
                     pass
 
-        try:
-            banner = self.query_one("#config_feedback_banner", Label)
-            banner.update("● Unsaved changes · Click 'Save & Apply' to commit")
-            banner.remove_class("banner_ok", "banner_error", "banner_info")
-            banner.add_class("banner_warn")
-        except Exception:
-            pass
+        self._set_feedback("● Unsaved changes · Click 'Save & Apply' to commit", "warn")
 
     def on_key(self, event: events.Key) -> None:
         focused = self.focused
@@ -2025,7 +2138,6 @@ class ConfigModal(ModalScreen[None]):
         except Exception:
             pass
 
-        banner = self.query_one("#config_feedback_banner", Label)
         for field_id in self._FIELD_TAB_MAP:
             clear_field_error(self, field_id)
         self._invalid_profile_id = None
@@ -2108,9 +2220,7 @@ class ConfigModal(ModalScreen[None]):
                     secrets=secrets,
                 )
                 first_msg = sanitize_feedback_message(issues[0].message, secrets)
-                banner.update(f"▲ Cannot save: {first_msg}")
-                banner.remove_class("banner_info", "banner_ok", "banner_warn")
-                banner.add_class("banner_error")
+                self._set_feedback(f"▲ Cannot save: {first_msg}", "error")
                 self.app.notify(first_msg, title="Validation Error", severity="error")
                 return
 
@@ -2149,16 +2259,16 @@ class ConfigModal(ModalScreen[None]):
                     api_model = "gpt-4o"
 
             app = self.app
+            old_tools_dir = getattr(app, "tools_dir", None)
+            old_db_path = getattr(app, "db_path", None)
 
             # 5. Switch Database if changed
-            if norm_db != getattr(app, "db_path", None):
+            if norm_db != old_db_path:
                 try:
                     await app.switch_database(norm_db)
                 except Exception as e:
                     safe_error = sanitize_feedback_message(str(e), secrets)
-                    banner.update(f"▲ Failed to connect to database: {safe_error}")
-                    banner.remove_class("banner_info", "banner_ok", "banner_warn")
-                    banner.add_class("banner_error")
+                    self._set_feedback(f"▲ Failed to connect to database: {safe_error}", "error")
                     app.notify(f"Database error: {safe_error}", title="Error", severity="error")
                     return
             else:
@@ -2220,13 +2330,19 @@ class ConfigModal(ModalScreen[None]):
 
             # 9. Reload Tool Registry & check for errors
             tool_issues = ""
-            if hasattr(app, "reload_registry"):
+            if norm_tools != old_tools_dir and hasattr(app, "reload_registry"):
                 await asyncio.to_thread(app.reload_registry)
                 if count := load_error_count(app.registry):
                     tool_issues = f" ({count} tool loading error{'s' if count > 1 else ''})"
 
+            if (norm_tools != old_tools_dir or norm_db != old_db_path) and hasattr(
+                app, "mark_home_refresh_needed"
+            ):
+                app.mark_home_refresh_needed()
+
             # 10. Update UI state in-place (DO NOT DISMISS!)
             self.is_dirty = False
+            self._refresh_tools_status_banner(norm_tools or "")
             try:
                 sel = self.query_one("#cfg_key_select", Select)
                 sel.set_options(self._get_select_options())
@@ -2247,14 +2363,13 @@ class ConfigModal(ModalScreen[None]):
             # Inform user if credentials missing or valid
             if use_cloud_api and (not api_key or is_placeholder_key(api_key)):
                 prof_title = active_prof.get("name") if active_prof else "None"
-                warn_msg = f"✓ Settings saved. ⚠️ Profile '{prof_title}' is missing an API key (Local Ollama will be used)."
-                banner.update(warn_msg)
-                banner.remove_class("banner_info", "banner_error", "banner_ok")
-                banner.add_class("banner_warn")
+                warn_msg = f"✓ Settings saved. ▲ Profile '{prof_title}' is missing an API key (Local Ollama will be used)."
+                self._set_feedback(warn_msg, "warn")
             else:
-                banner.update(f"✓ Configuration saved and applied successfully!{tool_issues}")
-                banner.remove_class("banner_info", "banner_error", "banner_warn")
-                banner.add_class("banner_ok")
+                self._set_feedback(
+                    f"✓ Configuration saved and applied successfully!{tool_issues}",
+                    "ok",
+                )
 
             notice = f"Configuration saved and applied!{tool_issues}"
             app.notify(
@@ -2262,9 +2377,7 @@ class ConfigModal(ModalScreen[None]):
             )
         except Exception as e:
             safe_err = sanitize_feedback_message(str(e), secrets)
-            banner.update(f"▲ Error saving settings: {safe_err}")
-            banner.remove_class("banner_info", "banner_ok", "banner_warn")
-            banner.add_class("banner_error")
+            self._set_feedback(f"▲ Error saving settings: {safe_err}", "error")
             self.app.notify(f"Failed to save settings: {safe_err}", title="Error", severity="error")
         finally:
             if save_btn is not None:
@@ -2316,12 +2429,16 @@ class ConfigModal(ModalScreen[None]):
                 self._is_loading_inputs = False
 
             self.is_dirty = True
-            banner = self.query_one("#config_feedback_banner", Label)
-            banner.update(
-                "● Standard defaults loaded (saved API keys preserved). Click 'Save & Apply' to commit."
+            self._ollama_reachable = None
+            try:
+                self.query_one("#config_status_label", Label).update(self._get_active_status_text())
+            except Exception:
+                pass
+            self._refresh_tools_status_banner("")
+            self._set_feedback(
+                "● Standard defaults loaded (saved API keys preserved). Click 'Save & Apply' to commit.",
+                "warn",
             )
-            banner.remove_class("banner_error", "banner_ok", "banner_info")
-            banner.add_class("banner_warn")
             self.app.notify(
                 "Standard defaults loaded (API keys preserved). Click 'Save & Apply' to commit.",
                 title="Defaults Loaded",
