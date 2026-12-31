@@ -604,11 +604,14 @@ class ConfigModal(ModalScreen[None]):
         self.is_dirty: bool = False
         self._is_loading_inputs: bool = True
         self._ollama_reachable: Optional[bool] = None
+        self._previous_focus: Any = None
 
     def action_dismiss_modal(self) -> None:
         self.dismiss()
 
     def action_prev_tab(self) -> None:
+        if self.has_class("too-small"):
+            return
         tabs = self.query_one("#config_tabs", TabbedContent)
         tab_ids = ["tab_ollama", "tab_cloud", "tab_db", "tab_tools"]
         curr = tabs.active
@@ -618,6 +621,8 @@ class ConfigModal(ModalScreen[None]):
             self._update_test_button_label(tabs.active)
 
     def action_next_tab(self) -> None:
+        if self.has_class("too-small"):
+            return
         tabs = self.query_one("#config_tabs", TabbedContent)
         tab_ids = ["tab_ollama", "tab_cloud", "tab_db", "tab_tools"]
         curr = tabs.active
@@ -627,6 +632,8 @@ class ConfigModal(ModalScreen[None]):
             self._update_test_button_label(tabs.active)
 
     def action_goto_tab(self, tab_id: str) -> None:
+        if self.has_class("too-small"):
+            return
         tabs = self.query_one("#config_tabs", TabbedContent)
         tabs.active = tab_id
         self._update_test_button_label(tab_id)
@@ -799,6 +806,11 @@ class ConfigModal(ModalScreen[None]):
         )()
 
         with Vertical(id="config_card"):
+            yield Label(
+                "Settings needs 80 × 24.\nResize or press Esc to close.",
+                id="config_minimum",
+                markup=False,
+            )
             with Horizontal(id="config_header_row"):
                 yield Label(
                     build_wordmark("  /  Settings"),
@@ -1201,6 +1213,8 @@ class ConfigModal(ModalScreen[None]):
         return f"▲ Path is not a directory: {expanded}"
 
     def on_mount(self) -> None:
+        self._apply_responsive_layout(self.size)
+
         def finish_initial_load():
             self._is_loading_inputs = False
             self.is_dirty = False
@@ -1250,12 +1264,22 @@ class ConfigModal(ModalScreen[None]):
                             self.switch_cloud_view_sync("editor")
                         elif input_id == "#cfg_use_cloud_api":
                             self.switch_cloud_view_sync("list")
-                        self.query_one(input_id).focus()
+                        widget = self.query_one(input_id)
+                        if self.has_class("too-small"):
+                            self._previous_focus = widget
+                            self.set_focus(None)
+                        else:
+                            widget.focus()
                         return
                     except Exception:
                         pass
                 try:
-                    self.query_one("#cfg_use_ollama", Switch).focus()
+                    default_widget = self.query_one("#cfg_use_ollama", Switch)
+                    if self.has_class("too-small"):
+                        self._previous_focus = default_widget
+                        self.set_focus(None)
+                    else:
+                        default_widget.focus()
                 except Exception:
                     pass
                 self._update_test_button_label()
@@ -1264,6 +1288,29 @@ class ConfigModal(ModalScreen[None]):
 
         self.call_after_refresh(apply_focus)
         self.run_worker(self.probe_status_async())
+
+    def on_resize(self, event: events.Resize) -> None:
+        self._apply_responsive_layout(event.size)
+
+    def _apply_responsive_layout(self, size: Any) -> None:
+        was_small = self.has_class("too-small")
+        small = size.width < 80 or size.height < 24
+        if small and not was_small:
+            if self.focused is not None:
+                self._previous_focus = self.focused
+            self.set_focus(None)
+        self.set_class(small, "too-small")
+        if small:
+            self.set_focus(None)
+        elif was_small and not small:
+            target = self._previous_focus
+            if target is None or not target.is_mounted or not target.display:
+                try:
+                    target = self.query_one("#cfg_use_ollama", Switch)
+                except Exception:
+                    target = None
+            if target is not None:
+                target.focus()
 
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         self._update_test_button_label(event.tabbed_content.active)
