@@ -285,3 +285,210 @@ async def test_tool_health_modal_size_stability_across_navigation(tmp_path, size
                 assert detail.region.size == baseline_detail_size
                 assert close_btn.region == baseline_close_region
                 assert detail_scroll.scroll_y == 0
+
+
+@pytest.mark.asyncio
+async def test_config_modal_narrow_40x16_recovery_resize_and_esc(tmp_path):
+    """ConfigModal shows 80x24 minimum message at 40x16, hides clipped UI, and recovers on resize or Esc."""
+    app = CyGuideApp(db_path=str(tmp_path / "config_narrow.db"))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        opener_screen = app.screen
+        opener_focus = opener_screen.focused
+
+        app.action_show_config()
+        await pilot.pause(0.1)
+        assert isinstance(app.screen, ConfigModal)
+        modal = app.screen
+
+        # Normal 80x24 state
+        min_label = modal.query_one("#config_minimum", Label)
+        assert not min_label.display
+        assert modal.query_one("#config_tabs").display
+        assert modal.query_one("#config_btn_row").display
+        assert modal.focused is not None
+
+        # Shrink below 80x24 (40x16) -> minimum message shown, form/footer hidden, no hidden focus
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        assert modal.has_class("too-small")
+        assert min_label.display
+        min_text = str(min_label.render())
+        assert "80 × 24" in min_text
+        assert "Esc" in min_text
+        assert not modal.query_one("#config_header_row").display
+        assert not modal.query_one("#config_tabs").display
+        assert not modal.query_one("#config_btn_row").display
+        assert modal.focused is None
+
+        # Tabbing while hidden must not focus any hidden interactive widget
+        await pilot.press("tab")
+        await pilot.pause()
+        assert modal.focused is None
+
+        # Resize back to 80x24 -> restores normal content and focus
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        assert not modal.has_class("too-small")
+        assert not min_label.display
+        assert modal.query_one("#config_tabs").display
+        assert modal.query_one("#config_btn_row").display
+        assert modal.focused is not None
+        assert modal.focused.display
+
+        # Shrink again to 40x16 and press Esc -> dismisses and restores opener focus
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is opener_screen
+        assert app.screen.focused is opener_focus
+
+    # Direct launch at 40x16 also shows minimum message and dismisses cleanly on Esc
+    app2 = CyGuideApp(db_path=str(tmp_path / "config_direct_40x16.db"))
+    async with app2.run_test(size=(40, 16)) as pilot:
+        await pilot.pause()
+        opener_screen = app2.screen
+        opener_focus = opener_screen.focused
+
+        app2.action_show_config()
+        await pilot.pause(0.1)
+        assert isinstance(app2.screen, ConfigModal)
+        modal = app2.screen
+        assert modal.has_class("too-small")
+        assert modal.query_one("#config_minimum").display
+        assert modal.focused is None
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app2.screen is opener_screen
+        assert app2.screen.focused is opener_focus
+
+
+@pytest.mark.asyncio
+async def test_help_dialog_narrow_40x16_recovery_resize_and_esc(tmp_path):
+    """ShortcutsDialog shows 80x24 minimum message at 40x16, hides clipped UI, and recovers on resize or Esc."""
+    app = CyGuideApp(db_path=str(tmp_path / "help_narrow.db"))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        opener_screen = app.screen
+        opener_focus = opener_screen.focused
+
+        await pilot.press("f1")
+        await pilot.pause(0.1)
+        assert isinstance(app.screen, ShortcutsDialog)
+        dialog = app.screen
+
+        min_label = dialog.query_one("#shortcuts_minimum", Label)
+        assert not min_label.display
+        assert dialog.query_one("#shortcuts_scroll", VerticalScroll).has_focus
+
+        # Shrink to 40x16 -> minimum message shown, content/footer hidden, no hidden focus
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        assert dialog.has_class("too-small")
+        assert min_label.display
+        min_text = str(min_label.render())
+        assert "80 × 24" in min_text
+        assert "Esc" in min_text
+        assert not dialog.query_one("#shortcuts_header_row").display
+        assert not dialog.query_one("#shortcuts_scroll").display
+        assert not dialog.query_one(".dialog_buttons").display
+        assert dialog.query_one("#close_shortcuts").region.height == 0
+        assert dialog.focused is None
+
+        await pilot.press("tab")
+        await pilot.pause()
+        assert dialog.focused is None
+
+        # Resize back to 80x24 -> restores normal content and focus
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        assert not dialog.has_class("too-small")
+        assert not min_label.display
+        assert dialog.query_one("#shortcuts_scroll").display
+        assert dialog.query_one("#shortcuts_scroll").has_focus
+
+        # Shrink to 40x16 and dismiss with Esc -> restores opener focus
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is opener_screen
+        assert app.screen.focused is opener_focus
+
+
+@pytest.mark.asyncio
+async def test_command_palette_narrow_40x16_recovery_resize_and_esc(tmp_path):
+    """CyGuideCommandPalette shows 80x24 minimum message at 40x16, hides clipped UI, and recovers on resize or Esc."""
+    app = CyGuideApp(db_path=str(tmp_path / "palette_narrow.db"))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        opener_screen = app.screen
+        opener_focus = opener_screen.focused
+
+        await pilot.press("ctrl+p")
+        await pilot.pause(0.1)
+        assert isinstance(app.screen, CyGuideCommandPalette)
+        palette = app.screen
+
+        min_label = palette.query_one("#palette_minimum", Label)
+        assert not min_label.display
+        assert palette.query_one(CyGuideCommandInput).has_focus
+
+        # Shrink to 40x16 -> minimum message shown, header/input/results hidden, no hidden focus
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        assert palette.has_class("too-small")
+        assert min_label.display
+        min_text = str(min_label.render())
+        assert "80 × 24" in min_text
+        assert "Esc" in min_text
+        assert not palette.query_one("#palette_header_row").display
+        assert not palette.query_one("#--input").display
+        assert not palette.query_one("#--results").display
+        assert palette.focused is None
+
+        # Navigation keys while hidden must not focus hidden widgets or trigger commands
+        await pilot.press("tab", "down", "right", "enter")
+        await pilot.pause()
+        assert app.screen is palette
+        assert palette.focused is None
+
+        # Resize back to 80x24 -> restores palette content, input focus, and search
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        assert not palette.has_class("too-small")
+        assert not min_label.display
+        assert palette.query_one("#--input").display
+        assert palette.query_one("#--results").display
+        cmd_input = palette.query_one(CyGuideCommandInput)
+        assert cmd_input.has_focus
+
+        # Shrink to 40x16 and dismiss with Esc -> restores opener focus
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is opener_screen
+        assert app.screen.focused is opener_focus
+
+    # Direct launch at 40x16 also shows minimum message and dismisses cleanly on Esc
+    app2 = CyGuideApp(db_path=str(tmp_path / "palette_direct_40x16.db"))
+    async with app2.run_test(size=(40, 16)) as pilot:
+        await pilot.pause()
+        opener_screen = app2.screen
+        opener_focus = opener_screen.focused
+
+        await pilot.press("ctrl+p")
+        await pilot.pause(0.1)
+        assert isinstance(app2.screen, CyGuideCommandPalette)
+        palette = app2.screen
+        assert palette.has_class("too-small")
+        assert palette.query_one("#palette_minimum").display
+        assert palette.focused is None
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app2.screen is opener_screen
+        assert app2.screen.focused is opener_focus

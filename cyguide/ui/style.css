@@ -2695,6 +2695,25 @@ ShortcutsDialog {
     margin-top: 1;
 }
 
+#shortcuts_minimum {
+    display: none;
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
+}
+
+ShortcutsDialog.too-small #shortcuts_minimum {
+    display: block;
+}
+
+ShortcutsDialog.too-small #shortcuts_header_row,
+ShortcutsDialog.too-small #shortcuts_scroll,
+ShortcutsDialog.too-small .dialog_buttons {
+    display: none;
+}
+
 /* ==========================================================================
    TOOL BROWSER / LEARNING MODE SELECTION
    ========================================================================== */
@@ -3073,6 +3092,32 @@ CyGuideCommandPalette #--container:focus-within {
     border: round $border-focus;
 }
 
+#palette_minimum {
+    display: none;
+    width: 100%;
+    height: auto;
+    min-height: 3;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
+    padding: 1 0;
+}
+
+CyGuideCommandPalette.too-small #--container {
+    width: 38;
+    max-width: 95%;
+}
+
+CyGuideCommandPalette.too-small #palette_minimum {
+    display: block;
+}
+
+CyGuideCommandPalette.too-small #palette_header_row,
+CyGuideCommandPalette.too-small #--input,
+CyGuideCommandPalette.too-small #--results {
+    display: none;
+}
+
 #palette_header_row {
     height: 1;
     margin-bottom: 1;
@@ -3345,6 +3390,27 @@ ConfigModal {
 
 #config_card:focus-within {
     border: round $border-focus;
+}
+
+#config_minimum {
+    display: none;
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
+}
+
+ConfigModal.too-small #config_minimum {
+    display: block;
+}
+
+ConfigModal.too-small #config_header_row,
+ConfigModal.too-small #config_status_label,
+ConfigModal.too-small #config_feedback_banner,
+ConfigModal.too-small #config_tabs,
+ConfigModal.too-small #config_btn_row {
+    display: none;
 }
 
 #config_header_row {

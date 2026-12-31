@@ -106,9 +106,15 @@ class CyGuideCommandPalette(CommandPalette):
         )
         self.is_sub_palette = is_sub_palette
         self.parent_action = parent_action
+        self._previous_focus: Any = None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="--container"):
+            yield Label(
+                "Command Palette needs 80 × 24.\nResize or press Esc to close.",
+                id="palette_minimum",
+                markup=False,
+            )
             with Horizontal(id="palette_header_row"):
                 yield Label(
                     build_wordmark("  /  Command Palette"),
@@ -162,7 +168,41 @@ class CyGuideCommandPalette(CommandPalette):
                         command_list.highlighted = i
                         break
 
+    def on_mount(self) -> None:
+        self._apply_responsive_layout(self.size)
+
+        def sync_focus() -> None:
+            if self.has_class("too-small"):
+                self.set_focus(None)
+
+        self.call_after_refresh(sync_focus)
+
+    def on_resize(self, event: events.Resize) -> None:
+        self._apply_responsive_layout(event.size)
+
+    def _apply_responsive_layout(self, size: Any) -> None:
+        was_small = self.has_class("too-small")
+        small = size.width < 80 or size.height < 24
+        if small and not was_small:
+            if self.focused is not None:
+                self._previous_focus = self.focused
+            self.set_focus(None)
+        self.set_class(small, "too-small")
+        if small:
+            self.set_focus(None)
+        elif was_small and not small:
+            target = self._previous_focus
+            if target is None or not target.is_mounted or not target.display:
+                try:
+                    target = self.query_one(CyGuideCommandInput)
+                except Exception:
+                    target = None
+            if target is not None:
+                target.focus()
+
     def handle_right_arrow(self) -> None:
+        if self.has_class("too-small"):
+            return
         try:
             command_list = self.query_one(CommandList)
             if command_list.option_count > 0:
@@ -178,6 +218,8 @@ class CyGuideCommandPalette(CommandPalette):
             pass
 
     def handle_left_arrow(self) -> None:
+        if self.has_class("too-small"):
+            return
         if self.is_sub_palette:
             self.dismiss()
             if self.parent_action is not None:
@@ -203,6 +245,10 @@ class CyGuideCommandPalette(CommandPalette):
         await self.on_tool_health_changed(event)
 
     def on_key(self, event: events.Key) -> None:
+        if self.has_class("too-small"):
+            if event.key in ("right", "left", "up", "down", "enter", "pageup", "pagedown"):
+                event.stop()
+            return
         if event.key == "right":
             event.stop()
             self.handle_right_arrow()
