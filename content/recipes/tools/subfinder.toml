@@ -1,0 +1,15 @@
+[[recipes]]
+name = "Passive OSINT Subdomain Enumeration"
+description = "Maintain a recurring external asset inventory to identify and decommission forgotten or legacy subdomains."
+
+[[recipes]]
+name = "DNS Lifecycle and Decommissioned Subdomain Cleanup"
+description = "Remove stale DNS records as part of cloud instance and third-party service teardown so dangling pointers do not remain."
+
+[[recipes]]
+name = "Authorized Discovery Quotas and API Key Hygiene"
+description = "Use dedicated, scoped API tokens with appropriate rate limits for authorized asset discovery workflows."
+
+[[recipes]]
+name = "Inventory change alerts"
+description = "Compare two saved asset inventories. Which newly listed domains lack a named owner or an approved change record?"

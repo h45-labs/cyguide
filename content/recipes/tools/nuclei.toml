@@ -1,0 +1,19 @@
+[[recipes]]
+name = "Critical and High Severity CVE Mitigation"
+description = "Isolate affected systems, apply vendor security patches promptly, and add virtual patching rules in your web application firewall while updates roll out."
+
+[[recipes]]
+name = "Technology Fingerprinting & Asset Profiling"
+description = "Suppress identifying server banner headers in web server configuration and remove default placeholder pages."
+
+[[recipes]]
+name = "Security Misconfigurations & Sensitive Exposure"
+description = "Apply least-privilege access, disable unused endpoints, and restrict administrative portals to internal VPN networks."
+
+[[recipes]]
+name = "SSL/TLS Cipher Suite & Certificate Audit"
+description = "Require TLS 1.2 or higher with forward-secrecy ciphers and automate certificate renewal through an ACME provider."
+
+[[recipes]]
+name = "Scheduled Vulnerability Audits and Load Monitoring"
+description = "Run broad vulnerability audits during approved maintenance windows while monitoring host CPU, memory, and error metrics."

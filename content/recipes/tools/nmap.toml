@@ -1,0 +1,27 @@
+[[recipes]]
+name = "Service version banners"
+description = "Which details in the service banner are needed by clients? Keep an internal version inventory and track patch status even if the public banner omits version numbers."
+
+[[recipes]]
+name = "Firewall access rules"
+description = "Compare the approved service list with the firewall rules. Blocking ICMP echo requests alone does not restrict access to application services."
+
+[[recipes]]
+name = "Half-open connections"
+description = "Compare unusual spikes in half-open connections with normal traffic levels. Check whether legitimate users also experienced delays before changing limits."
+
+[[recipes]]
+name = "Service access review"
+description = "Which services allow anonymous access? Document the ones that require it and restrict administrative services to approved management networks."
+
+[[recipes]]
+name = "Listening ports"
+description = "Match each listening port in the host inventory to a service owner and a business need. Flag obsolete listeners for removal."
+
+[[recipes]]
+name = "UDP Service Discovery (DNS, SNMP, NTP)"
+description = "Filter unused UDP ports at the firewall and disable legacy protocols such as older SNMP versions or NTP monlist that can amplify traffic."
+
+[[recipes]]
+name = "Operating system updates"
+description = "Compare the running kernel version with the approved patch baseline. Check whether an installed update still requires a restart."

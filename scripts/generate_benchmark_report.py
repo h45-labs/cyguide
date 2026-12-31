@@ -638,7 +638,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     --border-hover: rgba(6, 182, 212, 0.4);
     --text-primary: #f8fafc;
     --text-secondary: #94a3b8;
-    --text-muted: #64748b;
+    --text-muted: #899ab2;
     --accent: #06b6d4;
     --accent-glow: rgba(6, 182, 212, 0.15);
     --emerald: #10b981;
@@ -700,7 +700,6 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     font-weight: 800;
     font-size: 20px;
     color: #080c14;
-    box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
   }}
 
   .brand-text h1 {{
@@ -728,20 +727,6 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     font-size: 13px;
     font-weight: 600;
     color: {"var(--emerald)" if all_passing else "var(--amber)"};
-  }}
-
-  .status-pulse {{
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 10px currentColor;
-    animation: pulse 2s infinite;
-  }}
-
-  @keyframes pulse {{
-    0%, 100% {{ opacity: 1; }}
-    50% {{ opacity: 0.4; }}
   }}
 
   /* Scorecard Hero Cards */
@@ -881,7 +866,6 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
     bottom: -2px;
     left: 0; right: 0; height: 2px;
     background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
   }}
 
   .tab-pane {{
@@ -1163,7 +1147,6 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
       </div>
     </div>
     <div class="overall-status">
-      <span class="status-pulse"></span>
       <span>{"4 / 4 REGRESSION GUARDS PASSING" if all_passing else "ELEVATED METRICS DETECTED"}</span>
     </div>
   </header>
@@ -1187,7 +1170,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
   <!-- TAB 1: OVERVIEW -->
   <div id="tab-overview" class="tab-pane active">
     <div class="section-card">
-      <div class="section-title">Subsystem Performance Thresholds</div>
+      <h2 class="section-title">Subsystem Performance Thresholds</h2>
       <div class="section-desc">Warnings miss the target. Only failures exceed CI limits. Units follow the result column.</div>
       <div class="table-responsive">
         <table>
@@ -1201,7 +1184,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
 
     <!-- Micro-Batching Highlight Box -->
     <div class="section-card">
-      <div class="section-title">Architectural Micro-Batching Validation</div>
+      <h2 class="section-title">Architectural Micro-Batching Validation</h2>
       <div class="section-desc">Comparison of single-row transaction commits versus atomic micro-batching across 250 findings:</div>
       <div class="chart-box">
         <div class="chart-title">Throughput Comparison (Findings / Second)</div>
@@ -1236,7 +1219,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
   <!-- TAB 2: STARTUP & IMPORTS -->
   <div id="tab-imports" class="tab-pane">
     <div class="section-card">
-      <div class="section-title">Startup Latency & Subsystem Import Breakdown</div>
+      <h2 class="section-title">Startup Latency & Subsystem Import Breakdown</h2>
       <div class="section-desc">Each module is imported in an isolated clean Python subprocess to measure import latency including process startup.</div>
 
       <div class="table-controls">
@@ -1260,7 +1243,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
   <!-- TAB 3: STREAMING -->
   <div id="tab-streaming" class="tab-pane">
     <div class="section-card">
-      <div class="section-title">Subprocess Stream Bombardment & Viewport Virtualization</div>
+      <h2 class="section-title">Subprocess Stream Bombardment & Viewport Virtualization</h2>
       <div class="section-desc">Simulates extreme line emission into <code>TerminalStreamPane</code> with a strict 5,000-line ring buffer.</div>
 
       <div class="table-responsive">
@@ -1274,7 +1257,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
         </table>
       </div>
 
-      <div style="margin-top: 20px; font-size: 13px; color: var(--text-secondary); background: #090e18; padding: 14px 18px; border-radius: 8px; border-left: 3px solid var(--emerald);">
+      <div style="margin-top: 20px; font-size: 13px; color: var(--text-secondary); background: #090e18; padding: 14px 18px; border-radius: 8px; border: 1px solid var(--border);">
         <strong style="color: var(--emerald);">Measurement scope</strong> The line cap applies to retained output. Temporary allocations can grow with the burst size. Frame rate is outside this test.
       </div>
     </div>
@@ -1283,7 +1266,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
   <!-- TAB 4: GRAPHSTORE -->
   <div id="tab-graphstore" class="tab-pane">
     <div class="section-card">
-      <div class="section-title">SQLite GraphStore Scale & Ingestion Limits</div>
+      <h2 class="section-title">SQLite GraphStore Scale & Ingestion Limits</h2>
       <div class="section-desc">Stress-testing transactional ingestion, relational graph queries, and standalone database portability.</div>
 
       <div class="table-responsive">
@@ -1302,7 +1285,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
   <!-- TAB 5: SCHEMAS & DOM -->
   <div id="tab-schemas" class="tab-pane">
     <div class="section-card">
-      <div class="section-title">Schema Validation & DOM Virtualization Scaling</div>
+      <h2 class="section-title">Schema Validation & DOM Virtualization Scaling</h2>
       <div class="section-desc">Pydantic finding model creation, pre-compiled regex extraction, and categorized entity tree rendering.</div>
 
       <h3 style="font-size: 14px; margin-bottom: 12px; color: var(--accent);">Pydantic Finding Instantiation & Regex Performance</h3>
@@ -1336,7 +1319,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
   <!-- TAB 6: BRANCH EXECUTION MATRIX -->
   <div id="tab-branches" class="tab-pane">
     <div class="section-card">
-      <div class="section-title">Branch Execution Matrix ({len(branch_rows)} operations)</div>
+      <h2 class="section-title">Branch Execution Matrix ({len(branch_rows)} operations)</h2>
       <div class="section-desc">Granular microsecond-level timing and throughput profiling across the measured client operations.</div>
 
       <div class="table-controls">
@@ -1360,7 +1343,7 @@ def render_html(data: Dict[str, Any], meta: Dict[str, Any]) -> str:
   <!-- TAB 7: METHODOLOGY -->
   <div id="tab-methodology" class="tab-pane">
     <div class="section-card">
-      <div class="section-title">System & Execution Baseline</div>
+      <h2 class="section-title">System & Execution Baseline</h2>
       <div class="section-desc">Exact execution environment and reproduction parameters for benchmark auditability.</div>
 
       <div class="meta-grid">

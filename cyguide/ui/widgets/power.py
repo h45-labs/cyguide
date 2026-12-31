@@ -9,14 +9,16 @@ from datetime import UTC, datetime
 from typing import Any, Dict, List
 
 from ether.schemas.power import JobStatus, JobStatusEnum
-from textual import events, work
+from textual import events
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.geometry import Offset
+from textual.screen import ModalScreen
 from textual.widgets import Input, Label, ListItem, ListView, Static, Tree
 
-from cyguide.paths import get_git_branch
 from cyguide.ui.presentation import build_ip_to_name_map, format_node_label
+from cyguide.ui.widgets.controls import ShortcutHints
 
 
 def _format_elapsed(seconds: float) -> str:
@@ -49,6 +51,10 @@ class EntityBrowser(Tree):
     def set_filter(self, query: str) -> None:
         """Update search filter and preserve query."""
         self.filter_query = (query or "").strip().lower()
+
+    def cursor_label_region(self):
+        """Return the rendered label region for the active cursor row."""
+        return self._get_label_region(self.cursor_line)
 
     async def refresh_entities(self, graph_data: Dict[str, Any]):
         """Update the tree based on fresh nodes and edges from the store, preserving branch states."""
@@ -285,7 +291,7 @@ class JobQueue(Vertical):
                 if getattr(current_first, "id", None) != "empty_jobs":
                     await job_list.clear()
                     item = ListItem(
-                        Static("[dim #94a3b8]  No active jobs[/]"), disabled=True, id="empty_jobs"
+                        Static("[#8e929d]No active jobs[/]"), disabled=True, id="empty_jobs"
                     )
                     job_list.append(item)
                 return
@@ -308,25 +314,25 @@ class JobQueue(Vertical):
                     status_text = " [bold #34d399]RUNNING[/]"
                     elapsed = (now - job.started_at).total_seconds()
                 elif job.status == JobStatusEnum.DONE:
-                    status_icon = "[#64748b]●[/]"
-                    status_text = " [dim #64748b]DONE[/]"
+                    status_icon = "[#8e929d]●[/]"
+                    status_text = " [#8e929d]DONE[/]"
                     elapsed = ((job.completed_at or now) - job.started_at).total_seconds()
                 elif job.status == JobStatusEnum.FAILED:
-                    status_icon = "[#f85149]×[/]"
-                    status_text = " [red]FAILED[/]"
+                    status_icon = "[#f87171]×[/]"
+                    status_text = " [#f87171]FAILED[/]"
                     elapsed = ((job.completed_at or now) - job.started_at).total_seconds()
                 else:  # QUEUED
                     status_icon = "[#f59e0b]◌[/]"
                     status_text = " [#f59e0b]QUEUED[/]"
                     elapsed = (now - job.started_at).total_seconds()
 
-                dur_str = f" [dim #94a3b8]{_format_elapsed(elapsed)}[/]"
-                tab_str = f" [dim #38bdf8]\\[{job.tab_id}][/]" if job.tab_id else ""
+                dur_str = f" [#8e929d]{_format_elapsed(elapsed)}[/]"
+                tab_str = f" [#38bdf8]\\[{job.tab_id}][/]" if job.tab_id else ""
                 cmd = job.command_snippet or job.tool_name
                 if len(cmd) > 20:
                     cmd = cmd[:19] + "…"
 
-                label = f"  {status_icon}{tab_str} {cmd} [#64748b]{job.job_id.hex[:4]}[/]{dur_str}{status_text}"
+                label = f"{status_icon}{tab_str} {cmd} [#8e929d]{job.job_id.hex[:4]}[/]{dur_str}{status_text}"
                 new_items.append((jid_str, str(job.session_id), label))
 
             # Check if items can be updated in place without clearing
@@ -356,8 +362,45 @@ class JobQueue(Vertical):
             self.post_message(self.JobSelected(event.item.job_id, event.item.session_id))
 
 
+_SKIPPED_CONTEXT_KEYS = frozenset({"LHOST", "IFACE", "IP"})
+
+
+class ContextModal(ModalScreen[None]):
+    """Compact, scrollable modal showing workspace-specific variables."""
+
+    BINDINGS = [
+        Binding("escape", "close_modal", "Close", show=False),
+        Binding("f3", "close_modal", "Close", show=False),
+    ]
+
+    def __init__(self, resolved_vars: Dict[str, Any] | None = None, **kwargs):
+        super().__init__(**kwargs)
+        self._resolved_vars = dict(resolved_vars or {})
+
+    def compose(self) -> ComposeResult:
+        filtered = {
+            k: v
+            for k, v in self._resolved_vars.items()
+            if str(k).upper() not in _SKIPPED_CONTEXT_KEYS
+        }
+        if filtered:
+            body_text = "\n".join(f"${k} = {v}" for k, v in filtered.items())
+        else:
+            body_text = "No session variables yet."
+
+        with Vertical(id="context_modal"):
+            with Horizontal(id="context_modal_header"):
+                yield Label("◆ SESSION CONTEXT", id="context_modal_title")
+                yield Label("Esc / F3 Close", id="context_modal_hint")
+            with VerticalScroll(id="context_modal_scroll"):
+                yield Static(body_text, id="context_modal_body", markup=False)
+
+    def action_close_modal(self) -> None:
+        self.dismiss(None)
+
+
 class CommandPalette(Vertical):
-    """The interactive command prompt with Gemini-CLI style metrics."""
+    """Command prompt with on-demand session context."""
 
     can_focus = False
 
@@ -445,113 +488,57 @@ class CommandPalette(Vertical):
         self.shell_locked: bool = False
         self._force_new_tab: bool = False
         self.cwd = os.getcwd()
-        self.branch = ""
-
-    def _get_git_branch(self) -> str:
-        try:
-            return get_git_branch(self.cwd)
-        except Exception:
-            return ""
-
-    @work(exclusive=True, group="git_branch")
-    async def _async_update_git_branch(self) -> None:
-        try:
-            branch = await asyncio.to_thread(self._get_git_branch)
-            self.branch = branch
-        except Exception:
-            self.branch = ""
-
-    @work(exclusive=True, group="lhost_badge")
-    async def _async_update_lhost_badge(self) -> None:
-        try:
-            from cyguide.coordination.power_facade import get_lhost_info
-
-            ip, iface = await asyncio.to_thread(get_lhost_info)
-            badge = self.query_one("#lhost_badge", Label)
-            is_vpn = iface.startswith(("tun", "wg", "tap", "ppp", "utun"))
-            badge.set_class(is_vpn, "vpn")
-            if is_vpn:
-                badge.update(f"[{iface}: {ip}]")
-            else:
-                badge.update(f"[{iface}: {ip}]" if iface != "lo" else f"[LHOST: {ip}]")
-        except Exception:
-            pass
-
-    def _update_lhost_badge(self) -> None:
-        self._async_update_lhost_badge()
-
-    def on_mount(self) -> None:
-        self._async_update_git_branch()
-        self._update_lhost_badge()
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="palette_header"):
             with Horizontal(id="palette_header_left"):
-                yield Label("● Tool Mode (! for shell)", id="mode_status")
-                yield Label("[SHELL LOCK: OFF]", id="lock_icon")
-                yield Label("[LHOST: -]", id="lhost_badge")
-                yield Label("pwd:", classes="pwd_label")
-                yield Label("~", id="pwd_line")
+                yield Label("● Tool", id="mode_status")
             yield Label("│", id="palette_header_sep")
-            yield Label("F1 Help · Ctrl+T New Tab · Esc Dashboard", id="shortcuts_hint")
+            yield ShortcutHints("F3 Context", "F1 Help", "Esc Back", id="shortcuts_hint")
         yield Input(
             value="> ",
             placeholder="Enter command (e.g. nmap -sV target or !ls)...",
             id="command_input",
         )
-        yield Label("", id="context_line", classes="hidden")
 
     def update_context(
         self, resolved_vars: Dict[str, Any], is_registered_tool: bool = True, cwd: str = ""
     ):
-        """Update the prompt metrics showing path and git branch."""
-        self.resolved_vars = resolved_vars
+        """Update the resolved workspace variables and active mode indicator."""
+        self.resolved_vars = dict(resolved_vars or {})
         self.cwd = cwd
-        self._async_update_git_branch()
-
-        # Update metrics with middle/tail truncation to prevent header collision
-        short_path = cwd.replace(os.path.expanduser("~"), "~")
-        if len(short_path) > 22:
-            short_path = "..." + short_path[-19:]
-        self.query_one("#pwd_line", Label).update(short_path)
-
-        # Update lock label (showing explicit setting ON/OFF)
-        lock_label = self.query_one("#lock_icon", Label)
-        if self.shell_locked:
-            lock_label.update("[SHELL LOCK: ON]")
-            lock_label.set_class(True, "locked")
-        else:
-            lock_label.update("[SHELL LOCK: OFF]")
-            lock_label.set_class(False, "locked")
-
-        # Update Context Line
-        context_label = self.query_one("#context_line", Label)
-        if resolved_vars:
-            context_str = " | ".join(f"${k}={v}" for k, v in resolved_vars.items())
-            context_label.update(f"Context: {context_str}")
-            context_label.remove_class("hidden")
-            self.set_class(True, "has-context")
-        else:
-            context_label.add_class("hidden")
-            self.set_class(False, "has-context")
-
-        # Update mode status based on current input and shell_locked
         self._update_mode_label()
-        self._update_lhost_badge()
 
     def _update_mode_label(self):
         mode_label = self.query_one("#mode_status", Label)
         cmd_input = self.query_one("#command_input", Input)
 
         if self.shell_locked:
-            mode_label.update("● Shell Locked (ctrl+l)")
+            mode_label.update("● Shell locked")
             mode_label.set_class(True, "shell-mode")
         elif cmd_input.value.startswith("!"):
-            mode_label.update("● Shell Mode (!)")
+            mode_label.update("● Shell")
             mode_label.set_class(True, "shell-mode")
         else:
-            mode_label.update("● Tool Mode (! for shell)")
+            mode_label.update("● Tool")
             mode_label.set_class(False, "shell-mode")
+
+    def _open_context_modal(self) -> None:
+        """Open the workspace context modal and restore focus/draft on dismiss."""
+        cmd_input = self.query_one("#command_input", Input)
+        prev_focus = self.app.focused
+        cursor_pos = cmd_input.cursor_position if prev_focus is cmd_input else None
+
+        def _restore_focus(_result: None) -> None:
+            target = prev_focus if prev_focus is not None else cmd_input
+            try:
+                target.focus()
+                if target is cmd_input and cursor_pos is not None:
+                    cmd_input.cursor_position = min(cursor_pos, len(cmd_input.value))
+            except Exception:
+                pass
+
+        self.app.push_screen(ContextModal(self.resolved_vars), callback=_restore_focus)
 
     def on_key(self, event: events.Key) -> None:
         """Handle Up/Down arrows, '!' shortcut, Tab completion, and Tab management shortcuts."""
@@ -562,6 +549,11 @@ class CommandPalette(Vertical):
             event.stop()
             event.prevent_default()
             self.post_message(self.ShowShortcutsRequest())
+            return
+        elif event.key == "f3":
+            event.stop()
+            event.prevent_default()
+            self._open_context_modal()
             return
         elif event.key == "ctrl+w":
             if cmd_input.has_focus:
@@ -602,6 +594,23 @@ class CommandPalette(Vertical):
             event.stop()
             event.prevent_default()
             return
+
+        # Protect the 2-char "> " / "! " prefix during local editing keys
+        if cmd_input.has_focus and cmd_input.value.startswith(("> ", "! ")):
+            if event.key in ("home", "ctrl+a"):
+                cmd_input.cursor_position = 2
+                event.stop()
+                event.prevent_default()
+                return
+            if event.key == "left" and cmd_input.cursor_position <= 2:
+                cmd_input.cursor_position = 2
+                event.stop()
+                event.prevent_default()
+                return
+            if event.key in ("backspace", "ctrl+w") and cmd_input.cursor_position <= 2:
+                event.stop()
+                event.prevent_default()
+                return
 
         # '!' shortcut: Toggle prefix
         if event.character == "!" and not self.shell_locked:
@@ -695,11 +704,26 @@ class CommandPalette(Vertical):
             self._update_mode_label()
             return
 
-        # 2. Prefix protection: Ensure prefix is never deleted
+        # 2. Prefix protection: Ensure "> " or "! " prefix stays intact
         expected_prefix = "! " if self.shell_locked else "> "
-        if not (val.startswith(">") or val.startswith("!")):
-            event.input.value = expected_prefix + val.lstrip()
-            event.input.cursor_position = len(event.input.value)
+        if val in (">", "!"):
+            event.input.value = val + " "
+            event.input.cursor_position = 2
+        elif val.startswith((">", "!")) and not val.startswith(("> ", "! ")):
+            old_pos = event.input.cursor_position
+            event.input.value = val[0] + " " + val[1:]
+            event.input.cursor_position = max(2, old_pos + 1)
+        elif not val.startswith(("> ", "! ")):
+            if "> " in val or "! " in val:
+                for marker in ("> ", "! "):
+                    if marker in val:
+                        head, tail = val.split(marker, 1)
+                        event.input.value = marker + head + tail
+                        event.input.cursor_position = 2 + len(head)
+                        break
+            else:
+                event.input.value = expected_prefix + val.lstrip()
+                event.input.cursor_position = len(event.input.value)
 
         self._update_mode_label()
 

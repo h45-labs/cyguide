@@ -1,27 +1,23 @@
-/* ==========================================================================
-   CyGuide - Human-Factors Eye Comfort Theme & Design Tokens
-   Unified Deep Canvas, Low-Glare Slate Typography, Warm Antique Sand Badges
-   ========================================================================== */
+/* CyGuide graphite and cyan. See DESIGN.md for roles and contrast limits. */
 
-$bg-base: #0c0d10;
-$bg-surface: #101318;
-$bg-elevated: #141820;
-$bg-active: #1e2633;
-$border-subtle: #283344;
+$bg-base: #0b0b0e;
+$bg-surface: #131317;
+$bg-elevated: #1a1a20;
+$bg-active: #24242b;
+$bg-hover: #303038;
+$bg-inset: #0f0f13;
+$border-subtle: #222229;
+$border-default: #303038;
 $border-focus: #38bdf8;
-$text-primary: #cbd5e1;
-$text-secondary: #94a3b8;
-$text-muted: #64748b;
+$text-primary: #ececf0;
+$text-body: #c8c9d0;
+$text-secondary: #8e929d;
 $accent-primary: #38bdf8;
 $accent-cyan: #7dd3fc;
-$semantic-gold: #c5a059;
-$semantic-gold-bg: #1e1b14;
 $semantic-green: #34d399;
-$semantic-green-bg: #0d1e17;
 $semantic-red: #f87171;
-$semantic-red-bg: #271415;
 $semantic-amber: #f59e0b;
-$semantic-amber-bg: #241d0f;
+$semantic-gold: #c5a059;
 
 * {
     scrollbar-size: 1 1;
@@ -30,9 +26,9 @@ $semantic-amber-bg: #241d0f;
     scrollbar-background: transparent;
     scrollbar-background-hover: transparent;
     scrollbar-background-active: transparent;
-    scrollbar-color: #334155;
+    scrollbar-color: $border-default;
     scrollbar-color-hover: #475569;
-    scrollbar-color-active: #38bdf8;
+    scrollbar-color-active: $accent-primary;
     scrollbar-corner-color: transparent;
 }
 
@@ -45,22 +41,26 @@ Input, CommandInput, .input {
 /* Modern thin underline cursor for input and text areas */
 Input > .input--cursor, CommandInput > .input--cursor {
     background: transparent !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     text-style: underline !important;
 }
 
 TextArea .text-area--cursor {
     background: transparent !important;
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     text-style: underline !important;
 }
 
-
 Screen {
-    background: #0c0d10;
-    color: #e2e8f0;
+    background: $bg-base;
+    color: $text-primary;
     padding: 0;
     margin: 0;
+    border: none;
+}
+
+ModalScreen {
+    border: none;
 }
 
 /* Suppress all floating tooltip popups */
@@ -90,7 +90,6 @@ ScrollBarCorner {
     color: transparent;
 }
 
-
 #workspace, #workspace_manager {
     height: 1fr;
     width: 1fr;
@@ -98,13 +97,13 @@ ScrollBarCorner {
     margin: 0;
 }
 
-#sidebar, #learning_sidebar, #workspace_sidebar {
+#sidebar, #learning_sidebar, .dashboard_sidebar {
     width: 34;
     min-width: 34;
     max-width: 34;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0;
     margin-right: 0;
     transition: width 200ms in_out_cubic;
@@ -112,8 +111,47 @@ ScrollBarCorner {
     overflow-y: auto;
 }
 
-#sidebar:focus-within, #learning_sidebar:focus-within, #workspace_sidebar:focus-within {
-    border: round #38bdf8;
+#sidebar:focus-within, #learning_sidebar:focus-within, .dashboard_sidebar:focus-within {
+    border: round $border-focus;
+}
+
+#workspace_sidebar.delete-mode-border {
+    border: none !important;
+}
+
+#workspace_manager #workspace_sidebar.delete-mode-border > .pane_header .pane_title {
+    color: $semantic-red;
+}
+
+#workspace_sidebar {
+    width: 33;
+    height: 100%;
+    background: $bg-surface;
+    overflow: hidden hidden;
+}
+
+#workspace_resizer {
+    background: $bg-surface;
+    color: $border-default;
+}
+
+#workspace_resizer:hover, #workspace_resizer.-dragging {
+    color: $accent-cyan;
+    background: $bg-elevated;
+}
+
+#workspace_manager SessionRule {
+    width: 100%;
+    height: 1;
+    color: $border-default;
+}
+
+#workspace_rule {
+    dock: bottom;
+}
+
+#activity_rule {
+    dock: top;
 }
 
 #workspace_details {
@@ -121,53 +159,74 @@ ScrollBarCorner {
     height: 100%;
 }
 
-#ws_header {
+.dashboard_header {
     height: 3;
     padding: 0 1;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: round $border-default;
     margin-bottom: 0;
     align: left middle;
 }
 
-#ws_header:focus-within {
-    border: round #38bdf8;
+.dashboard_header:focus-within {
+    border: round $border-focus;
+}
+
+#ws_header {
+    height: 2;
+    padding: 0;
+    background: $bg-surface;
+}
+
+#ws_metrics_inline {
+    margin-right: 1;
 }
 
 #ws_title_group {
-    width: auto;
+    padding-left: 1;
+    width: 1fr;
     align: left middle;
-    margin-right: 2;
+    margin-right: 1;
 }
 
 #ws_brand_icon {
-    color: #94a3b8;
+    color: $accent-cyan;
+    text-style: bold;
     margin-right: 1;
 }
 
 #ws_title {
-    color: #e2e8f0;
-    width: auto;
+    text-style: bold;
+    color: $text-primary;
+    width: 1fr;
 }
 
 #ws_metrics_inline {
     height: 1;
-    width: 1fr;
-    align: left middle;
+    width: auto;
+    align: right middle;
+}
+
+#ws_metrics_inline > Static {
+    width: auto;
 }
 
 .metric_badge {
-    color: #8b949e;
-    margin-right: 2;
-}
-
-#metric_sep, #metric_sep_2, #metric_sep_3 {
-    color: #2b303c;
+    color: $text-body;
     margin-right: 1;
 }
 
+#metric_sep, #metric_sep_2, #metric_sep_3 {
+    color: $text-secondary;
+    margin-right: 1;
+}
+
+#metric_active {
+    margin-right: 0;
+}
+
 #ws_status_badge {
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
     dock: right;
 }
@@ -178,29 +237,69 @@ ScrollBarCorner {
     margin-bottom: 0;
 }
 
-#session_sidebar {
-    width: 40%;
-    height: 100%;
-    background: #14161b;
-    border: round #334155;
+.dashboard_pane {
+    background: $bg-surface;
+    border: round $border-default;
     padding: 0 1;
     margin-right: 0;
 }
 
-#session_sidebar:focus-within {
-    border: round #38bdf8;
+#session_sidebar {
+    width: 40%;
+    height: 100%;
+    background: $bg-surface;
+    border: none;
+    padding: 0 0 0 1;
+    margin-right: 0;
+}
+
+#workspace_manager.compact #workspace_list > .dashboard_row {
+    padding: 0 0 0 1;
+}
+
+#workspace_manager.narrow #metric_sep,
+#workspace_manager.narrow #metric_sep_2,
+#workspace_manager.narrow #metric_sep_3,
+#workspace_manager.narrow #session_meta_id,
+#workspace_manager.compact #ws_metrics_inline > Static {
+    display: none;
+}
+
+#workspace_manager.compact #ws_metrics_inline > #metric_sessions {
+    display: block;
+    width: auto;
+    margin: 0;
+}
+
+#ws_title, #metric_sessions, .session_title_text, .session_meta_text {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#session_sidebar .pane_filter_badge {
+    color: $accent-cyan;
 }
 
 #session_details_area {
-    width: 60%;
+    width: 1fr;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
-    padding: 0 1;
+    background: $bg-surface;
+    border: none;
+    border-left: solid $border-default;
+    padding: 0 0 0 1;
+    margin-right: 0;
 }
 
-#session_details_area:focus-within {
-    border: round #38bdf8;
+.dashboard_pane:focus-within {
+    border: round $border-focus;
+}
+
+#workspace_manager #workspace_sidebar:focus-within > .pane_header .pane_title,
+#workspace_manager #session_sidebar:focus-within > .pane_header .pane_title,
+#workspace_manager #session_details_area:focus-within > .pane_header .pane_title,
+#workspace_manager #activity_container:focus-within > .pane_header .pane_title {
+    color: $accent-cyan;
+    text-style: bold underline;
 }
 
 #session_details_content {
@@ -212,7 +311,7 @@ ScrollBarCorner {
 }
 
 .placeholder_text, #session_placeholder {
-    color: #94a3b8;
+    color: $text-secondary;
     height: auto;
     padding: 1 1;
     text-style: italic;
@@ -225,22 +324,68 @@ ScrollBarCorner {
 }
 
 .session_empty_title {
-    color: #cbd5e1;
+    color: $text-body;
     text-style: bold;
     margin-bottom: 0;
 }
 
 .session_empty_hint {
-    color: #64748b;
+    color: $text-secondary;
     margin-top: 0;
 }
 
-/* --- Session Overview Hierarchy Cards --- */
+/* Practice keeps the current session legible when focus moves to another pane. */
+#session_list > .dashboard_row.-highlight > Static,
+#session_list > .dashboard_row.--highlight > Static {
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+#workspace_manager .pane_header {
+    background: $bg-elevated;
+    padding: 0;
+    margin-bottom: 1;
+}
+
+/* Align both workspace headings above the same divider. */
+#workspace_manager #workspace_sidebar > .pane_header {
+    height: 2;
+    padding: 0 1;
+    background: $bg-surface;
+    border-bottom: solid $border-default;
+    margin: 0;
+}
+
+/* Keep one column for the scrollbar, even when the list fits. */
+#workspace_manager #tool_health_container .pane_header,
+.session_graph_header_row {
+    padding-right: 1;
+}
+
+#workspace_manager #session_sidebar > .pane_header,
+#workspace_manager #session_details_area > .pane_header,
+.session_id_card, .session_metrics_grid,
+#session_actions_card {
+    margin-right: 1;
+}
+
+#workspace_manager .pane_title {
+    color: $text-body;
+}
+
+#workspace_manager.short .pane_header,
+#workspace_manager #tool_health_container .pane_header {
+    margin-bottom: 0;
+}
+
+#session_actions_card Button.enter_session_btn.action-primary:hover {
+    text-style: bold underline;
+}
+
 .session_id_card {
     height: auto;
-    background: #181b22;
-    border: round #334155;
-    padding: 0 1;
+    background: transparent;
+    padding: 0;
     margin-bottom: 1;
 }
 
@@ -252,7 +397,7 @@ ScrollBarCorner {
 
 .session_title_text {
     width: 1fr;
-    color: #f8fafc;
+    color: $text-primary;
     text-style: bold;
 }
 
@@ -265,65 +410,67 @@ ScrollBarCorner {
 .session_meta_row {
     height: 1;
     width: 100%;
-    color: #94a3b8;
+    color: $text-secondary;
     margin-bottom: 0;
 }
 
 .session_meta_text {
     width: 1fr;
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 .session_meta_id {
     width: auto;
-    color: #8b949e;
+    color: $text-secondary;
 }
 
-/* 3-Box Metrics Summary Grid */
+/* Group read-only metrics on a single surface. */
 .session_metrics_grid {
+    background: $bg-elevated;
+    padding: 1 0;
     height: 4;
-    width: 100%;
+    width: 1fr;
     margin-bottom: 1;
 }
 
 .session_stat_box {
     width: 1fr;
     height: 100%;
-    background: #181b22;
-    border: round #334155;
-    padding: 0 1;
+    background: transparent;
+    border-right: solid $border-default;
+    padding: 0;
     content-align: center middle;
-    margin-right: 1;
+    margin-right: 0;
 }
 
 .session_stat_box:last-of-type {
-    margin-right: 0;
+    border: none;
 }
 
 .session_stat_box_label {
     width: 100%;
     text-align: center;
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
 }
 
 .session_stat_box_val {
     width: 100%;
     text-align: center;
-    color: #cbd5e1;
+    color: $text-body;
     text-style: bold;
 }
 
 .session_stat_box_val.active-val {
-    color: #34d399;
+    color: $semantic-green;
 }
 
 .session_stat_box_val.dim-val {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 .session_stat_box_val.discoveries-val {
-    color: #38bdf8;
+    color: $accent-primary;
 }
 
 /* High-contrast terminal text selection */
@@ -336,13 +483,13 @@ Screen > .screen--selection {
 .session_graph_card {
     height: auto;
     max-height: 12;
-    background: #181b22;
-    border: round #334155;
-    padding: 0 1;
+    background: transparent;
+    padding: 0;
     margin-bottom: 1;
 }
 
 #session_graph_card_body {
+    scrollbar-gutter: stable;
     height: auto;
     max-height: 8;
     overflow-y: auto;
@@ -350,22 +497,25 @@ Screen > .screen--selection {
 }
 
 .session_graph_header_row {
+    background: $bg-elevated;
     height: 1;
-    width: 100%;
+    width: 1fr;
     margin-bottom: 1;
     border: none;
 }
 
 .session_graph_header_title {
     width: 1fr;
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
+    text-wrap: nowrap;
 }
 
 .session_graph_header_badge {
     width: auto;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
+    text-align: right;
 }
 
 .entity_stats_list {
@@ -376,23 +526,18 @@ Screen > .screen--selection {
 .entity_stat_row {
     height: 1;
     width: 100%;
-    padding: 0 1;
+    padding: 0;
 }
 
 .entity_stat_row:hover {
-    background: #1e2430;
+    background: $bg-hover;
 }
 
 .entity_stat_label {
-    width: auto;
-    color: #e2e8f0;
-}
-
-.entity_stat_dots {
     width: 1fr;
-    color: #2a313d;
-    text-overflow: clip;
-    margin: 0 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    color: $text-primary;
 }
 
 .entity_stat_badge {
@@ -408,13 +553,13 @@ Screen > .screen--selection {
 }
 
 .entity_empty_notice {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: italic;
     padding: 0;
 }
 
 .entity_empty_hint {
-    color: #8b949e;
+    color: $text-secondary;
     padding: 0;
 }
 
@@ -424,11 +569,11 @@ Screen > .screen--selection {
     dock: bottom;
     padding-top: 1;
     padding-bottom: 0;
-    background: #14161b;
+    background: $bg-surface;
 }
 
 .pane_filter_badge {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     dock: right;
 }
@@ -441,55 +586,14 @@ Screen > .screen--selection {
 
 .archived_actions_row Button {
     width: 1fr;
-    margin-right: 1;
-}
-
-.archived_actions_row Button:last-child {
-    margin-right: 0;
-}
-
-#reopen_session_btn {
-    background: transparent;
-    border: round #10b981;
-    color: #34d399;
-    text-style: bold;
-}
-
-#reopen_session_btn:hover {
-    background: #133a29;
-    border: round #34d399;
-    color: #f0fdf4;
-}
-
-#reopen_session_btn:focus {
-    background: #059669;
-    border: round #6ee7b7;
-    color: #ffffff;
-}
-
-#view_audit_btn {
-    background: transparent;
-    border: round #334155;
-    color: #94a3b8;
-    text-style: bold;
-}
-
-#view_audit_btn:hover {
-    background: #1e293b;
-    border: round #475569;
-    color: #e2e8f0;
-}
-
-#view_audit_btn:focus {
-    background: #253346;
-    border: round #64748b;
-    color: #f1f5f9;
+    min-width: 0;
+    padding: 0;
 }
 
 .session_quick_hint {
     width: 100%;
     text-align: center;
-    color: #94a3b8;
+    color: $text-secondary;
     margin-bottom: 1;
 }
 
@@ -503,8 +607,7 @@ Screen > .screen--selection {
 #tool_health_container {
     height: auto;
     max-height: 8;
-    background: #14161b;
-    border-top: solid #334155;
+    background: $bg-surface;
     padding: 0;
 }
 
@@ -513,40 +616,102 @@ Screen > .screen--selection {
 }
 
 #diagnostics_list {
+    scrollbar-gutter: stable;
     height: auto;
     max-height: 6;
 }
 
-.diagnostics_error {
-    color: #f87171;
+#diagnostics_list > ListItem {
+    layout: horizontal;
+    height: auto;
+    padding: 0;
+}
+
+#diagnostics_list .alert_status {
+    width: auto;
+    margin-left: 1;
+    color: $semantic-amber;
+}
+
+#session_list {
+    scrollbar-gutter: stable;
+}
+
+#session_list > ListItem, #activity_list > ListItem {
+    padding: 0;
+}
+
+#diagnostics_list .diagnostics_error {
+    width: 1fr;
+    height: auto;
+    text-wrap: wrap;
+    color: $semantic-amber;
+}
+
+/* Fit the overview and its actions within the same panes at 24 rows. */
+#workspace_manager.short #diagnostics_list {
+    max-height: 3;
+}
+
+#workspace_manager.short .session_id_card,
+#workspace_manager.short .session_graph_card {
+    border: none;
+    margin-bottom: 0;
+}
+
+#workspace_manager.compact_metrics .session_metrics_grid {
+    padding: 0;
+    height: 2;
+    margin-bottom: 0;
+}
+
+#workspace_manager.compact_metrics .session_stat_box {
+    border: none;
+    padding: 0;
+    margin-right: 0;
+}
+
+#workspace_manager.short .session_graph_header_row,
+#workspace_manager.short .session_quick_hint {
+    margin-bottom: 0;
+}
+
+#workspace_manager.short #session_graph_card_body {
+    max-height: 5;
+}
+
+#workspace_manager.short .session_actions_card {
+    padding-top: 0;
 }
 
 /* Activity drawer spanning bottom */
 #activity_container {
     height: 8;
-    background: #14161b;
-    border: round #334155;
-    padding: 0 1;
+    background: $bg-surface;
 }
 
-#activity_container:focus-within {
-    border: round #38bdf8;
+#workspace_manager #activity_container > .pane_header {
+    margin: 0 1 1 1;
+}
+
+#workspace_manager.short #activity_container > .pane_header {
+    margin: 0 1;
 }
 
 #activity_list {
+    margin: 0 1;
     background: transparent;
     border: none;
     height: 1fr;
-    margin: 0;
 }
 
 #activity_list Static {
     text-wrap: nowrap;
-    color: #94a3b8;
+    color: $text-body;
 }
 
 /* Collapse State */
-#sidebar.collapsed, #learning_sidebar.collapsed, #power_sidebar.collapsed, #workspace_sidebar.collapsed {
+#sidebar.collapsed, #learning_sidebar.collapsed, #power_sidebar.collapsed {
     width: 0 !important;
     min-width: 0 !important;
     max-width: 0 !important;
@@ -556,12 +721,10 @@ Screen > .screen--selection {
     overflow: hidden !important;
 }
 
-
 /* Global Animation Toggle */
 .no-animations #sidebar,
 .no-animations #learning_sidebar,
 .no-animations #power_sidebar,
-.no-animations #workspace_sidebar,
 .no-animations #lesson_config_pane,
 .no-animations #scratchpad_pane,
 .no-animations * {
@@ -569,7 +732,7 @@ Screen > .screen--selection {
 }
 
 .section_header {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
     margin: 1 0 0 0;
     padding: 0 1;
@@ -583,8 +746,120 @@ Screen > .screen--selection {
 }
 
 .pane_title {
-    color: #94a3b8;
+    color: $text-secondary;
     text-style: bold;
+}
+
+/* Shared surface, header, sidebar, and search primitives */
+.app-frame {
+    width: 100%;
+    height: 100%;
+    background: $bg-base;
+    border: none;
+}
+
+.surface-pane {
+    background: $bg-surface;
+    border: none;
+    border-left: wide $border-subtle;
+    padding: 1 2;
+}
+
+.surface-pane:focus-within {
+    border: none;
+    border-left: wide $border-focus;
+}
+
+.surface-pane-accent {
+    border-left: wide $accent-primary;
+}
+
+.surface-pane-accent:focus-within {
+    border-left: wide $border-focus;
+}
+
+.screen-header {
+    height: 3;
+    background: $bg-base;
+    border: none;
+    border-bottom: solid $border-subtle;
+    padding: 1 2 0 1;
+    align: left middle;
+}
+
+.screen-header:focus-within {
+    border: none;
+    border-bottom: solid $border-focus;
+}
+
+.sidebar-pane {
+    background: $bg-surface;
+    border: none;
+    padding: 0;
+}
+
+.sidebar-brand {
+    height: 3;
+    padding: 1 1 0 1;
+    border-bottom: solid $border-subtle;
+    color: $text-primary;
+    content-align: left middle;
+    text-wrap: nowrap;
+}
+
+.sidebar-status {
+    height: 2;
+    padding: 0 1 1 1;
+    color: $text-secondary;
+    content-align: left middle;
+    text-wrap: nowrap;
+}
+
+.search-well {
+    height: 1;
+    background: $bg-surface;
+    border: none;
+    border-left: wide $border-default;
+    padding: 0 1;
+    align: left middle;
+}
+
+.search-well:focus-within {
+    background: $bg-elevated;
+    border-left: wide $border-focus;
+}
+
+.search-well-label {
+    width: auto;
+    height: 1;
+    color: $text-secondary;
+    text-style: bold;
+    margin-right: 1;
+}
+
+.search-well:focus-within .search-well-label {
+    color: $accent-cyan;
+}
+
+.search-well-input,
+.search-well-input:focus {
+    width: 1fr;
+    height: 1;
+    padding: 0 1;
+    border: none;
+    background: transparent;
+    color: $text-primary;
+}
+
+.search-well-input > .input--placeholder {
+    color: $text-secondary;
+}
+
+.search-well-hint {
+    width: auto;
+    height: 1;
+    color: $text-secondary;
+    margin-left: 1;
 }
 
 /* --- Global Lists & Highlights (Eliminating the solid blue slab) --- */
@@ -602,135 +877,176 @@ ListItem {
     padding: 0 1;
     height: 1;
     background: transparent;
-    color: #cbd5e1;
+    color: $text-body;
 }
 
 ListItem > Static {
-    color: #cbd5e1;
+    color: $text-body;
     text-wrap: nowrap;
 }
 
 ListItem:hover {
-    background: #191c24;
-    color: #e2e8f0;
+    background: $bg-elevated;
+    color: $text-primary;
 }
 
 ListItem:hover > Static {
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
-/* Both blurred and focused highlight: subtle neutral graphite pill with soft white text */
-ListItem.-highlight,
-ListItem.--highlight,
+/* A list remembers its index when focus leaves, without a second selection. */
 ListView > ListItem.-highlight,
-ListView > ListItem.--highlight,
-ListView:focus > ListItem.-highlight,
-ListView:focus > ListItem.--highlight {
-    background: #282e3a !important;
-    color: #e2e8f0 !important;
-}
-
-ListItem.-highlight Static,
-ListItem.-highlight Label,
-ListItem.--highlight Static,
-ListItem.--highlight Label,
-ListView > ListItem.-highlight Static,
-ListView > ListItem.-highlight Label,
-ListView > ListItem.--highlight Static,
-ListView > ListItem.--highlight Label,
-ListView:focus > ListItem.-highlight Static,
-ListView:focus > ListItem.-highlight Label,
-ListView:focus > ListItem.--highlight Static,
-ListView:focus > ListItem.--highlight Label {
-    color: #e2e8f0 !important;
-}
-
-/* Session list: do not show highlight pill when unfocused (e.g. browsing workspaces) */
-#session_list > ListItem.-highlight,
-#session_list > ListItem.--highlight {
+ListView > ListItem.--highlight {
     background: transparent !important;
 }
 
-#session_list > ListItem.-highlight Static,
-#session_list > ListItem.--highlight Static {
-    color: #cbd5e1 !important;
+ListView:focus > ListItem.-highlight,
+ListView:focus > ListItem.--highlight {
+    background: $bg-active !important;
+    color: $text-primary;
 }
 
-#session_list:focus > ListItem.-highlight,
-#session_list:focus > ListItem.--highlight {
-    background: #282e3a !important;
-    color: #e2e8f0 !important;
+ListView:focus > ListItem.-highlight .tool_name_label,
+ListView:focus > ListItem.-highlight .recipe_name {
+    color: $accent-cyan;
+    text-style: bold;
 }
 
-#session_list:focus > ListItem.-highlight Static,
-#session_list:focus > ListItem.--highlight Static {
-    color: #e2e8f0 !important;
-}
-
-/* --- Buttons --- */
-Button,
-Button.-style-default,
-Button.-style-flat,
-Button.-primary,
-Button.-style-default.-primary {
+/* Rounded glyphs sit inside rectangular terminal cells. Use the outline and
+   label for feedback, leaving the parent surface visible around the glyph. */
+Button {
     height: 3;
     background: transparent;
-    border: round #2b303c;
-    color: #cbd5e1;
-    text-style: bold;
+    border: round $border-default;
+    color: $text-body;
     content-align: center middle;
     padding: 0 2;
+    text-style: none;
 }
 
-Button:hover,
-Button.-style-default:hover,
-Button.-style-flat:hover,
-Button.-primary:hover,
-Button.-style-default.-primary:hover {
-    background: #222630;
-    border: round #3e4451;
-    color: #f1f5f9;
+Button.action-primary, Button.-primary {
+    border: round $accent-primary;
+    color: $accent-cyan;
+    text-style: bold;
 }
 
-Button:focus,
-Button.-style-default:focus {
-    background: #222630;
-    border: round #3e4451;
-    color: #f1f5f9;
+Button:hover {
+    border: round $text-secondary;
+    color: $text-primary;
+    background: transparent;
+}
+
+Button:focus {
+    background-tint: transparent;
+    border: round $border-focus;
+    color: $accent-cyan;
+    text-style: bold underline !important;
+}
+
+Button.-active {
+    tint: transparent;
+    text-style: bold underline;
+}
+
+Button.action-danger, Button.-error {
+    border: round $semantic-red;
+    color: $semantic-red;
+}
+
+Button.action-danger:hover, Button.-error:hover {
+    border: round $text-primary;
+    color: $semantic-red;
+}
+
+Button.action-danger:focus, Button.-error:focus {
+    border: round $border-focus;
+    color: $semantic-red;
+}
+
+Button.action-compact, #config_card Button, #tool_health_card Button,
+CyGuideCommandPalette Button {
+    height: 1;
+    min-height: 1;
+    min-width: 0;
+    padding: 0 1;
+    border: none;
+    background: $bg-active;
+    color: $text-body;
+}
+
+Button.action-compact:hover, #config_card Button:hover, #tool_health_card Button:hover,
+CyGuideCommandPalette Button:hover {
+    background: $bg-hover;
+    color: $text-primary;
+}
+
+Button.action-compact:focus, #config_card Button:focus, #tool_health_card Button:focus,
+CyGuideCommandPalette Button:focus {
+    background: $bg-hover;
+    color: $text-primary;
+    border: none;
+    text-style: bold underline !important;
+}
+
+Button.action-compact.action-primary, #config_card Button.action-primary {
+    background: $accent-primary;
+    color: $bg-base;
+    text-style: bold;
+}
+
+Button.action-compact.action-primary:hover,
+#config_card Button.action-primary:hover {
+    background: $accent-cyan;
+    color: $bg-base;
+}
+
+Button.action-compact.action-primary:focus {
+    background: $accent-primary;
+    color: $bg-base;
+    text-style: bold !important;
+}
+
+#config_card Button.action-primary:focus {
+    background: $accent-cyan;
+    color: $bg-base;
+    text-style: bold underline !important;
+}
+
+Button.action-compact.action-danger, #config_card Button.action-danger {
+    color: $semantic-red;
+}
+
+Button:disabled {
+    color: $text-secondary;
+    text-opacity: 100%;
+    text-style: none;
 }
 
 .enter_session_btn {
     width: 100%;
     margin-top: 0;
-    background: transparent;
-    border: round #38bdf8;
-    color: #38bdf8;
-    text-style: bold;
 }
 
-.enter_session_btn:hover {
-    background: #1e293b;
-    border: round #7dd3fc;
-    color: #f0f9ff;
+ShortcutHints {
+    height: 1;
+    width: 1fr;
+    text-align: right;
+    text-wrap: nowrap;
+    color: $text-secondary;
 }
 
-.enter_session_btn:focus {
-    background: #0284c7;
-    border: round #38bdf8;
-    color: #ffffff;
+.field-error {
+    color: $semantic-red;
+    width: 100%;
+    height: auto;
 }
 
-Button.-error {
-    background: transparent;
-    border: round #ef4444;
-    color: #f87171;
+Input.field-invalid {
+    border: round $semantic-red !important;
 }
 
-Button.-error:hover,
-Button.-error:focus {
-    background: #3c1a1e;
-    border: round #f87171;
-    color: #fca5a5;
+Input.field-invalid:focus {
+    border: round $border-focus !important;
 }
 
 #mode_list, .tool_list {
@@ -753,7 +1069,7 @@ Button.-error:focus {
 }
 
 .organize-status {
-    color: #c5a059;
+    color: $semantic-gold;
     background: #1e1b14;
 }
 
@@ -768,10 +1084,11 @@ ConfirmationDialog {
 
 #confirm_dialog_card {
     width: 54;
+    max-width: 100%;
     height: auto;
     padding: 1 2;
-    border: round #ef4444;
-    background: #14161b;
+    border: round $border-focus;
+    background: $bg-surface;
 }
 
 #dialog_message {
@@ -779,13 +1096,18 @@ ConfirmationDialog {
     margin-bottom: 1;
     content-align: center middle;
     text-align: center;
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
 }
 
 .dialog_buttons {
     width: 100%;
-    height: 3;
+    height: auto;
+    align: center middle;
+}
+
+#confirm_dialog_card .dialog_buttons {
+    height: 1;
     align: center middle;
 }
 
@@ -795,62 +1117,58 @@ ConfirmationDialog {
     height: 3;
 }
 
-#confirm {
-    background: transparent;
-    border: round #ef4444;
-    color: #f87171;
-    text-style: bold;
-}
-
-#confirm:hover, #confirm:focus {
-    background: #3c1a1e;
-    border: round #f87171;
-    color: #fca5a5;
-}
-
-#cancel {
-    background: transparent;
-    border: round #2b303c;
-    color: #94a3b8;
-    text-style: bold;
-}
-
-#cancel:hover, #cancel:focus {
-    background: #222630;
-    border: round #3e4451;
-    color: #e2e8f0;
+.dialog_buttons Button.action-compact {
+    height: 1;
+    min-height: 1;
+    min-width: 0;
+    margin: 0 0 0 1;
 }
 
 /* ==========================================================================
    LEARNING MODE (Lesson Configuration & Execution)
    ========================================================================== */
 
-#learning_layout {
+LearningModeScreen #learning_size_warning {
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    padding: 0 1;
+}
+
+LearningModeScreen #collapsed_pane_hints {
+    dock: bottom;
+    height: 1;
+    padding: 0 1;
+    color: $text-secondary;
+    background: $bg-surface;
+}
+
+LearningModeScreen #learning_layout {
     height: 1fr;
     width: 1fr;
     padding: 0;
     margin: 0;
-    background: #0c0d10;
+    background: $bg-base;
 }
 
-#lesson_config_pane {
+LearningModeScreen #lesson_config_pane {
     width: 32;
     min-width: 0;
     max-width: 70;
     height: 100%;
-    border: round #334155;
-    background: #14161b;
-    padding: 0 1;
-    margin-right: 0;
+    border: none;
+    background: $bg-surface;
+    padding: 0;
+    margin: 0;
     overflow-x: hidden;
     overflow-y: auto;
 }
 
-#lesson_config_pane:focus-within {
-    border: round #38bdf8;
+LearningModeScreen #lesson_config_pane:focus-within #tool_context_zone {
+    border-bottom: solid $border-focus;
 }
 
-#lesson_config_pane.collapsed {
+LearningModeScreen #lesson_config_pane.collapsed {
     width: 0 !important;
     min-width: 0 !important;
     max-width: 0 !important;
@@ -860,24 +1178,24 @@ ConfirmationDialog {
     overflow: hidden !important;
 }
 
-#tool_context_zone {
-    height: auto;
-    border-bottom: solid #283344;
-    padding: 0;
-    margin-top: 0;
-    margin-bottom: 0;
+LearningModeScreen #tool_context_zone {
+    height: 2;
+    border-bottom: solid $border-subtle;
+    padding: 0 1;
+    margin: 0;
+    background: $bg-surface;
 }
 
-#tool_context_header_bar {
+LearningModeScreen #tool_context_header_bar {
     height: 1;
     width: 100%;
     align: left middle;
-    margin-top: 0;
-    margin-bottom: 0;
+    margin: 0;
+    padding: 0;
 }
 
-#tool_name_header {
-    color: #e2e8f0;
+LearningModeScreen #tool_name_header {
+    color: $text-primary;
     text-style: bold;
     width: 1fr;
     min-width: 6;
@@ -890,77 +1208,80 @@ ConfirmationDialog {
     overflow-x: hidden;
 }
 
-#tool_summary_header {
+LearningModeScreen #tool_summary_header {
     display: none;
 }
 
-.pane_section_title {
-    color: #94a3b8;
+LearningModeScreen .pane_section_title {
+    color: $text-secondary;
     text-style: bold;
-    margin-top: 0;
-    margin-bottom: 0;
+    margin: 0;
     padding: 0;
     text-wrap: nowrap;
     text-overflow: ellipsis;
     overflow-x: hidden;
 }
 
-#sidebar_view_toggle {
+LearningModeScreen #sidebar_view_toggle {
     height: 1;
     width: 100%;
-    margin-top: 0;
-    margin-bottom: 1;
-    padding: 0;
+    margin: 0 0 1 0;
+    padding: 0 1;
 }
 
-Button.sidebar_toggle_btn {
+LearningModeScreen Button.sidebar_toggle_btn {
     width: 1fr;
     height: 1;
     min-height: 1;
     max-height: 1;
     min-width: 4;
-    background: #141a24;
+    background: $bg-inset;
     border: none !important;
-    color: #64748b;
+    color: $text-secondary;
     text-style: bold;
     margin: 0;
     padding: 0;
     content-align: center middle;
 }
 
-Button.sidebar_toggle_btn:hover {
-    background: #1e2636;
-    color: #cbd5e1;
+LearningModeScreen Button.sidebar_toggle_btn:hover {
+    background: $bg-hover;
+    color: $text-primary;
     border: none !important;
 }
 
-Button.sidebar_toggle_btn.active_view {
-    background: #1e3a5f;
-    color: #38bdf8;
+LearningModeScreen Button.sidebar_toggle_btn:focus {
+    background: $bg-active;
+    color: $accent-cyan;
+    text-style: bold underline;
+    border: none !important;
+}
+
+LearningModeScreen Button.sidebar_toggle_btn.active_view {
+    background: $bg-active;
+    color: $accent-cyan;
     border: none !important;
     text-style: bold;
 }
 
-#recipe_list {
+LearningModeScreen #recipe_list {
     background: transparent;
     height: 1fr;
     min-height: 4;
     border: none;
-    margin-top: 0;
-    margin-bottom: 1;
-    padding: 0;
+    margin: 0;
+    padding: 0 0 0 1;
     scrollbar-size: 0 0;
 }
 
-#learning_entity_browser {
+LearningModeScreen #learning_entity_browser {
     background: transparent;
     height: 1fr;
     min-height: 4;
     border: none;
-    margin-top: 0;
-    margin-bottom: 1;
-    padding: 0 1;
-    color: #cbd5e1;
+    margin: 0;
+    padding: 0 0 0 1;
+    color: $text-body;
     overflow-x: auto;
     overflow-y: auto;
     scrollbar-size: 1 1;
@@ -968,258 +1289,132 @@ Button.sidebar_toggle_btn.active_view {
     scrollbar-size-horizontal: 1;
 }
 
-#learning_entity_browser.hidden {
+LearningModeScreen #learning_entity_browser.hidden {
     display: none !important;
 }
 
-RecipeListItem {
+LearningModeScreen RecipeListItem {
     height: auto;
     min-height: 1;
     padding: 0 1;
-    color: #94a3b8;
+    color: $text-secondary;
     background: transparent;
     margin-bottom: 0;
 }
 
-RecipeListItem:hover {
-    background: #1e293b;
-    color: #e2e8f0;
+LearningModeScreen RecipeListItem:hover {
+    background: $bg-hover;
+    color: $text-primary;
 }
 
-RecipeListItem.-highlight,
-RecipeListItem.--highlight {
-    background: #1e293b !important;
-    color: #38bdf8 !important;
-}
-
-RecipeListItem.-highlight .recipe_name,
-RecipeListItem.--highlight .recipe_name {
-    color: #38bdf8 !important;
-    text-style: bold;
-}
-
-RecipeListItem.-highlight .recipe_desc,
-RecipeListItem.--highlight .recipe_desc {
-    color: #94a3b8 !important;
-}
-
-.recipe_name {
-    color: #e2e8f0;
-    text-style: bold;
+LearningModeScreen .recipe_name {
+    color: $text-body;
+    text-style: none;
     width: 100%;
     text-wrap: nowrap;
     text-overflow: ellipsis;
     overflow-x: hidden;
 }
 
-.recipe_desc {
-    color: #94a3b8;
-    width: 100%;
-}
-
 #recipes_scroll {
     height: 1fr;
-    padding: 0 0 0 1;
+    padding: 0;
     overflow-y: auto;
     scrollbar-size: 1 1;
-    scrollbar-size-vertical: 1;
 }
 
 .recipes_header_intro {
-    color: #64748b;
-    margin-top: 0;
-    margin-bottom: 0;
-    padding-left: 1;
-}
-
-.tool_ref_card {
-    height: auto;
-    background: #0f1217;
-    border: round #1e2633;
-    padding: 0 1;
-    margin-bottom: 1;
-}
-
-.tool_ref_header {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-top: 0;
-    margin-bottom: 0;
-}
-
-.tool_ref_title {
-    color: #38bdf8;
+    color: $text-primary;
     text-style: bold;
-    width: auto;
-}
-
-.tool_ref_category_badge {
-    dock: right;
-    background: #1e1b14;
-    color: #c5a059;
-    text-style: none;
-    padding: 0 1;
-    height: 1;
-}
-
-.tool_ref_meta_bar {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-top: 0;
-    margin-bottom: 0;
-}
-
-.tool_ref_desc {
-    color: #94a3b8;
     height: auto;
-    width: 100%;
-    padding-left: 2;
-    margin-top: 0;
-    margin-bottom: 0;
+    margin: 0 1;
+    padding-top: 1;
+}
+
+.recipe_hint, #recipes_empty_state {
+    color: $text-secondary;
+    height: auto;
+    margin: 0 1 1 1;
+}
+
+#recipes_empty_state {
+    margin: 1 1;
+    max-width: 72;
+    color: $text-body;
+}
+
+#recipes_scroll > .recipe_card_desc {
+    margin: 0 1;
 }
 
 .recipe_card {
     height: auto;
-    background: #0e1117;
-    border: round #1e2633;
+    max-width: 80;
     padding: 0 1;
-    margin-bottom: 1;
+    border-left: wide $border-subtle;
+    margin: 0 1 1 1;
 }
 
-.recipe_card:focus-within,
-.recipe_card:hover {
-    border: round #38bdf8;
-    background: #131722;
-}
-
-.recipe_card_header {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-top: 0;
-    margin-bottom: 0;
+.study_card.selected {
+    border-left: wide $accent-cyan;
+    background: $bg-surface;
 }
 
 .recipe_card_title {
-    color: #38bdf8;
+    color: $text-primary;
     text-style: bold;
-    width: auto;
-    margin-right: 1;
+    width: 100%;
+    height: auto;
+}
+
+.study_card.selected .recipe_card_title {
+    color: $accent-cyan;
 }
 
 .recipe_card_flags_badge {
-    background: #1e1b14;
-    color: #c5a059;
-    text-style: none;
-    padding: 0 1;
-    border: none;
-    height: 1;
-    width: auto;
-    margin-right: 1;
+    color: $semantic-gold;
+    width: 100%;
+    height: auto;
 }
 
 .recipe_card_desc {
-    color: #8193a8;
-    padding-left: 2;
-    padding-right: 1;
-    margin-top: 0;
-    margin-bottom: 0;
-    height: auto;
+    color: $text-body;
     width: 100%;
+    max-width: 76;
+    height: auto;
 }
 
 .recipe_card_actions {
-    dock: right;
     height: 1;
-    width: auto;
-    align: right middle;
-    margin: 0;
-    padding: 0;
+    margin-top: 1;
 }
 
-Button.recipe_card_btn,
-.recipe_card Button {
-    height: 1 !important;
-    min-height: 1 !important;
-    max-height: 1 !important;
-    min-width: 0 !important;
-    border: none !important;
-    text-style: bold;
-    padding: 0 1 !important;
-    margin: 0 !important;
+.recipe_card_actions Button {
+    margin-right: 1;
 }
 
-Button.recipe_ask_btn,
-.recipe_card Button.recipe_ask_btn {
-    background: #1e3a5f !important;
-    color: #38bdf8 !important;
-    margin-right: 1 !important;
+.recipe_card_actions Button.recipe_stop_btn {
+    color: $semantic-red;
 }
 
-Button.recipe_ask_btn:hover,
-Button.recipe_ask_btn:focus,
-.recipe_card Button.recipe_ask_btn:hover,
-.recipe_card Button.recipe_ask_btn:focus {
-    background: #0284c7 !important;
-    color: #ffffff !important;
-    border: none !important;
-}
-
-Button.recipe_run_btn,
-Button.recipe_load_btn,
-.recipe_card Button.recipe_run_btn,
-.recipe_card Button.recipe_load_btn {
-    background: #144627 !important;
-    color: #4ade80 !important;
-}
-
-Button.recipe_run_btn:hover,
-Button.recipe_run_btn:focus,
-Button.recipe_load_btn:hover,
-Button.recipe_load_btn:focus,
-.recipe_card Button.recipe_run_btn:hover,
-.recipe_card Button.recipe_run_btn:focus,
-.recipe_card Button.recipe_load_btn:hover,
-.recipe_card Button.recipe_load_btn:focus {
-    background: #16a34a !important;
-    color: #ffffff !important;
-    border: none !important;
-}
-
-Button.recipe_stop_btn,
-.recipe_card Button.recipe_stop_btn {
-    background: #4c1d24 !important;
-    color: #f87171 !important;
-}
-
-Button.recipe_stop_btn:hover,
-Button.recipe_stop_btn:focus,
-.recipe_card Button.recipe_stop_btn:hover,
-.recipe_card Button.recipe_stop_btn:focus {
-    background: #dc2626 !important;
-    color: #ffffff !important;
-    border: none !important;
-}
-
-#launchpad_container {
+LearningModeScreen #launchpad_container {
     height: auto;
-    border-top: solid #283344;
-    padding-top: 1;
-    margin-top: 0;
-    margin-bottom: 0;
+    border-top: solid $border-subtle;
+    padding: 1 1 0 1;
+    margin: 0;
 }
 
-#flag_editor_container, FlagEditor, CommandPreviewEditor {
+LearningModeScreen #flag_editor_container,
+LearningModeScreen FlagEditor,
+LearningModeScreen CommandPreviewEditor {
     height: auto;
     padding: 0;
     margin: 0;
     border: none;
 }
 
-.input_label {
-    color: #64748b;
+LearningModeScreen .input_label {
+    color: $text-secondary;
     text-style: bold;
     height: 1;
     margin-top: 1;
@@ -1227,66 +1422,65 @@ Button.recipe_stop_btn:focus,
     padding: 0;
 }
 
-#flag_editor_container .input_label:first-of-type {
+LearningModeScreen #flag_editor_container .input_label:first-of-type {
     margin-top: 0;
 }
 
-#flags_input, #target_input {
-    background: #090c10;
+LearningModeScreen #flags_input,
+LearningModeScreen #target_input {
+    background: $bg-inset;
     border: none !important;
-    color: #e2e8f0;
+    color: $text-primary;
     height: 1;
     min-height: 1;
     max-height: 1;
     padding: 0 1;
-    margin-top: 0;
-    margin-bottom: 0;
+    margin: 0;
 }
 
-#flags_input:focus, #target_input:focus {
-    background: #162032;
+LearningModeScreen #flags_input:focus,
+LearningModeScreen #target_input:focus {
+    background: $bg-active;
     border: none !important;
-    color: #f8fafc;
+    color: $text-primary;
 }
 
-#command_preview {
-    background: #090c10;
+LearningModeScreen #command_preview {
+    background: $bg-inset;
     border: none !important;
-    color: #38bdf8;
+    color: $accent-cyan;
     text-style: bold;
     padding: 0 1;
     height: auto;
     min-height: 1;
     max-height: 3;
-    margin-top: 0;
-    margin-bottom: 1;
+    margin: 0 0 1 0;
 }
 
-#command_preview:hover {
-    background: #111722;
+LearningModeScreen #command_preview:hover {
+    background: $bg-elevated;
 }
 
-#sudo_warning {
-    color: #ef4444;
+LearningModeScreen #sudo_warning {
+    color: $semantic-red;
     height: auto;
 }
 
-#sudo_warning:empty {
+LearningModeScreen #sudo_warning:empty {
     display: none;
 }
 
-#run_stop_container {
+LearningModeScreen #run_stop_container {
     height: 1;
     width: 100%;
-    margin-top: 0;
-    margin-bottom: 0;
+    margin: 0;
     padding: 0;
     border: none;
     align: center middle;
 }
 
-#run_stop_container Button,
-Button.sidebar_action_btn {
+LearningModeScreen #run_stop_container Button,
+LearningModeScreen Button.sidebar_action_btn {
     width: 1fr;
     height: 1;
     min-height: 1;
@@ -1299,162 +1493,173 @@ Button.sidebar_action_btn {
     content-align: center middle;
 }
 
-Button.sidebar_action_btn:hover,
-Button.sidebar_action_btn:focus {
+LearningModeScreen Button.sidebar_action_btn:hover,
+LearningModeScreen Button.sidebar_action_btn:focus {
     border: none !important;
 }
 
-#sidebar_ask_btn {
+LearningModeScreen #sidebar_ask_btn {
     width: 1fr;
     height: 1;
     min-width: 4;
     margin-right: 1;
     padding: 0 1;
-    background: #1e3a5f;
+    background: $bg-elevated;
     border: none !important;
-    color: #38bdf8;
+    color: $accent-cyan;
 }
 
-#sidebar_ask_btn:hover,
-#sidebar_ask_btn:focus {
-    background: #0284c7;
-    color: #ffffff;
+LearningModeScreen #sidebar_ask_btn:hover,
+LearningModeScreen #sidebar_ask_btn:focus {
+    background: $bg-hover;
+    color: $text-primary;
     border: none !important;
 }
 
-#run_btn {
+LearningModeScreen #sidebar_ask_btn:focus {
+    text-style: bold underline;
+}
+
+LearningModeScreen #run_btn {
     width: 1fr;
     height: 1;
     min-width: 4;
     margin: 0;
     padding: 0 1;
-    background: #144627;
+    background: $accent-primary;
     border: none !important;
-    color: #4ade80;
+    color: $bg-base;
 }
 
-#run_btn:hover,
-#run_btn:focus {
-    background: #16a34a;
-    color: #ffffff;
+LearningModeScreen #run_btn:hover,
+LearningModeScreen #run_btn:focus {
+    background: $accent-cyan;
+    color: $bg-base;
     border: none !important;
 }
 
-#stop_btn {
+LearningModeScreen #run_btn:focus {
+    text-style: bold underline;
+}
+
+LearningModeScreen #stop_btn {
     width: 1fr !important;
     height: 1 !important;
     min-width: 4 !important;
     margin: 0;
     padding: 0 1;
-    background: #4c1d24;
+    background: $bg-elevated;
     border: none !important;
-    color: #f87171;
+    color: $semantic-red;
 }
 
-#stop_btn:hover,
-#stop_btn:focus {
-    background: #dc2626;
-    color: #ffffff;
+LearningModeScreen #stop_btn:hover,
+LearningModeScreen #stop_btn:focus {
+    background: $semantic-red;
+    color: $bg-base;
     border: none !important;
 }
 
-/* Right Execution Zone */
-#lesson_execution_pane {
+/* Center Execution Zone */
+LearningModeScreen #lesson_execution_pane {
     width: 1fr;
     height: 1fr;
     padding: 0;
     margin: 0;
+    background: $bg-base;
     overflow: hidden hidden;
 }
 
-#learning_tabs {
+LearningModeScreen #learning_tabs {
     width: 100%;
     height: 100%;
-    border: round #334155;
-    background: #14161b;
+    border: none;
+    background: $bg-base;
     margin: 0;
     overflow: hidden hidden;
 }
 
-#learning_tabs:focus-within {
-    border: round #38bdf8;
+LearningModeScreen #learning_tabs Tabs {
+    background: $bg-base;
+    height: 2;
+    padding: 0 1;
 }
 
-#learning_tabs Tabs {
-    background: #14161b;
+LearningModeScreen #learning_tabs Tabs .underline--bar {
+    color: $accent-primary;
+    background: $border-subtle;
 }
 
-#learning_tabs Tabs .underline--bar {
-    color: #38bdf8;
-    background: #283344;
+LearningModeScreen #learning_tabs:focus-within Tabs .underline--bar {
+    background: $border-focus;
 }
 
-#learning_tabs Tab {
+LearningModeScreen #learning_tabs Tab {
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 0 2;
 }
 
-#learning_tabs Tab:hover {
-    color: #e2e8f0;
+LearningModeScreen #learning_tabs Tab:hover {
+    color: $text-primary;
 }
 
-#learning_tabs Tab.-active {
-    color: #38bdf8;
+LearningModeScreen #learning_tabs Tab.-active {
+    color: $accent-cyan;
     text-style: bold;
     background: transparent;
     border: none;
 }
 
-#learning_tabs > ContentSwitcher {
+LearningModeScreen #learning_tabs > ContentSwitcher {
     border: none;
-    background: #0f1114;
+    background: $bg-base;
 }
 
-#learning_tabs TabPane {
-    background: #0f1114;
+LearningModeScreen #learning_tabs TabPane {
+    background: $bg-base;
     padding: 0;
     border: none;
 }
 
-.pane_toolbar {
+LearningModeScreen .pane_toolbar {
     height: 1;
     padding: 0 1;
-    background: #0f1114;
+    background: $bg-surface;
     align: right middle;
     margin: 0;
 }
 
-Button.pane_action_btn {
+LearningModeScreen Button.pane_action_btn {
     height: 1;
     border: none;
-    background: #1e2430;
-    color: #e2e8f0;
+    background: $bg-elevated;
+    color: $text-body;
     text-style: bold;
     padding: 0 1;
     min-width: 0;
     margin-left: 1;
 }
 
-Button.pane_action_btn:hover,
-Button.pane_action_btn:focus {
-    background: #252b37 !important;
-    color: #f1f5f9 !important;
+LearningModeScreen Button.pane_action_btn:hover,
+LearningModeScreen Button.pane_action_btn:focus {
+    background: $bg-hover !important;
+    color: $text-primary !important;
     border: none !important;
     height: 1;
 }
 
-.pane_status_label {
+LearningModeScreen .pane_status_label {
     width: 1fr;
     height: 1;
-    color: #38bdf8;
+    color: $accent-cyan;
     text-style: none;
     padding-left: 1;
     content-align: left middle;
 }
 
-Button.ai_toggle_btn {
+LearningModeScreen Button.ai_toggle_btn {
     width: auto;
     min-width: 0;
     max-width: 13;
@@ -1465,96 +1670,59 @@ Button.ai_toggle_btn {
     margin-right: 1;
 }
 
-Button.ai_toggle_on,
-Button.ai_toggle_on:hover,
-Button.ai_toggle_on:focus {
-    background: #064e3b !important;
-    color: #34d399 !important;
+LearningModeScreen Button.ai_toggle_on,
+LearningModeScreen Button.ai_toggle_on:hover,
+LearningModeScreen Button.ai_toggle_on:focus {
+    background: $bg-elevated !important;
+    color: $semantic-green !important;
     border: none !important;
 }
 
-Button.ai_toggle_off,
-Button.ai_toggle_off:hover,
-Button.ai_toggle_off:focus {
-    background: #27272a !important;
-    color: #a1a1aa !important;
+LearningModeScreen Button.ai_toggle_off,
+LearningModeScreen Button.ai_toggle_off:hover,
+LearningModeScreen Button.ai_toggle_off:focus {
+    background: $bg-elevated !important;
+    color: $text-secondary !important;
     border: none !important;
 }
 
-#copy_explanation_btn:hover,
-#copy_explanation_btn:focus,
-#copy_output_btn:hover,
-#copy_output_btn:focus,
-#copy_theory_btn:hover,
-#copy_theory_btn:focus,
-#copy_notes_btn:hover,
-#copy_notes_btn:focus,
-#export_notes_btn:hover,
-#export_notes_btn:focus {
-    background: #1e3a5f !important;
-    color: #38bdf8 !important;
+LearningModeScreen #copy_output_btn:hover,
+LearningModeScreen #copy_output_btn:focus,
+LearningModeScreen #copy_theory_btn:hover,
+LearningModeScreen #copy_theory_btn:focus,
+LearningModeScreen #copy_notes_btn:hover,
+LearningModeScreen #copy_notes_btn:focus,
+LearningModeScreen #export_notes_btn:hover,
+LearningModeScreen #export_notes_btn:focus {
+    background: $bg-active !important;
+    color: $accent-cyan !important;
     border: none !important;
 }
 
-#clear_explanation_btn:hover,
-#clear_explanation_btn:focus,
-#clear_output_btn:hover,
-#clear_output_btn:focus,
-#clear_notes_btn:hover,
-#clear_notes_btn:focus {
-    background: #3b1d22 !important;
-    color: #f87171 !important;
+LearningModeScreen #clear_output_btn:hover,
+LearningModeScreen #clear_output_btn:focus,
+LearningModeScreen #clear_notes_btn:hover,
+LearningModeScreen #clear_notes_btn:focus {
+    background: $bg-active !important;
+    color: $semantic-red !important;
     border: none !important;
 }
 
-#explanation_scroll, #output_scroll, #power_guide_scroll {
+#power_guide_scroll {
     height: 1fr;
-    background: #0f1114;
+    background: $bg-base;
     border: none;
-    padding: 0 0 1 1;
+    padding: 0 1;
     margin: 0;
     overflow-y: auto;
     scrollbar-size: 1 1;
     scrollbar-size-vertical: 1;
 }
 
-#active_cmd_card, #findings_summary_card, #explanation_card {
-    background: #141720;
-    border: solid #283344;
-    padding: 1 2;
-    margin-bottom: 1;
+#power_guide_text {
+    color: $text-body;
     height: auto;
-}
-
-#findings_summary_card {
-    max-height: 12;
-    overflow-y: auto;
-}
-
-#active_cmd_card .card_title,
-#findings_summary_card .card_title,
-#explanation_card .card_title {
-    color: #38bdf8;
-    text-style: bold;
-    padding-bottom: 0;
-    border-bottom: solid #1e293b;
-    margin-bottom: 1;
-}
-
-#active_cmd_info {
-    color: #cbd5e1;
-    height: auto;
-}
-
-#findings_summary_text {
-    color: #cbd5e1;
-    height: auto;
-}
-
-#explanation_text, #power_guide_text {
-    color: #e2e8f0;
-    height: auto;
-    padding: 0 1 0 0;
+    padding: 1 1;
 }
 
 MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
@@ -1562,9 +1730,26 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
     text-align: left;
 }
 
-#raw_output_text, #raw_output_terminal {
-    color: #cbd5e1;
-    background: #0f1114;
+LearningModeScreen #explanation_scroll {
+    height: 1fr;
+    background: $bg-inset;
+    border: none;
+    padding: 0;
+    margin: 0;
+    overflow-y: auto;
+    scrollbar-size: 1 1;
+    scrollbar-size-vertical: 1;
+}
+
+LearningModeScreen #explanation_text {
+    color: $text-body;
+    height: auto;
+    padding: 1 1;
+}
+
+LearningModeScreen #raw_output_terminal {
+    color: $text-body;
+    background: $bg-base;
     height: 1fr;
     width: 100%;
     border: none;
@@ -1573,89 +1758,124 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
     scrollbar-size-vertical: 1;
 }
 
-/* Bottom Chat Dock (docked bar identical to Power Mode command dock) */
-#chat_dock {
-    height: 3;
-    background: #14161b;
-    border: round #334155;
-    padding: 0 1;
-    margin: 0;
-    align: left middle;
-    overflow: hidden;
-}
-
-#chat_dock:focus-within {
-    border: round #38bdf8;
-}
-
-#chat_prompt_symbol {
-    color: #38bdf8;
-    text-style: bold;
-    width: 2;
-    margin-right: 1;
-}
-
-#chat_input {
-    height: 1;
-    border: none;
-    background: transparent;
-    color: #e2e8f0;
+LearningModeScreen #copilot_model_badge {
     width: 1fr;
-    min-width: 0;
+    height: 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    color: $text-secondary;
+}
+
+LearningModeScreen #ask_btn {
+    width: auto;
+    padding: 0 1;
+    color: $accent-cyan;
+    background: transparent;
+}
+
+LearningModeScreen #tutor_prompt {
+    height: auto;
+    margin: 0 1 1 1;
+    padding: 0 1;
+    border-left: wide $border-default;
+    background: $bg-elevated;
+}
+
+LearningModeScreen #tutor_prompt:focus-within {
+    border-left: wide $accent-primary;
+}
+
+LearningModeScreen #chat_dock {
+    height: auto;
+    background: transparent;
+    padding: 1 0;
+}
+
+LearningModeScreen #chat_input {
     padding: 0;
     margin: 0;
+    border: none;
+    background: $bg-elevated;
+    color: $text-primary;
+    scrollbar-size: 1 1;
 }
 
-#chat_input:focus {
-    border: none;
+LearningModeScreen #chat_input .text-area--cursor-line {
     background: transparent;
 }
 
-#ask_btn {
-    height: 1;
-    border: none;
-    background: #1e2430;
-    color: #38bdf8;
-    text-style: bold;
-    padding: 0 1;
-    min-width: 0;
-    margin-left: 1;
+LearningModeScreen #chat_input .text-area--placeholder {
+    color: $text-secondary;
 }
 
-#ask_btn:hover, #ask_btn:focus {
-    background: #2b3345;
-    color: #7dd3fc;
+LearningModeScreen #tutor_slash_popup {
+    background: $bg-surface;
+    color: $text-body;
+    border: none;
+    border-bottom: solid $border-default;
+    padding: 0;
+    margin: 0;
+    max-height: 8;
+    scrollbar-size: 1 1;
+}
+
+LearningModeScreen #tutor_slash_popup > .option-list--option-highlighted {
+    background: $bg-active;
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+LearningModeScreen #tutor_slash_popup > .option-list--option-hover {
+    background: $bg-hover;
+}
+
+LearningModeScreen #tutor_meta {
+    height: 1;
+    background: transparent;
+}
+
+LearningModeScreen #explanation_status_label {
+    width: auto;
+    height: 1;
+    max-width: 12;
+    text-wrap: nowrap;
+    color: $accent-cyan;
+}
+
+LearningModeScreen #ask_btn {
+    padding: 0;
+    text-style: bold;
 }
 
 #expanded_output_container {
-    background: #0f1114;
-    border: round #334155;
+    background: $bg-inset;
+    border: round $border-default;
     margin: 1 2;
     padding: 1 2;
     scrollbar-size: 0 0;
 }
 
 #expanded_raw_output, #expanded_markdown_output {
-    color: #e2e8f0;
+    color: $text-primary;
     height: auto;
 }
 
 /* Learning Mode Specifics */
-#learning_copilot_pane {
+LearningModeScreen #learning_copilot_pane {
     width: 44;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: none;
     padding: 0;
     margin: 0;
     transition: width 200ms in_out_cubic;
 }
 
-#learning_copilot_pane:focus-within {
-    border: round #38bdf8;
+LearningModeScreen #learning_copilot_pane:focus-within #copilot_tabs Tabs .underline--bar {
+    background: $border-focus;
 }
 
-#learning_copilot_pane.hidden_sidebar {
+LearningModeScreen #learning_copilot_pane.hidden_sidebar {
     display: none !important;
     width: 0 !important;
     min-width: 0 !important;
@@ -1666,7 +1886,7 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
     overflow: hidden !important;
 }
 
-#copilot_tab_controls {
+LearningModeScreen #copilot_tab_controls {
     dock: right;
     width: auto;
     height: 1;
@@ -1675,136 +1895,108 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
     background: transparent;
 }
 
-#copilot_model_badge {
-    color: #94a3b8;
-    width: auto;
-    text-align: left;
-    text-wrap: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-right: 1;
-}
-
-.academic_card {
-    height: auto;
-    background: #0e1117;
-    border: round #1e2633;
-    padding: 0 1;
-    margin-top: 1;
-    margin-bottom: 1;
-}
-
-.academic_card_title {
-    color: #38bdf8;
-    text-style: bold;
-    height: 1;
-    margin-top: 0;
-    margin-bottom: 0;
-}
-
-.academic_card_desc {
-    color: #8193a8;
-    height: auto;
-    width: 100%;
-    margin-top: 0;
-    margin-bottom: 0;
-}
-
-#copilot_tabs {
+LearningModeScreen #copilot_tabs {
     height: 1fr;
     background: transparent;
     border: none;
     margin: 0;
 }
 
-#copilot_tabs Tabs {
-    background: #14161b;
+LearningModeScreen #copilot_tabs Tabs {
+    background: $bg-surface;
     height: 2;
-}
-
-#copilot_tabs Tabs .underline--bar {
-    color: #38bdf8;
-    background: #283344;
-}
-
-#copilot_tabs Tab {
-    border: none;
-    background: transparent;
-    color: #94a3b8;
     padding: 0 1;
 }
 
-#copilot_tabs Tab.-active {
-    color: #38bdf8;
+LearningModeScreen #copilot_tabs Tabs .underline--bar {
+    color: $accent-primary;
+    background: $border-subtle;
+}
+
+LearningModeScreen #copilot_tabs Tab {
+    border: none;
+    background: transparent;
+    color: $text-secondary;
+    padding: 0 1;
+}
+
+LearningModeScreen #copilot_tabs Tab:hover {
+    color: $text-primary;
+}
+
+LearningModeScreen #copilot_tabs Tab.-active {
+    color: $accent-cyan;
     text-style: bold;
 }
 
-#copilot_tabs TabPane {
-    background: #0f1114;
+LearningModeScreen #copilot_tabs TabPane {
+    background: $bg-inset;
     padding: 0;
 }
 
-#copilot_tab_ai {
+LearningModeScreen #copilot_tab_ai {
     height: 1fr;
 }
 
-#copilot_tab_notes {
+LearningModeScreen #copilot_tab_notes {
     height: 1fr;
 }
 
-#learning_scratchpad_textarea {
+LearningModeScreen #learning_scratchpad_textarea {
     height: 1fr;
     border: none;
-    background: #0f1114;
-    color: #cbd5e1;
+    background: $bg-inset;
+    color: $text-body;
     padding: 0;
     scrollbar-size: 1 1;
 }
 
-#learning_scratchpad_textarea:focus {
+LearningModeScreen #learning_scratchpad_textarea:focus {
     border: none;
 }
 
-#learning_scratchpad_textarea .text-area--cursor-line {
-    background: #0f1114;
+LearningModeScreen #learning_scratchpad_textarea .text-area--cursor-line {
+    background: $bg-inset;
 }
 
-#learning_scratchpad_textarea .text-area--gutter {
-    color: #475569;
-    background: #0f1114;
+LearningModeScreen #learning_scratchpad_textarea .text-area--gutter {
+    color: $text-secondary;
+    background: $bg-inset;
 }
 
-#learning_scratchpad_textarea .text-area--cursor-gutter {
-    color: #38bdf8;
-    background: #0f1114;
+LearningModeScreen #learning_scratchpad_textarea .text-area--cursor-gutter {
+    color: $accent-cyan;
+    background: $bg-inset;
 }
 
-#learning_scratchpad_textarea .text-area--selection {
-    background: #1e3a5f;
-    color: #f8fafc;
+LearningModeScreen #learning_scratchpad_textarea .text-area--selection {
+    background: $bg-active;
+    color: $text-primary;
 }
 
-#theory_scroll {
+LearningModeScreen #theory_scroll {
     height: 1fr;
-    padding: 0 1;
+    background: $bg-base;
+    border: none;
+    padding: 0;
     scrollbar-size: 1 1;
     scrollbar-size-vertical: 1;
 }
 
-#theory_markdown_view {
-    color: #cbd5e1;
+LearningModeScreen #theory_markdown_view {
+    color: $text-body;
     height: auto;
-    padding: 0;
+    padding: 1 2;
 }
 
 Checkbox {
     margin-bottom: 0;
     height: 1;
-    color: #cbd5e1;
+    color: $text-body;
 }
 
 Checkbox > .textual-checkbox--label {
-    color: #cbd5e1;
+    color: $text-body;
 }
 
 Checkbox:focus {
@@ -1814,14 +2006,14 @@ Checkbox:focus {
 /* --- Global Header & Footer --- */
 Header {
     background: #0d1117;
-    color: #94a3b8;
+    color: $text-secondary;
     border: none;
     height: 1;
 }
 
 Footer {
-    background: #0d1117;
-    color: #94a3b8;
+    background: $bg-surface;
+    color: $text-secondary;
     border: none;
     margin: 0;
     padding: 0 1;
@@ -1831,20 +2023,26 @@ Footer {
 }
 
 FooterKey {
-    background: #161b22;
-    color: #94a3b8;
+    background: $bg-surface;
+    color: $text-secondary;
     padding: 0 1;
 }
 
+FooterKey.-command-palette,
+Footer > FooterKey.-command-palette {
+    border-left: none;
+    padding-right: 1;
+}
+
 FooterKey:hover {
-    background: #21262d;
-    color: #f0f6fc;
+    background: $bg-hover;
+    color: $text-primary;
 }
 
 .footer-key--key,
 FooterKey .footer-key--key {
-    background: #21262d;
-    color: #58a6ff;
+    background: $bg-elevated;
+    color: $accent-cyan;
     text-style: bold;
     padding: 0 1;
     margin-right: 1;
@@ -1852,33 +2050,43 @@ FooterKey .footer-key--key {
 
 .footer-key--description,
 FooterKey .footer-key--description {
-    background: #161b22;
-    color: #94a3b8;
+    background: $bg-surface;
+    color: $text-secondary;
     margin-right: 1;
 }
 
+FooterKey:hover .footer-key--key {
+    background: $bg-active;
+    color: $accent-cyan;
+}
+
+FooterKey:hover .footer-key--description {
+    background: $bg-hover;
+    color: $text-primary;
+}
+
 Footer > .footer--key {
-    color: #58a6ff;
-    background: #21262d;
+    color: $accent-cyan;
+    background: $bg-elevated;
     text-style: bold;
     padding: 0 1;
     margin-right: 1;
 }
 
 Footer > .footer--description {
-    color: #94a3b8;
+    color: $text-secondary;
     background: transparent;
     margin-right: 1;
 }
 
 Footer > .footer--highlight {
-    background: #1f242c;
-    color: #f0f6fc;
+    background: $bg-hover;
+    color: $text-primary;
 }
 
 Footer > .footer--highlight-key {
-    background: #388bfd;
-    color: #ffffff;
+    background: $bg-active;
+    color: $accent-cyan;
     text-style: bold;
 }
 
@@ -1892,6 +2100,7 @@ Footer > .footer--highlight-key {
 #screen_container {
     height: 1fr;
     width: 1fr;
+    background: $bg-base;
     padding: 0;
     margin: 0;
 }
@@ -1899,19 +2108,19 @@ Footer > .footer--highlight-key {
 #power_sidebar {
     width: 34;
     min-width: 0;
-    max-width: 80;
+    max-width: 70;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
-    margin-right: 0;
+    background: $bg-surface;
+    border: none;
+    margin: 0;
     padding: 0;
     transition: width 200ms in_out_cubic;
     overflow-x: hidden;
     overflow-y: auto;
 }
 
-#power_sidebar:focus-within {
-    border: round #38bdf8;
+#power_sidebar:focus-within #session_label {
+    border-bottom: solid $border-focus;
 }
 
 #power_sidebar.collapsed {
@@ -1924,40 +2133,51 @@ Footer > .footer--highlight-key {
     overflow: hidden !important;
 }
 
-
 #session_label {
+    width: 100%;
     height: 2;
     content-align: left middle;
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
-    border-bottom: solid #283344;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    border-bottom: solid $border-subtle;
     padding: 0 1;
-    margin-bottom: 0;
+    margin: 0;
 }
 
 #entity_search_input {
-    height: 3;
-    min-height: 3;
-    max-height: 3;
-    border: round #334155;
-    background: #0f1114;
-    color: #cbd5e1;
+    height: 1;
+    min-height: 1;
+    max-height: 1;
+    border: none;
+    border-left: wide $border-default;
+    background: $bg-inset;
+    color: $text-primary;
     margin: 1 1 0 1;
     padding: 0 1;
     scrollbar-size: 0 0;
 }
 
 #entity_search_input:focus {
-    background: #161b22;
-    color: #38bdf8;
-    border: round #38bdf8;
+    background: $bg-elevated;
+    color: $text-primary;
+    border: none;
+    border-left: wide $border-focus;
+}
+
+#entity_search_input > .input--placeholder {
+    color: $text-secondary;
 }
 
 #entity_browser {
     height: 1fr;
+    min-height: 3;
     background: transparent;
-    color: #cbd5e1;
-    padding-left: 0;
+    color: $text-body;
+    padding: 0 1;
+    margin-top: 1;
     overflow-x: auto;
     overflow-y: auto;
     scrollbar-size: 1 1;
@@ -1965,22 +2185,49 @@ Footer > .footer--highlight-key {
     scrollbar-size-horizontal: 1;
 }
 
+#entity_browser > .tree--cursor {
+    background: $bg-active;
+    color: $text-primary;
+}
+
+#entity_browser:focus > .tree--cursor {
+    background: $bg-active;
+    color: $accent-cyan;
+    text-style: bold;
+}
+
 #job_queue {
     height: auto;
-    max-height: 8;
-    border-top: solid #283344;
+    max-height: 6;
+    border-top: solid $border-subtle;
+    background: $bg-surface;
     padding: 0;
-    margin-top: 0;
+    margin: 0;
 }
 
 #power_job_list {
     background: transparent;
     height: auto;
-    max-height: 8;
-    padding: 0;
+    max-height: 5;
+    padding: 0 1;
     scrollbar-size: 0 0;
 }
 
+#power_job_list > ListItem {
+    height: 1;
+    padding: 0;
+    background: transparent;
+    color: $text-body;
+}
+
+#power_job_list > ListItem Static {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+
+#home_sidebar.-resizing,
+#home_sidebar.-fast-stepping,
 #power_sidebar.-resizing,
 #scratchpad_pane.-resizing,
 #lesson_config_pane.-resizing,
@@ -1996,14 +2243,14 @@ ResizeHandle {
     width: 1;
     height: 100%;
     background: transparent;
-    color: #283344;
+    color: $border-subtle;
     content-align: center middle;
     pointer: ew-resize;
 }
 
 ResizeHandle:hover {
     background: #181b22;
-    color: #38bdf8;
+    color: $accent-primary;
 }
 
 ResizeHandle.-dragging {
@@ -2011,54 +2258,77 @@ ResizeHandle.-dragging {
     color: #ffffff;
 }
 
+LearningModeScreen ResizeHandle,
+PowerModeScreen ResizeHandle {
+    background: $bg-base;
+    color: $border-subtle;
+}
+
+LearningModeScreen ResizeHandle:hover,
+PowerModeScreen ResizeHandle:hover {
+    background: $bg-elevated;
+    color: $accent-primary;
+}
+
+LearningModeScreen ResizeHandle.-dragging,
+PowerModeScreen ResizeHandle.-dragging {
+    background: $accent-primary;
+    color: $bg-base;
+}
 
 /* Workbench & Tabs */
 #power_right_pane {
     width: 1fr;
     height: 1fr;
+    background: $bg-base;
     overflow: hidden hidden;
 }
 
 #power_workbench {
     width: 1fr;
     height: 1fr;
-    margin-bottom: 0;
+    margin: 0;
     padding: 0;
+    background: $bg-base;
     overflow: hidden hidden;
 }
 
 #job_tabs {
     height: 1fr;
-    border: round #334155;
-    background: #14161b;
-}
-
-#job_tabs:focus-within {
-    border: round #38bdf8;
+    border: none;
+    background: $bg-base;
+    margin: 0;
+    overflow: hidden hidden;
 }
 
 #job_tabs Tabs {
-    background: #14161b;
+    background: $bg-base;
+    height: 2;
+    padding: 0 1;
 }
 
 #job_tabs Tabs .underline--bar {
-    color: #38bdf8;
-    background: #283344;
+    color: $accent-primary;
+    background: $border-subtle;
+}
+
+#job_tabs:focus-within Tabs .underline--bar {
+    background: $border-focus;
 }
 
 #job_tabs Tab {
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 0 2;
 }
 
 #job_tabs Tab:hover {
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 #job_tabs Tab.-active {
-    color: #38bdf8;
+    color: $accent-cyan;
     text-style: bold;
     background: transparent;
     border: none;
@@ -2066,11 +2336,12 @@ ResizeHandle.-dragging {
 
 #job_tabs > ContentSwitcher {
     border: none;
-    background: #0f1114;
+    background: $bg-base;
 }
 
-TabPane, #tab_overview {
-    background: #0f1114;
+PowerModeScreen #job_tabs TabPane,
+#tab_overview {
+    background: $bg-base;
     padding: 0;
     border: none;
     scrollbar-size: 1 1;
@@ -2078,9 +2349,9 @@ TabPane, #tab_overview {
     scrollbar-size-horizontal: 1;
 }
 
-RichLog {
-    background: #0f1114;
-    color: #e2e8f0;
+PowerModeScreen RichLog {
+    background: $bg-base;
+    color: $text-primary;
     border: none;
     padding: 0 1;
     scrollbar-size: 1 1;
@@ -2088,128 +2359,134 @@ RichLog {
     scrollbar-size-horizontal: 1;
 }
 
-/* --- Command Palette (Grok-Style Dock Bar) --- */
+/* --- Command Palette (Sleek Flat Charcoal Dock Bar) --- */
 #command_palette {
     dock: bottom;
-    height: 6;
-    min-height: 6;
-    max-height: 6;
+    height: 5;
+    min-height: 5;
+    max-height: 5;
     overflow: hidden hidden;
-    background: #14161b;
-    border: round #334155;
+    background: $bg-surface;
+    border: none;
+    border-top: solid $border-subtle;
     padding: 0 1;
     margin: 0;
 }
 
-#command_palette.has-context {
-    dock: bottom;
-    height: 7;
-    min-height: 7;
-    max-height: 7;
-}
-
 #command_palette:focus-within {
-    border: round #38bdf8;
+    border: none;
+    border-top: solid $border-focus;
 }
 
 #palette_header {
     height: 1;
     padding: 0;
     align: left middle;
-    margin-bottom: 0;
+    margin: 0;
     overflow: hidden hidden;
 }
 
 #palette_header_left {
-    width: 1fr;
+    width: auto;
     height: 1;
     align: left middle;
     overflow: hidden hidden;
 }
 
 #mode_status {
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
-    margin-right: 2;
+    width: auto;
+    margin-right: 1;
 }
 
 #mode_status.shell-mode {
-    color: #c5a059;
-}
-
-#lock_icon {
-    color: #64748b;
-    margin-right: 2;
-    text-style: not bold;
-}
-
-#lock_icon.locked {
-    color: #c5a059;
-    text-style: none;
-}
-
-#lhost_badge {
-    color: #38bdf8;
-    margin-right: 2;
-    text-style: bold;
-}
-
-#lhost_badge.vpn {
-    color: #c084fc;
-    text-style: bold;
-}
-
-.pwd_label {
-    color: #94a3b8;
-    margin-right: 1;
-}
-
-#pwd_line {
-    color: #e2e8f0;
-    text-style: italic;
-    max-width: 24;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-right: 1;
+    color: $semantic-gold;
 }
 
 #palette_header_sep {
-    color: #334155;
+    color: $border-default;
+    width: auto;
     margin-right: 1;
 }
 
 #shortcuts_hint {
-    color: #8b949e;
-    width: auto;
-    max-width: 44;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: right;
+    width: 1fr;
+    content-align: right middle;
+    color: $text-secondary;
 }
 
 #command_input {
     height: 3;
     min-height: 3;
-    border: round #334155;
-    background: #0f1114;
+    max-height: 3;
+    border: none;
+    border-left: wide $border-default;
+    background: $bg-inset;
     margin: 0;
-    padding: 0 1;
+    padding: 1;
     width: 1fr;
-    color: #e2e8f0;
+    color: $text-primary;
     scrollbar-size: 0 0;
 }
 
-
 #command_input:focus {
-    border: round #38bdf8;
-    background: #14161b;
-    color: #f8fafc;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
+    color: $text-primary;
 }
 
-#context_line {
-    height: 1;
-    color: #94a3b8;
-    text-style: italic;
+#command_input > .input--placeholder {
+    color: $text-secondary;
+}
+
+ContextModal {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.75);
+}
+
+#context_modal {
+    width: 64;
+    max-width: 90%;
+    height: auto;
+    max-height: 75%;
+    background: $bg-surface;
+    border: none;
+    padding: 0 1;
+}
+
+#context_modal_header {
+    height: 2;
+    width: 100%;
+    border-bottom: solid $border-subtle;
+    align: left middle;
+}
+
+#context_modal_title {
+    width: 1fr;
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+#context_modal_hint {
+    width: auto;
+    color: $text-secondary;
+}
+
+#context_modal_scroll {
+    height: auto;
+    max-height: 45vh;
+    background: transparent;
+    padding: 0 1;
+    margin: 1 0;
+    scrollbar-size: 1 1;
+}
+
+#context_modal_body {
+    width: 100%;
+    height: auto;
+    color: $text-body;
 }
 
 /* Tree Component Customization */
@@ -2222,29 +2499,41 @@ Tree > .tree--guides-hover {
 }
 
 Tree > .tree--guides-selected {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 #scratchpad_pane {
     width: 38;
     height: 100%;
-    background: #14161b;
-    border: round #334155;
-    padding: 0 1;
+    background: $bg-surface;
+    border: none;
+    padding: 0;
     margin: 0;
     transition: width 200ms in_out_cubic;
 }
 
-#scratchpad_pane:focus-within {
-    border: round #38bdf8;
+#scratchpad_pane > .pane_header {
+    height: 2;
+    padding: 0 1;
+    border-bottom: solid $border-subtle;
+    content-align: left middle;
+    align: left middle;
+}
+
+#scratchpad_pane:focus-within > .pane_header {
+    border-bottom: solid $border-focus;
+}
+
+#scratchpad_pane:focus-within > .pane_header .pane_title {
+    color: $accent-cyan;
 }
 
 #scratchpad_textarea {
     height: 1fr;
     border: none;
-    background: #0f1114;
-    color: #cbd5e1;
-    padding: 0;
+    background: $bg-inset;
+    color: $text-body;
+    padding: 0 1;
     scrollbar-size: 1 1;
     scrollbar-size-vertical: 1;
     scrollbar-size-horizontal: 1;
@@ -2255,17 +2544,17 @@ Tree > .tree--guides-selected {
 }
 
 #scratchpad_textarea .text-area--cursor-line {
-    background: #0f1114;
+    background: $bg-inset;
 }
 
 #scratchpad_textarea .text-area--gutter {
     color: #475569;
-    background: #0f1114;
+    background: $bg-inset;
 }
 
 #scratchpad_textarea .text-area--cursor-gutter {
-    color: #38bdf8;
-    background: #0f1114;
+    color: $accent-primary;
+    background: $bg-inset;
 }
 
 #scratchpad_textarea .text-area--selection {
@@ -2278,7 +2567,7 @@ Tree > .tree--guides-selected {
     height: 100%;
     content-align: center middle;
     text-align: center;
-    background: #0c0d10;
+    background: $bg-base;
     color: #ef4444;
     text-style: bold;
 }
@@ -2294,36 +2583,57 @@ RenameDialog {
 
 #rename_dialog {
     width: 55;
+    max-width: 92%;
     height: auto;
     padding: 1 2;
-    border: round #3e4451;
-    background: #14161b;
+    border: round $border-default;
+    background: $bg-surface;
+}
+
+#rename_dialog:focus-within {
+    border: round $border-focus;
 }
 
 #rename_prompt {
     margin-bottom: 1;
     text-align: center;
     width: 100%;
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
 }
 
 #rename_dialog Input {
     width: 100%;
+    height: 1;
     margin-bottom: 1;
-    background: #0f1114;
-    border: round #23272f;
-    color: #e2e8f0;
+    padding: 0 1;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
+    color: $text-primary;
 }
 
 #rename_dialog Input:focus {
-    border: round #3e4451;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
+}
+
+#rename_dialog Input.field-invalid {
+    border: none !important;
+    border-left: wide $semantic-red !important;
+}
+
+#rename_dialog Input.field-invalid:focus {
+    border: none !important;
+    border-left: wide $border-focus !important;
 }
 
 #rename_dialog .dialog_buttons {
     align: center middle;
-    height: auto;
+    height: 1;
     width: 100%;
+    margin-top: 1;
 }
 
 #rename_dialog Button {
@@ -2337,10 +2647,31 @@ ShortcutsDialog {
 
 #shortcuts_dialog {
     width: 80;
-    height: 80%;
+    max-width: 92%;
+    height: 84%;
+    max-height: 95%;
     padding: 1 2;
-    border: round #3e4451;
-    background: #14161b;
+    border: round $border-default;
+    background: $bg-surface;
+}
+
+#shortcuts_dialog:focus-within {
+    border: round $border-focus;
+}
+
+#shortcuts_header_row {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#shortcuts_header_title {
+    color: $text-primary;
+    text-style: bold;
+    width: 1fr;
+}
+
+#shortcuts_nav_hint {
+    color: $text-secondary;
 }
 
 #shortcuts_dialog #shortcuts_scroll {
@@ -2360,7 +2691,7 @@ ShortcutsDialog {
 
 #shortcuts_dialog .dialog_buttons {
     align: right middle;
-    height: auto;
+    height: 1;
     margin-top: 1;
 }
 
@@ -2370,394 +2701,351 @@ ShortcutsDialog {
 
 #browser_container {
     height: 1fr;
-    width: 1fr;
-    padding: 0 1;
-    background: #0c0d10;
+    background: $bg-base;
+}
+
+#catalogue_minimum {
+    display: none;
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
+}
+
+CatalogueScreen.too-small #catalogue_minimum {
+    display: block;
+}
+
+CatalogueScreen.too-small #browser_container {
+    display: none;
 }
 
 #browser_header_bar {
-    height: auto;
-    width: 100%;
-    margin-bottom: 1;
-    align: left middle;
+    padding: 0 2;
+    height: 2;
+    border-bottom: hkey $border-default;
 }
 
-#browser_titles {
-    height: auto;
-    width: 1fr;
+#browser_header_bar:focus-within {
+    border-bottom: hkey $border-focus;
 }
 
 #browser_title {
-    color: #e2e8f0;
+    width: 1fr;
+    color: $text-primary;
     text-style: bold;
-    margin-bottom: 0;
-}
-
-#browser_subtitle {
-    color: #94a3b8;
-    margin-bottom: 0;
 }
 
 #browser_stats_badge {
-    dock: right;
-    background: transparent;
-    color: #38bdf8;
-    text-style: bold;
-    padding: 0 1;
-    height: 1;
-    margin-top: 0;
-}
-
-#search_input {
-    margin-top: 0;
-    margin-bottom: 1;
-    background: #0f1114;
-    border: round #334155;
-    color: #e2e8f0;
-}
-
-#search_input:focus {
-    border: round #38bdf8;
+    color: $text-secondary;
+    width: auto;
 }
 
 #browser_workspace {
     height: 1fr;
-    width: 1fr;
+    margin: 0;
 }
 
 #tool_catalog_pane {
-    width: 36;
-    min-width: 30;
-    max-width: 44;
-    height: 1fr;
-    background: #14161b;
-    border: round #334155;
-    padding: 0;
-    margin-right: 1;
+    width: 32%;
+    min-width: 22;
+    max-width: 60;
+    overflow-x: hidden;
 }
 
-#tool_catalog_pane:focus-within {
-    border: round #38bdf8;
-}
-
-#catalog_header_row {
-    height: 1;
+#search_bar {
     width: 100%;
-    background: #181c24;
-    padding: 0 1;
-    border-bottom: solid #283344;
+    height: 3;
+    padding: 1;
+    margin: 0;
+    background: $bg-elevated;
+}
+
+#search_bar #search_label {
+    display: none;
+}
+
+#search_bar #search_input {
+    padding: 0;
+}
+
+#browser_sidebar_resizer {
+    color: $border-default;
+}
+
+#browser_sidebar_resizer:hover {
+    color: $accent-primary;
+}
+
+#browser_sidebar_resizer.-dragging {
+    color: $bg-base;
+    background: $accent-primary;
+}
+
+#tool_list, #syllabus {
+    padding: 0;
+    scrollbar-size: 1 1;
 }
 
 #tool_list {
-    background: transparent;
+    width: 100%;
     height: 1fr;
-    padding: 0;
-    scrollbar-size: 1 1;
     scrollbar-size-vertical: 1;
 }
 
 .category_header_item {
     height: auto;
-    background: transparent;
-    margin-top: 1;
-    margin-bottom: 0;
-    padding: 0 1;
+    padding: 1 2 0 2;
+}
+
+#tool_list > .tool_list_item, #tool_list > CourseRow, #tool_list > .catalogue_item {
+    padding: 0 2;
 }
 
 .category_header_item:hover {
     background: transparent;
 }
 
-.category_header_title {
-    color: #94a3b8;
+.category_header_item .category_header_title {
+    text-wrap: wrap;
+    color: $text-secondary;
     text-style: bold;
     width: 100%;
 }
 
-ToolListItem {
-    height: 1;
-    min-height: 1;
-    padding: 0 1;
-    background: transparent;
-    color: #94a3b8;
-    margin-bottom: 0;
+#tool_list:focus > ListItem.-highlight Label, #syllabus:focus > ListItem.-highlight Label {
+    text-style: bold underline;
 }
 
-ToolListItem:hover {
-    background: #181c24;
-    color: #e2e8f0;
+#tool_list > ListItem.-highlight {
+    background: $bg-active !important;
+    border-left: wide $accent-primary;
+    padding: 0 2 0 1;
 }
 
-ToolListItem.-highlight,
-ToolListItem.--highlight {
-    background: #1e293b !important;
-    color: #38bdf8 !important;
-}
-
-ToolListItem.-highlight .tool_name_label,
-ToolListItem.--highlight .tool_name_label {
-    color: #38bdf8 !important;
+#tool_list > ListItem.-highlight Label {
+    color: $text-primary;
     text-style: bold;
 }
 
-ToolListItem.-highlight .tool_recipe_badge,
-ToolListItem.--highlight .tool_recipe_badge {
-    background: transparent !important;
-    color: #38bdf8 !important;
-}
-
-.tool_item_card {
+#tool_list > ListItem:disabled {
     height: auto;
+}
+
+#tool_list .catalogue_item_row {
     width: 100%;
-}
-
-.tool_item_row {
-    height: 1;
-    width: 100%;
-    align: left middle;
-}
-
-.tool_name_label {
-    color: #e2e8f0;
-    text-style: bold;
-    width: auto;
-}
-
-.tool_recipe_badge {
-    dock: right;
-    background: transparent;
-    color: #64748b;
-    text-style: bold;
-    padding: 0;
     height: 1;
 }
 
-.tool_summary_label {
-    color: #64748b;
-    width: 100%;
+#tool_list .tool_name_label {
+    width: 1fr;
     text-wrap: nowrap;
     text-overflow: ellipsis;
-    overflow-x: hidden;
 }
 
-ToolListItem.-highlight .tool_summary_label,
-ToolListItem.--highlight .tool_summary_label {
-    color: #94a3b8 !important;
-}
-
-.no_tools_found {
-    color: #64748b;
-    padding: 1;
-    text-style: italic;
-}
-
-#tool_inspector_pane {
-    width: 1fr;
-    height: 1fr;
-    background: #14161b;
-    border: round #334155;
-    padding: 0;
-    overflow-y: hidden;
-}
-
-#tool_inspector_pane:focus-within {
-    border: round #38bdf8;
-}
-
-#inspector_header_card {
-    height: auto;
-    width: 100%;
-    background: #181c24;
-    padding: 1 2;
-    border-bottom: solid #283344;
-}
-
-#inspector_title_row {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-top: 0;
-    margin-bottom: 0;
-}
-
-#inspector_title {
-    color: #38bdf8;
-    text-style: bold;
+#tool_list .catalogue_done_mark {
     width: auto;
-}
-
-#inspector_category_badge {
-    dock: right;
-    background: transparent;
-    color: #c5a059;
+    padding-left: 1;
+    color: #34d399;
     text-style: none;
-    padding: 0;
-    height: 1;
 }
 
-#inspector_meta_bar {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-top: 1;
-    margin-bottom: 0;
-}
-
-.meta_badge {
-    background: #181c24;
-    color: #94a3b8;
-    padding: 0 1;
-    margin-right: 1;
-    text-style: bold;
-    height: 1;
-}
-
-.meta_badge.status_ready {
-    background: #0d1e17;
+#tool_list > ListItem.-highlight .catalogue_done_mark,
+#tool_list:focus > ListItem.-highlight .catalogue_done_mark {
     color: #34d399;
     text-style: bold;
 }
 
-.meta_badge.status_missing {
-    background: #271415;
-    color: #f87171;
-    text-style: bold;
+#tool_list .no_tools_found {
+    width: 1fr;
+    height: auto;
+    color: $text-secondary;
+    text-wrap: wrap;
 }
 
-#inspector_split_body {
-    height: 1fr;
-    width: 100%;
-    padding: 1 1;
-    overflow-y: hidden;
-}
-
-#inspector_desc_card {
+#tool_inspector_pane, #course_preview {
     width: 1fr;
     height: 100%;
-    background: #101318;
-    border: round #283344;
-    padding: 0 1;
+    padding: 1 0 0 0;
+    background: $bg-base;
+}
+
+#inspector_title_row, #inspector_desc_text, #inspector_guidance,
+#inspector_recipes_card, #inspector_action_bar, #course_title,
+#course_description, #syllabus_heading {
+    padding: 0 2;
+}
+
+RecipeRowItem {
+    width: 100%;
+    height: auto;
+}
+
+RecipeRowItem .inspector_recipe_row_num {
+    width: auto;
+    min-width: 3;
     margin-right: 1;
-    margin-top: 0;
-    margin-bottom: 0;
+    color: $text-secondary;
 }
 
-#inspector_recipes_card {
+RecipeRowItem .inspector_recipe_row_name {
     width: 1fr;
-    height: 100%;
-    background: #101318;
-    border: round #283344;
-    padding: 0 1;
-    margin-left: 0;
-    margin-top: 0;
-    margin-bottom: 0;
+    color: $text-body;
 }
 
-#inspector_desc_scroll {
-    height: 1fr;
+ToolInspectorPane #inspector_title_row {
     width: 100%;
-    overflow-y: auto;
-    scrollbar-size: 1 1;
-    scrollbar-size-vertical: 1;
-    padding-right: 1;
-}
-
-#inspector_recipes_scroll {
-    height: 1fr;
-    width: 100%;
-    overflow-y: auto;
-    scrollbar-size: 1 1;
-    scrollbar-size-vertical: 1;
-    padding-right: 1;
-}
-
-.inspector_card_title {
-    color: #94a3b8;
-    text-style: bold;
-    width: 100%;
-    border-bottom: solid #1e293b;
+    height: auto;
     margin-bottom: 1;
 }
 
-#inspector_desc_text {
-    color: #cbd5e1;
-    margin-top: 0;
-    margin-bottom: 0;
-    height: auto;
-    width: 100%;
-}
-
-#inspector_recipes_container {
-    height: auto;
-    width: 100%;
-    margin-top: 0;
-}
-
-.inspector_recipe_row {
-    height: 1;
-    width: 100%;
-    align: left middle;
-    margin-bottom: 0;
-    padding: 0;
-}
-
-.inspector_recipe_row:hover {
-    background: #181c24;
-}
-
-.inspector_recipe_row_name {
-    color: #cbd5e1;
+ToolInspectorPane #inspector_title {
     width: 1fr;
-    text-overflow: ellipsis;
-    text-wrap: nowrap;
-    overflow-x: hidden;
-}
-
-.inspector_recipe_row_flags {
-    width: auto;
-    background: transparent;
-    color: #c5a059;
-    text-style: none;
-    padding: 0 0 0 1;
-    height: 1;
-    text-align: right;
-}
-
-#inspector_action_bar {
-    height: auto;
-    width: 100%;
-    align: center middle;
-    padding: 1 2;
-    margin-top: 0;
-    margin-bottom: 0;
-    border-top: solid #283344;
-    background: #181c24;
-    dock: bottom;
-}
-
-#start_lesson_btn {
-    height: 3;
-    width: 42;
-    min-width: 36;
-    background: transparent;
-    border: round #22c55e;
-    color: #4ade80;
+    color: $text-primary;
     text-style: bold;
 }
 
-#start_lesson_btn:hover,
-#start_lesson_btn:focus {
-    background: #1a3c27;
-    border: round #4ade80;
-    color: #86efac;
+ToolInspectorPane #meta_status_badge {
+    width: auto;
+    margin-left: 2;
+    text-align: right;
+    text-style: bold;
 }
 
-.inspector_empty_msg,
-.inspector_intro_text {
-    color: #64748b;
-    text-style: italic;
-    padding: 2;
-    text-align: center;
+ToolInspectorPane #meta_status_badge.status_ready {
+    color: $semantic-green;
+}
+
+ToolInspectorPane #meta_status_badge.status_missing {
+    color: $semantic-amber;
+}
+
+ToolInspectorPane #inspector_desc_scroll {
+    width: 100%;
+    height: auto;
+    max-height: 1fr;
+}
+
+ToolInspectorPane #inspector_desc_scroll:focus {
+    scrollbar-color: $accent-primary;
+}
+
+ToolInspectorPane #inspector_desc_text {
+    width: 100%;
+    height: auto;
+    color: $text-body;
+}
+
+ToolInspectorPane #inspector_guidance {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+    color: $text-secondary;
+}
+
+ToolInspectorPane #inspector_guidance.guidance_warning {
+    color: $semantic-amber;
+}
+
+ToolInspectorPane #inspector_recipes_card {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+    border-top: solid $border-subtle;
+}
+
+ToolInspectorPane #inspector_recipes_card_title {
+    width: 100%;
+    height: 1;
+    color: $text-secondary;
+    text-style: bold;
+}
+
+ToolInspectorPane #inspector_recipes_container {
+    width: 100%;
+    height: auto;
+}
+
+ToolInspectorPane #inspector_action_bar {
+    width: 100%;
+    height: 1;
+    margin-top: 1;
+}
+
+#course_title {
+    width: 100%;
+    text-wrap: wrap;
+    height: auto;
+    max-height: 2;
+    text-style: bold;
+    color: $text-primary;
+}
+
+#course_description {
+    width: 100%;
+    height: auto;
+    text-wrap: wrap;
+    margin-top: 1;
+    max-height: 3;
+    color: $text-body;
+}
+
+#syllabus_heading {
+    width: 100%;
+    margin-top: 1;
+    height: 2;
+    border-top: solid $border-subtle;
+    color: $text-secondary;
+}
+
+#syllabus {
+    height: auto;
+    max-height: 1fr;
+}
+
+#syllabus > ListItem {
+    padding: 0 2;
+    height: auto;
+}
+
+#syllabus > ListItem Label {
+    text-wrap: wrap;
+    width: 1fr;
+}
+
+#syllabus > ListItem.-highlight Label {
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+#open_lesson, #start_lesson_btn {
+    width: auto;
+    padding: 0 2;
+}
+
+#open_lesson {
+    margin: 1 0 0 2;
+}
+
+CatalogueScreen.too-small #catalogue_footer {
+    display: none;
+}
+
+#catalogue_footer {
+    height: 2;
+    padding: 0 2;
+    border-top: hkey $border-default;
+    color: $text-secondary;
+}
+
+#catalogue_footer Static {
+    width: 1fr;
+    text-wrap: nowrap;
+}
+
+#catalogue_footer #catalogue_back {
+    width: auto;
 }
 
 /* ==========================================================================
@@ -2773,54 +3061,72 @@ CyGuideCommandPalette #--container {
     width: 68;
     max-width: 85%;
     height: auto;
-    max-height: 22;
-    background: #14161b !important;
-    border: round #334155;
+    max-height: 92%;
+    background: $bg-surface !important;
+    border: round $border-default;
     padding: 1;
-    margin-top: 3;
+    margin-top: 2;
     visibility: visible;
 }
 
 CyGuideCommandPalette #--container:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
+}
+
+#palette_header_row {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#palette_header_title {
+    color: $text-primary;
+    text-style: bold;
+    width: 1fr;
+}
+
+#palette_nav_hint {
+    color: $text-secondary;
 }
 
 CyGuideCommandPalette #--input {
-    background: #0f1114;
-    border: round #334155;
-    color: #e2e8f0;
-    height: 3;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
+    color: $text-primary;
+    height: 1;
     padding: 0 1;
     margin-bottom: 1;
 }
 
 CyGuideCommandPalette #--input:focus-within {
-    border: round #38bdf8;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
 }
 
 CyGuideCommandPalette SearchIcon {
-    color: #94a3b8;
-    margin-top: 0;
-    margin-left: 0;
+    color: $text-secondary;
+    height: 1;
+    margin: 0 1 0 0;
+    padding: 0;
 }
 
 CyGuideCommandPalette CommandInput, CyGuideCommandPalette CommandInput:focus {
     background: transparent;
     border: none;
-    color: #e2e8f0;
-}
-
-CyGuideCommandPalette Button {
-    background: #1e293b;
-    border: none;
-    color: #38bdf8;
-    min-width: 5;
     height: 1;
+    padding: 0;
+    color: $text-primary;
 }
 
-CyGuideCommandPalette Button:hover {
-    background: #334155;
-    color: #f1f5f9;
+#palette_empty_label {
+    color: $text-secondary;
+    padding: 0 1;
+    height: auto;
+}
+
+#palette_empty_label.hidden {
+    display: none;
 }
 
 CyGuideCommandPalette .command-palette--help-text {
@@ -2830,7 +3136,7 @@ CyGuideCommandPalette .command-palette--help-text {
 }
 
 CyGuideCommandPalette .command-palette--highlight {
-    color: #38bdf8 !important;
+    color: $accent-primary !important;
     text-style: underline;
 }
 
@@ -2842,7 +3148,7 @@ CyGuideCommandPalette #--results {
 
 CyGuideCommandPalette LoadingIndicator {
     border-bottom: none;
-    color: #38bdf8;
+    color: $accent-primary;
     height: auto;
 }
 
@@ -2852,7 +3158,7 @@ CommandList {
     border-top: none;
     border-bottom: none;
     padding: 0;
-    max-height: 14;
+    max-height: 12;
     scrollbar-size: 1 1;
 }
 
@@ -2862,7 +3168,7 @@ CommandList:focus {
 
 CommandList > .option-list--option {
     padding: 0 1;
-    color: #cbd5e1;
+    color: $text-body;
     background: transparent;
     text-style: not bold;
     min-height: 1;
@@ -2870,11 +3176,11 @@ CommandList > .option-list--option {
 
 CommandList > .option-list--option:hover {
     background: #191c24;
-    color: #e2e8f0;
+    color: $text-primary;
 }
 
 CommandList > .option-list--option-highlighted {
-    background: #1e293b !important;
+    background: $bg-active !important;
     color: #f8fafc !important;
     text-style: not bold;
 }
@@ -2891,23 +3197,22 @@ CommandList > .option-list--option-disabled {
 
 ToolHealthModal {
     background: rgba(0, 0, 0, 0.75);
-    align-horizontal: center;
+    align: center middle;
 }
 
 #tool_health_card {
     width: 68;
     max-width: 85%;
-    height: auto;
-    max-height: 22;
-    background: #14161b !important;
-    border: round #334155;
+    height: 22;
+    max-height: 95%;
+    background: $bg-surface !important;
+    border: round $border-default;
     padding: 1;
-    margin-top: 3;
     visibility: visible;
 }
 
 #tool_health_card:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #tool_health_header_row {
@@ -2916,13 +3221,13 @@ ToolHealthModal {
 }
 
 #tool_health_header_title {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: 1fr;
 }
 
 #tool_health_nav_hint {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 #tool_health_summary_label {
@@ -2932,28 +3237,59 @@ ToolHealthModal {
 }
 
 .summary_green {
-    color: #34d399;
+    color: $semantic-green;
 }
 
 .summary_red {
-    color: #f87171;
+    color: $semantic-red;
 }
 
 #tool_health_list_container {
-    height: auto;
-    max-height: 12;
-    background: #0f1114;
-    border: round #282e3a;
+    height: 1fr;
+    min-height: 5;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
     padding: 0;
     margin-bottom: 1;
 }
 
 #tool_health_items {
     background: transparent;
-    height: auto;
-    max-height: 11;
+    height: 1fr;
     border: none;
     scrollbar-size: 1 1;
+}
+
+#tool_health_detail {
+    height: 4;
+    background: $bg-inset;
+    border-left: wide $border-default;
+    padding: 0 1;
+    margin-bottom: 1;
+}
+
+#tool_health_detail_title {
+    height: 1;
+    color: $text-primary;
+    text-style: bold;
+    width: 100%;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    overflow-x: hidden;
+}
+
+#tool_health_detail_scroll {
+    height: 3;
+    width: 100%;
+    scrollbar-size-vertical: 1;
+}
+
+#tool_health_recovery_hint {
+    color: $text-secondary;
+    width: 1fr;
+    height: auto;
+    text-wrap: wrap;
 }
 
 #tool_health_items > ListItem {
@@ -2966,44 +3302,25 @@ ToolHealthModal {
     background: #191c24;
 }
 
-#tool_health_items > ListItem.-highlight,
-#tool_health_items > ListItem.--highlight {
-    background: #1e293b !important;
-}
-
 .tool_status_row {
     padding: 0;
 }
 
 .status_ok {
-    color: #34d399;
+    color: $semantic-green;
 }
 
 .status_missing {
-    color: #f87171;
+    color: $semantic-red;
 }
 
 .status_error {
-    color: #f59e0b;
+    color: $semantic-amber;
 }
 
 #tool_health_card .dialog_buttons {
     height: 1;
     align: right middle;
-}
-
-#tool_health_card Button {
-    background: #1e293b;
-    border: none;
-    color: #38bdf8;
-    min-width: 12;
-    height: 1;
-    margin: 0;
-}
-
-#tool_health_card Button:hover {
-    background: #334155;
-    color: #f1f5f9;
 }
 
 /* ==========================================================================
@@ -3018,77 +3335,107 @@ ConfigModal {
 #config_card {
     width: 82;
     max-width: 95%;
-    height: 35;
+    height: 26;
     max-height: 95%;
-    background: #14161b !important;
-    border: round #334155;
+    background: $bg-surface !important;
+    border: round $border-default;
     padding: 1 2;
     visibility: visible;
 }
 
 #config_card:focus-within {
-    border: round #38bdf8;
+    border: round $border-focus;
 }
 
 #config_header_row {
     height: 1;
-    margin-bottom: 1;
+    margin-bottom: 0;
 }
 
 #config_header_title {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: 1fr;
 }
 
 #config_nav_hint {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 #config_status_label {
     height: 1;
     width: 100%;
-    margin-bottom: 1;
+    margin-bottom: 0;
     padding: 0 1;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     text-overflow: ellipsis;
     overflow-x: hidden;
 }
 
 #config_feedback_banner {
-    display: none !important;
+    height: auto;
+    max-height: 2;
+    width: 100%;
+    padding: 0 1;
+    margin-bottom: 0;
+    color: $text-secondary;
+    text-wrap: wrap;
+}
+
+#config_feedback_banner.banner_info {
+    color: $accent-primary;
+    background: $bg-inset;
+}
+
+#config_feedback_banner.banner_ok {
+    color: $semantic-green;
+    background: $bg-inset;
+}
+
+#config_feedback_banner.banner_warn {
+    color: $semantic-amber;
+    background: $bg-inset;
+}
+
+#config_feedback_banner.banner_error {
+    color: $semantic-red;
+    background: $bg-inset;
 }
 
 .config_tab_banner {
     width: 100%;
     height: auto;
     min-height: 1;
+    max-height: 2;
     padding: 0 1;
-    margin-bottom: 1;
-    color: #94a3b8;
-    background: #0f172a;
-    border: round #1e293b;
-    text-overflow: ellipsis;
-    overflow-x: hidden;
+    margin-bottom: 0;
+    color: $text-secondary;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-default;
+    text-wrap: wrap;
 }
 
 .config_tab_banner.status_ok {
-    color: #86efac;
-    background: #063726;
-    border: round #10b981;
+    color: $semantic-green;
+    background: #0d201a;
+    border: none;
+    border-left: wide $semantic-green;
 }
 
 .config_tab_banner.status_warn {
-    color: #f59e0b;
+    color: $semantic-amber;
     background: #241d0f;
-    border: round #d97706;
+    border: none;
+    border-left: wide $semantic-amber;
 }
 
 .config_tab_banner.status_error {
-    color: #fca5a5;
-    background: #381212;
-    border: round #ef4444;
+    color: $semantic-red;
+    background: #2a1215;
+    border: none;
+    border-left: wide $semantic-red;
 }
 
 #config_tabs {
@@ -3098,29 +3445,29 @@ ConfigModal {
 
 #config_tabs Tabs {
     background: #101318;
-    border-bottom: solid #282e3a;
-    margin-bottom: 1;
+    border-bottom: solid $border-subtle;
+    margin-bottom: 0;
 }
 
 #config_tabs Tabs .underline--bar {
-    color: #38bdf8;
-    background: #38bdf8;
+    color: $accent-primary;
+    background: $accent-primary;
 }
 
 #config_tabs Tab {
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: $text-secondary;
     padding: 0 2;
 }
 
 #config_tabs Tab:hover {
-    color: #e2e8f0;
+    color: $text-primary;
     background: #1a202c;
 }
 
 #config_tabs Tab.-active {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     background: #182234;
     border: none;
@@ -3136,8 +3483,8 @@ ConfigModal {
 }
 
 .config_field_label {
-    color: #cbd5e1;
-    margin-top: 0;
+    color: $text-body;
+    margin-top: 1;
     margin-bottom: 0;
     height: 1;
     width: 100%;
@@ -3148,7 +3495,8 @@ ConfigModal {
 .config_switch_row {
     height: 1;
     align: left middle;
-    margin-bottom: 1;
+    margin-top: 1;
+    margin-bottom: 0;
     width: 100%;
 }
 
@@ -3156,7 +3504,7 @@ ConfigModal {
 .config_switch_label {
     width: auto;
     height: 1;
-    color: #cbd5e1;
+    color: $text-body;
     margin-right: 1;
     margin-top: 0;
     margin-bottom: 0;
@@ -3214,7 +3562,7 @@ ConfigModal {
 }
 
 .cfg_section_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: 1fr;
     height: 1;
@@ -3230,7 +3578,7 @@ ConfigModal {
     margin-left: 1;
     border: none;
     background: #082f49;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
 }
 
@@ -3244,7 +3592,7 @@ ConfigModal {
     min-width: 12;
     height: 1;
     padding: 0 1;
-    color: #34d399;
+    color: $semantic-green;
     background: #064e3b;
     border: none;
     margin-left: 1;
@@ -3259,7 +3607,7 @@ ConfigModal {
     min-width: 9;
     height: 1;
     padding: 0 1;
-    color: #f87171;
+    color: $semantic-red;
     background: #451a1a;
     border: none;
     margin-left: 1;
@@ -3278,35 +3626,40 @@ ConfigModal {
 }
 
 .cfg_empty_keys_msg {
-    color: #94a3b8;
-    padding: 1 1;
+    color: $text-secondary;
+    padding: 0 1;
     text-style: italic;
-    background: #0f1114;
-    border: round #1e293b;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-default;
     margin-bottom: 1;
     width: 100%;
 }
 
 .cfg_key_card {
     height: auto;
-    background: #0f1114;
-    border: round #282e3a;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
     padding: 0 1;
     margin-bottom: 1;
     width: 100%;
 }
 
 .cfg_key_card:hover {
-    border: round #475569;
+    border: none;
+    border-left: wide #475569;
+    background: $bg-elevated;
 }
 
 .cfg_key_card.cfg_key_card_selected {
-    border: round #38bdf8;
+    border: none;
+    border-left: wide $accent-primary;
     background: #141a24;
 }
 
 .cfg_key_card.cfg_key_card_active_key {
-    border-left: wide #10b981;
+    border-left: wide $semantic-green;
 }
 
 .cfg_key_card_row_info {
@@ -3339,18 +3692,18 @@ ConfigModal {
     height: 1;
     width: 100%;
     align: left middle;
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 .cfg_key_meta_text {
     width: 1fr;
-    color: #94a3b8;
+    color: $text-secondary;
     text-overflow: ellipsis;
 }
 
 .cfg_key_masked_text {
     width: auto;
-    color: #94a3b8;
+    color: $text-secondary;
     text-overflow: ellipsis;
 }
 
@@ -3368,17 +3721,17 @@ ConfigModal {
     margin-left: 1;
     border: none;
     background: #1e293b;
-    color: #cbd5e1;
+    color: $text-body;
     padding: 0 1;
 }
 
 .cfg_key_action_btn:hover {
-    background: #334155;
+    background: $bg-hover;
     color: #ffffff;
 }
 
 .cfg_key_edit_btn {
-    color: #38bdf8;
+    color: $accent-primary;
     background: #082f49;
 }
 
@@ -3388,7 +3741,7 @@ ConfigModal {
 }
 
 .cfg_key_activate_btn {
-    color: #34d399;
+    color: $semantic-green;
     background: #064e3b;
     min-width: 12;
 }
@@ -3404,7 +3757,7 @@ ConfigModal {
 }
 
 .cfg_key_delete_btn {
-    color: #f87171;
+    color: $semantic-red;
     background: #451a1a;
 }
 
@@ -3415,29 +3768,50 @@ ConfigModal {
 
 #cfg_key_editor {
     height: auto;
-    background: #101318;
-    border: round #334155;
-    padding: 1 1;
-    margin-top: 1;
-    margin-bottom: 1;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin-top: 0;
+    margin-bottom: 0;
     width: 100%;
 }
 
 #cfg_editor_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: 100%;
     height: 1;
     padding: 0;
-    margin-bottom: 1;
+    margin-bottom: 0;
+}
+
+.cfg_editor_field_row {
+    height: 1;
+    width: 100%;
+    align: left middle;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.cfg_inline_label {
+    width: 14;
+    height: 1;
+    color: $text-body;
+    margin: 0;
+    padding: 0;
+}
+
+#config_tabs .cfg_inline_input {
+    width: 1fr;
+    height: 1;
 }
 
 #cfg_editor_switch_row {
     height: 1;
     width: 100%;
     align: left middle;
-    margin-top: 1;
-    margin-bottom: 1;
+    margin-top: 0;
+    margin-bottom: 0;
 }
 
 #cfg_editor_footer_row {
@@ -3455,42 +3829,15 @@ ConfigModal {
     margin-left: 1;
     margin-right: 0;
     border: none;
-    background: #1e293b;
-    color: #cbd5e1;
-}
-
-#cfg_editor_footer_row .key_action_btn:hover {
-    background: #334155;
-    color: #ffffff;
-}
-
-#cfg_editor_save_btn {
-    background: #0f766e;
-    color: #ffffff;
-    text-style: bold;
-}
-
-#cfg_editor_save_btn:hover {
-    background: #14b8a6;
-    color: #ffffff;
-}
-
-#cfg_editor_cancel_btn {
-    background: #1e293b;
-    color: #cbd5e1;
-}
-
-#cfg_editor_cancel_btn:hover {
-    background: #334155;
-    color: #ffffff;
 }
 
 #config_tabs Input {
     width: 100%;
-    height: 3;
-    background: #0f1114;
-    border: round #282e3a;
-    color: #e2e8f0;
+    height: 1;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
+    color: $text-primary;
     margin-bottom: 0;
     padding: 0 1;
     overflow-x: hidden;
@@ -3498,10 +3845,21 @@ ConfigModal {
 }
 
 #config_tabs Input:focus {
-    border: round #38bdf8;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
     color: #f8fafc;
 }
 
+#config_tabs Input.field-invalid {
+    border: none !important;
+    border-left: wide $semantic-red !important;
+}
+
+#config_tabs Input.field-invalid:focus {
+    border: none !important;
+    border-left: wide $border-focus !important;
+}
 
 #config_btn_row {
     height: 1;
@@ -3509,52 +3867,25 @@ ConfigModal {
     margin-top: 1;
 }
 
-#config_card Button {
-    background: #1e293b;
-    border: none;
-    color: #cbd5e1;
-    min-width: 13;
-    height: 1;
-    margin-left: 1;
+#config_btn_row Button {
+    width: auto;
+    margin: 0 1;
+    min-width: 8;
 }
 
-#config_card Button:hover {
-    background: #334155;
-    color: #f1f5f9;
+#config_btn_row #cfg_test_btn {
+    width: 17;
+    min-width: 17;
 }
 
-#config_card #cfg_save_btn {
-    background: #0f766e;
-    color: #ffffff;
-    text-style: bold;
-}
-
-#config_card #cfg_save_btn:hover {
-    background: #14b8a6;
-}
-
-#config_card #cfg_test_btn {
-    background: #1e293b;
-    color: #38bdf8;
-}
-
-#config_card #cfg_test_btn:hover {
-    background: #0369a1;
-    color: #ffffff;
-}
-
-#config_card #cfg_reset_btn {
-    color: #f87171;
-}
-
-#config_card #cfg_reset_btn:hover {
-    background: #451a1a;
-    color: #fca5a5;
+#config_card Button.action-danger:hover {
+    background: $semantic-red;
+    color: $bg-base;
 }
 
 /* ==========================================================================
    Modern Toast & Notification System
-   Aligned with CyGuide Cyber / Low-Contrast Rounded Framing & WCAG Standards
+   Boxless left-accent surfaces aligned with CyGuide Design Tokens
    ========================================================================== */
 
 ToastRack {
@@ -3562,9 +3893,10 @@ ToastRack {
     dock: bottom;
     align: right bottom;
     margin-bottom: 1;
-    margin-right: 1;
-    width: auto;
+    margin-right: 0;
+    width: 1fr;
     height: auto;
+    max-height: 70%;
     background: transparent;
     overflow-y: hidden;
     scrollbar-size-vertical: 0;
@@ -3585,92 +3917,104 @@ ToastHolder {
 Toast {
     layer: _toastrack !important;
     visibility: visible;
-    width: auto;
-    min-width: 38;
-    max-width: 52;
-    height: auto;
+    width: 42;
+    max-width: 90%;
+    height: 3;
+    min-height: 3;
+    max-height: 3;
     padding: 0 1;
     margin: 0;
-    border: round #334155;
-    background: #11141c;
-    color: #e2e8f0;
+    border: none;
+    border-left: wide $border-default;
+    background: $bg-elevated;
+    color: $text-body;
+    content-align: left middle;
     text-wrap: wrap;
+    overflow-y: hidden;
+}
+
+Toast:hover {
+    background: $bg-active;
 }
 
 .toast--title {
     text-style: bold;
-    color: #f1f5f9;
+    color: $text-primary;
 }
 
-/* --- Category 1: Information (Cyber Sky Blue) --- */
+/* --- Category 1: Information (Cyan Accent) --- */
 Toast.-information {
-    background: #09131f;
-    border: round #0284c7;
-    color: #e0f2fe;
+    background: $bg-elevated;
+    border-left: wide $accent-primary;
+    color: $text-body;
 }
 
 Toast.-information .toast--title {
-    color: #38bdf8;
+    color: $accent-cyan;
     text-style: bold;
 }
 
 Toast.-information:hover {
-    border: round #38bdf8;
+    background: $bg-active;
+    border-left: wide $accent-cyan;
 }
 
-/* --- Category 2: Warning (Warm Amber) --- */
+/* --- Category 2: Warning (Amber Accent) --- */
 Toast.-warning {
-    background: #181208;
-    border: round #d97706;
-    color: #fef3c7;
+    background: $bg-elevated;
+    border-left: wide $semantic-amber;
+    color: $text-body;
 }
 
 Toast.-warning .toast--title {
-    color: #f59e0b;
+    color: $semantic-amber;
     text-style: bold;
 }
 
 Toast.-warning:hover {
-    border: round #d97706;
+    background: $bg-active;
+    border-left: wide $semantic-amber;
 }
 
-/* --- Category 3: Error (Crimson Red) --- */
+/* --- Category 3: Error (Red Accent) --- */
 Toast.-error {
-    background: #1c0d10;
-    border: round #ef4444;
-    color: #fee2e2;
+    background: $bg-elevated;
+    border-left: wide $semantic-red;
+    color: $text-body;
 }
 
 Toast.-error .toast--title {
-    color: #f87171;
+    color: $semantic-red;
     text-style: bold;
 }
 
 Toast.-error:hover {
-    border: round #f87171;
+    background: $bg-active;
+    border-left: wide $semantic-red;
 }
 
-/* --- Category 4: Success (Emerald Mint) --- */
+/* --- Category 4: Success (Green Accent) --- */
 Toast.-success {
-    background: #061811;
-    border: round #10b981;
-    color: #d1fae5;
+    background: $bg-elevated;
+    border-left: wide $semantic-green;
+    color: $text-body;
 }
 
 Toast.-success .toast--title {
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
 }
 
 Toast.-success:hover {
-    border: round #34d399;
+    background: $bg-active;
+    border-left: wide $semantic-green;
 }
 
 /* ==========================================================================
    LEARNING MODE CHECKPOINT & LAB ARCHIVE STYLES
    ========================================================================== */
 
-#checkpoint_action_bar {
+LearningModeScreen #checkpoint_action_bar {
     height: 1;
     width: auto;
     align: right middle;
@@ -3678,50 +4022,56 @@ Toast.-success:hover {
     padding: 0;
 }
 
-Button.checkpoint_btn {
+LearningModeScreen Button.checkpoint_btn {
     width: auto;
     height: 1;
     min-height: 1;
     max-height: 1;
     min-width: 3;
-    background: #1e3a5f;
+    background: $bg-elevated;
     border: none !important;
-    color: #38bdf8;
+    color: $accent-cyan;
     text-style: bold;
     margin: 0;
     padding: 0;
     content-align: center middle;
 }
 
-#save_checkpoint_btn {
+LearningModeScreen #save_checkpoint_btn {
     margin-left: 0;
 }
 
-Button.checkpoint_btn:hover,
-Button.checkpoint_btn:focus,
-#save_checkpoint_btn:hover,
-#save_checkpoint_btn:focus,
-#load_checkpoint_btn:hover,
-#load_checkpoint_btn:focus {
-    background: #0284c7;
-    color: #ffffff;
+LearningModeScreen Button.checkpoint_btn:hover,
+LearningModeScreen Button.checkpoint_btn:focus,
+LearningModeScreen #save_checkpoint_btn:hover,
+LearningModeScreen #save_checkpoint_btn:focus,
+LearningModeScreen #load_checkpoint_btn:hover,
+LearningModeScreen #load_checkpoint_btn:focus {
+    background: $bg-hover;
+    color: $text-primary;
     border: none !important;
 }
 
-#load_checkpoint_btn {
+LearningModeScreen Button.checkpoint_btn:focus,
+LearningModeScreen #save_checkpoint_btn:focus,
+LearningModeScreen #load_checkpoint_btn:focus {
+    text-style: bold underline;
+}
+
+LearningModeScreen #load_checkpoint_btn {
     margin-left: 1;
 }
 
-#reset_session_btn {
+LearningModeScreen #reset_session_btn {
     margin-left: 1;
-    background: #2d1417;
-    color: #f87171;
+    background: $bg-elevated;
+    color: $semantic-red;
 }
 
-#reset_session_btn:hover,
-#reset_session_btn:focus {
-    background: #7f2b32 !important;
-    color: #fca5a5 !important;
+LearningModeScreen #reset_session_btn:hover,
+LearningModeScreen #reset_session_btn:focus {
+    background: $bg-hover !important;
+    color: $semantic-red !important;
     border: none !important;
 }
 
@@ -3732,26 +4082,28 @@ LoadCheckpointModal {
 }
 
 #checkpoint_modal_card {
-    background: #14161b !important;
-    border: round #38bdf8;
+    background: $bg-surface !important;
+    border: round $border-default;
     padding: 1 2;
     visibility: visible;
 }
 
+#checkpoint_modal_card:focus-within {
+    border: round $border-focus;
+}
+
 .checkpoint_save_card {
     width: 74;
-    max-width: 90%;
+    max-width: 92%;
     height: auto;
-    min-height: 19;
-    max-height: 24;
+    max-height: 92%;
 }
 
 .checkpoint_load_card {
     width: 84;
     max-width: 94%;
-    height: 26;
-    min-height: 20;
-    max-height: 32;
+    height: auto;
+    max-height: 92%;
 }
 
 #checkpoint_modal_header {
@@ -3760,13 +4112,13 @@ LoadCheckpointModal {
 }
 
 #checkpoint_modal_title {
-    color: #e2e8f0;
+    color: $text-primary;
     text-style: bold;
     width: 1fr;
 }
 
 #checkpoint_modal_hint {
-    color: #94a3b8;
+    color: $text-secondary;
 }
 
 #checkpoint_modal_meta_row {
@@ -3776,39 +4128,43 @@ LoadCheckpointModal {
 }
 
 #checkpoint_modal_meta_target {
-    color: #cbd5e1;
+    color: $text-body;
     width: 1fr;
     margin-left: 1;
 }
 
 .checkpoint_sec_badge {
-    color: #34d399;
+    color: $semantic-green;
     text-style: bold;
 }
 
 #checkpoint_modal_desc {
-    color: #94a3b8;
+    color: $text-secondary;
     width: 100%;
     height: auto;
     margin-bottom: 1;
 }
 
 .checkpoint_input_label {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     margin-bottom: 1;
 }
 
 #checkpoint_name_input {
-    background: #0f1114;
-    border: tall #334155;
-    color: #f1f5f9;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
+    color: $text-primary;
+    padding: 0 1;
     margin-bottom: 1;
-    height: 3;
+    height: 1;
 }
 
 #checkpoint_name_input:focus {
-    border: tall #38bdf8;
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
 }
 
 #checkpoint_list_subbar {
@@ -3818,23 +4174,30 @@ LoadCheckpointModal {
 }
 
 .checkpoint_subheading {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     width: 1fr;
 }
 
 .checkpoint_nav_hint {
-    color: #64748b;
+    color: $text-secondary;
 }
 
 #checkpoint_list_container {
-    height: 1fr;
-    min-height: 8;
-    background: #0f1114;
-    border: round #282e3a;
+    height: auto;
+    min-height: 5;
+    max-height: 10;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
     padding: 0;
     margin-top: 1;
     margin-bottom: 1;
+}
+
+#checkpoint_modal_card .dialog_buttons {
+    height: 1;
+    align: right middle;
 }
 
 #checkpoint_list_view {
@@ -3856,10 +4219,9 @@ LoadCheckpointModal {
     background: #151a24;
 }
 
-#checkpoint_list_view > ListItem.-highlight,
-#checkpoint_list_view > ListItem.--highlight {
-    background: #182234 !important;
-    border-left: thick #38bdf8 !important;
+#checkpoint_list_view:focus > ListItem.-highlight,
+#checkpoint_list_view:focus > ListItem.--highlight {
+    border-left: thick $accent-primary !important;
 }
 
 .checkpoint_item_content {
@@ -3877,7 +4239,7 @@ LoadCheckpointModal {
 
 .checkpoint_tool_badge {
     background: #132238;
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     padding: 0 1;
     margin-right: 1;
@@ -3894,7 +4256,7 @@ LoadCheckpointModal {
 }
 
 .checkpoint_filesize {
-    color: #94a3b8;
+    color: $text-secondary;
     margin-right: 2;
     content-align: right middle;
 }
@@ -3905,7 +4267,7 @@ LoadCheckpointModal {
 }
 
 .checkpoint_item_meta {
-    color: #94a3b8;
+    color: $text-secondary;
     height: 1;
     width: 100%;
     margin-top: 0;
@@ -3930,15 +4292,309 @@ LoadCheckpointModal {
 }
 
 .checkpoint_empty_title {
-    color: #38bdf8;
+    color: $accent-primary;
     text-style: bold;
     text-align: center;
     width: 100%;
 }
 
 .checkpoint_empty_label {
-    color: #94a3b8;
+    color: $text-secondary;
     text-align: center;
     width: 100%;
     margin-top: 1;
+}
+
+/* Learner Home */
+#home_sidebar {
+    width: 24;
+    min-width: 22;
+    max-width: 70;
+    height: 100%;
+    transition: width 200ms in_out_cubic;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+#home_sidebar PaneHeader {
+    margin-top: 1;
+}
+
+#home_body, #home_content, #home_main_scroll {
+    height: 1fr;
+    width: 1fr;
+}
+
+#home_nav_list > ListItem.nav_active_route {
+    background: $bg-elevated;
+    color: $text-primary;
+}
+
+#home_nav_list > ListItem.nav_spacer {
+    height: 1fr;
+    min-height: 0;
+    padding: 0;
+    background: transparent !important;
+}
+
+#home_nav_list > ListItem.nav_section_heading {
+    height: 1;
+    padding: 0 1;
+    color: $text-secondary;
+    background: transparent !important;
+}
+
+#home_brand {
+    width: 1fr;
+    height: 1;
+    margin-right: 2;
+    text-wrap: nowrap;
+}
+
+Button#home_running_badge {
+    height: 1;
+    width: auto;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    padding: 0 1;
+    color: $semantic-green;
+    text-style: bold;
+}
+
+Button#home_running_badge:hover,
+Button#home_running_badge:focus {
+    background: $bg-hover;
+    border: none;
+    color: #6ee7b7;
+}
+
+#home_hero_pane {
+    height: auto;
+    margin: 0;
+}
+
+#home_hero_pane.compact {
+    padding: 0 1;
+    margin: 0;
+}
+
+#home_hero_top {
+    height: auto;
+    width: 1fr;
+}
+
+#home_hero_copy {
+    width: 1fr;
+    height: auto;
+}
+
+#home_hero_art {
+    width: auto;
+    height: 2;
+    margin-left: 1;
+}
+
+#home_hero_actions {
+    height: 1;
+    margin-top: 1;
+    align: left middle;
+}
+
+#home_hero_actions Button {
+    width: auto;
+    min-width: 12;
+    height: 1;
+    padding: 0 2;
+    margin-right: 1;
+}
+
+#home_hero_actions Button:last-of-type {
+    margin-right: 0;
+}
+
+#home_hero_hint {
+    width: 1fr;
+    text-align: right;
+    color: $text-secondary;
+}
+
+#home_hero_actions.compact {
+    margin-top: 0;
+}
+
+#home_hero_actions.compact Button {
+    width: 1fr;
+    min-width: 0;
+    padding: 0;
+    margin-right: 1;
+}
+
+#home_hero_actions.compact #home_resume_btn {
+    min-width: 8;
+    margin-right: 0;
+}
+
+#home_hero_actions.compact #home_courses_btn {
+    min-width: 9;
+}
+
+#home_hero_actions.compact #home_practice_btn {
+    min-width: 10;
+}
+
+#home_hero_actions.compact Button:last-of-type {
+    margin-right: 0;
+}
+
+#home_metrics_inline {
+    height: 1;
+    width: 1fr;
+    padding: 0 1;
+    background: $bg-base;
+    align: left middle;
+}
+
+#home_secondary_row {
+    height: 11;
+    min-height: 0;
+    background: $bg-base;
+    padding: 1 0 0 0;
+}
+
+#home_recipes_pane, #home_recent_pane {
+    width: 1fr;
+    height: 100%;
+    min-height: 0;
+    padding: 0 2;
+}
+
+#home_recipes_pane {
+    margin-right: 1;
+}
+
+#home_secondary_row .pane_header {
+    padding: 0;
+    margin-bottom: 0;
+}
+
+#home_secondary_row.stacked {
+    layout: vertical;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+}
+
+#home_secondary_row.stacked #home_recipes_pane,
+#home_secondary_row.stacked #home_recent_pane {
+    width: 1fr;
+    height: auto;
+    min-height: 0;
+    margin-right: 0;
+    padding: 1 2;
+}
+
+/* Keep the gap inside the scroll target geometry for keyboard navigation. */
+#home_secondary_row.stacked PaneHeader {
+    margin-top: 0;
+}
+
+#home_secondary_row.stacked #home_recent_pane {
+    margin-top: 1;
+}
+
+HomeScreen ListView {
+    margin-top: 0;
+}
+
+#home_nav_list {
+    height: 1fr;
+}
+
+#home_recipes_list, #home_recent_list {
+    height: 1fr;
+    max-height: 100%;
+}
+
+#home_secondary_row.stacked ListView {
+    height: auto;
+    max-height: 8;
+}
+
+#home_browse_all_btn {
+    width: auto;
+    min-width: 14;
+    height: 1;
+    padding: 0 2;
+    margin-top: 1;
+}
+
+#home_browse_all_btn:focus {
+    text-style: bold !important;
+}
+
+#home_recent_guide {
+    padding: 1 0;
+}
+
+#home_recent_guide .session_empty_hint {
+    width: 100%;
+    color: $text-secondary;
+    text-wrap: wrap;
+    height: auto;
+}
+
+#home_brand_watermark {
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    margin-top: 0;
+    padding: 0 1;
+}
+
+#home_hero_title, .dashboard_row > Static {
+    width: 1fr;
+    height: 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.dashboard_row {
+    height: 1;
+    padding: 0 1;
+    layout: horizontal;
+}
+
+.dashboard_row > Static.dashboard_meta {
+    width: auto;
+    margin-left: 1;
+    text-align: right;
+}
+
+#home_hero_subtitle {
+    height: auto;
+    max-height: 2;
+    text-wrap: wrap;
+}
+
+#home_header_metrics {
+    width: auto;
+    height: 1;
+    margin-right: 1;
+}
+
+
+#inline_rename, #inline_rename:focus {
+    overlay: screen;
+    position: absolute;
+    height: 1;
+    min-height: 1;
+    border: none;
+    padding: 0;
+    margin: 0;
+    background: $bg-elevated;
+    color: $text-primary;
+    text-style: bold;
+    scrollbar-size: 0 0;
 }

@@ -1104,29 +1104,99 @@ def setup_textual_compat() -> None:
         pass
 
     # 12. Optimize ToastRack notification display:
-    # - Cap simultaneous notifications to max 3 so notifications never flood or obstruct the terminal.
+    # - Normalize stray whitespace/excessive newlines in notification titles and messages.
+    # - Cap simultaneous notifications (3 on standard screens, 2 on compact height < 20).
     # - Deduplicate rapid duplicate notifications (prune older identical notification if new one arrives).
-    # - Ensure topmost layer on ToastRack, ToastHolder, and Toast so they never render behind any element.
+    # - Prune orphaned ToastHolder containers in ToastRack.show and hide rack when empty.
+    # - Ensure Toast._expire hides ToastRack when the last active notification is clicked/expired.
     try:
+        import functools
+        import re
+
+        from textual.events import Click
         from textual.notifications import Notify
+        from textual.widgets._toast import Toast, ToastHolder, ToastRack
+
+        def _normalize_notification(notification: Any) -> None:
+            raw_title = getattr(notification, "title", "") or ""
+            if isinstance(raw_title, str):
+                notification.title = " ".join(raw_title.split()) if raw_title.strip() else ""
+
+            raw_msg = getattr(notification, "message", "") or ""
+            if isinstance(raw_msg, str):
+                normalized = raw_msg.replace("\r\n", "\n").replace("\r", "\n").strip()
+                compact_lines: list[str] = []
+                for line in normalized.splitlines():
+                    stripped = re.sub(r"[ \t]{2,}", " ", line.strip())
+                    if stripped:
+                        compact_lines.append(stripped)
+                    elif compact_lines and compact_lines[-1] != "":
+                        compact_lines.append("")
+                if compact_lines and compact_lines[-1] == "":
+                    compact_lines.pop()
+                max_lines = 2 if notification.title else 3
+                if len(compact_lines) > max_lines:
+                    compact_lines = [*compact_lines[: max_lines - 1], "…"]
+                notification.message = "\n".join(compact_lines)
 
         orig_on_notify = App._on_notify
 
         def safe_on_notify(self: Any, event: Notify) -> None:
             new_n = event.notification
+            _normalize_notification(new_n)
+
             # 1. Deduplicate: remove any existing unexpired notification with identical title and message
             for existing in list(self._notifications):
                 if existing.title == new_n.title and existing.message == new_n.message:
                     self._unnotify(existing, refresh=False)
 
-            # 2. Cap active notifications to max 3
-            while len(self._notifications) >= 3:
+            # 2. Cap active notifications: max 2 on compact screens (height < 20), max 3 otherwise
+            try:
+                app_height = int(getattr(getattr(self, "size", None), "height", 24) or 24)
+            except Exception:
+                app_height = 24
+            max_toasts = 2 if app_height < 20 else 3
+
+            while len(self._notifications) >= max_toasts:
                 oldest = next(iter(self._notifications))
                 self._unnotify(oldest, refresh=False)
 
             orig_on_notify(self, event)
 
         App._on_notify = safe_on_notify
+
+        orig_show = ToastRack.show
+
+        def safe_toastrack_show(self: Any, notifications: Any) -> None:
+            orig_show(self, notifications)
+            active_ids = {self._toast_id(n) for n in notifications if not n.has_expired}
+            for holder in list(self.query(ToastHolder)):
+                if holder.id not in active_ids:
+                    holder.remove()
+            self.display = bool(notifications)
+
+        ToastRack.show = safe_toastrack_show
+
+        orig_expire = Toast._expire
+
+        @functools.wraps(orig_expire)
+        def safe_toast_expire(self: Any) -> None:
+            rack = self.parent.parent if isinstance(self.parent, ToastHolder) else None
+            orig_expire(self)
+            if isinstance(rack, ToastRack):
+                try:
+                    has_active = bool(self.app._notifications)
+                except Exception:
+                    has_active = False
+                if not has_active:
+                    rack.display = False
+
+        Toast._expire = safe_toast_expire
+        if hasattr(Toast, "_decorated_handlers") and Click in Toast._decorated_handlers:
+            Toast._decorated_handlers[Click] = [
+                (safe_toast_expire if fn is orig_expire else fn, kwargs)
+                for fn, kwargs in Toast._decorated_handlers[Click]
+            ]
     except Exception:
         pass
 

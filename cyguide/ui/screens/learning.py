@@ -1,4 +1,4 @@
-"""Learning Mode screen with redesigned Phase 2 lesson layout."""
+"""Learning Mode lesson and reading workspace."""
 
 import asyncio
 import json
@@ -12,6 +12,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
+from textual.widget import Widget
 from textual.widgets import (
     Button,
     Footer,
@@ -28,6 +29,7 @@ from textual.widgets import (
 from cyguide.coordination.ether.discovery import lookup_tool, tool_names
 from cyguide.paths import get_default_checkpoints_dir, get_default_exports_dir
 from cyguide.pedagogy.learning import PreflightRequiredEvent, get_learning_recipes
+from cyguide.pedagogy.study import StudyCard
 from cyguide.ui.dialogs import ConfirmationDialog
 from cyguide.ui.screens.checkpoint_modals import LoadCheckpointModal, SaveCheckpointModal
 from cyguide.ui.screens.preflight_modal import PreflightModal, PreflightModalResult
@@ -38,119 +40,53 @@ from cyguide.ui.widgets.markdown import (
     CyGuideMarkdown,
     render_markdown,
 )
-from cyguide.ui.widgets.recipe_deck import RecipeDeck, RecipeListItem
+from cyguide.ui.widgets.recipe_deck import RecipeDeck, RecipeList, RecipeListItem
+from cyguide.ui.widgets.resizer import (
+    SIDEBAR_BINDINGS,
+    PaneSpec,
+    resolve_two_pane_layout,
+)
+from cyguide.ui.widgets.tutor_composer import TutorComposer, TutorInput
+from cyguide.ui.widgets.tutor_transcript import render_tutor_transcript
 
 DEFAULT_TUTOR_WELCOME_MARKDOWN = (
-    "### ✦ AI Copilot Tutor Ready\n\n"
-    "Ask questions about tool options, flags, or syntax in the prompt below, or run a scan to stream live explanations.\n\n"
-    "#### ⌨ Quick Shortcuts\n"
-    "- **`Ctrl+I`** — Focus AI Tutor prompt\n"
-    "- **`Ctrl+N`** — Focus Notes scratchpad\n"
-    "- **`Ctrl+Alt+E`** — Export Notes to Markdown\n"
-    "- **`F1`** — View all shortcuts & hotkeys"
+    "### Lesson help\n\n"
+    "Ask about this lesson. Type **/** to browse commands or **/model** to check your setup.\n\n"
+    "- **Ctrl+I**  Write a question\n"
+    "- **Ctrl+J**  Insert a new line\n"
+    "- **Ctrl+N**  Take notes offline\n"
+    "- **F6**  Expand or restore Tutor\n"
+    "- **Ctrl+B**  Toggle configuration\n"
+    "- **Ctrl+Alt+B**  Toggle Tutor"
 )
 
 
 class LearningModeScreen(Screen):
-    """Phase 2: The Lesson Screen."""
+    """Keep the current lesson visible while switching between configuration and notes."""
 
     AUTO_FOCUS = "#recipe_list"
 
     BINDINGS = [
+        Binding("escape", "nav_tool_browser", "Back", priority=True),
         ("f1", "show_shortcuts", "Help"),
-        ("ctrl+left", "prev_tab", "Prev Tab"),
-        ("ctrl+right", "next_tab", "Next Tab"),
+        Binding("f6", "toggle_tutor_view", "Expand Tutor", show=False, priority=True),
+        Binding("ctrl+b", "toggle_sidebar", "Config", priority=True),
+        Binding("ctrl+alt+b", "toggle_copilot", "Tutor", priority=True),
+        Binding("ctrl+left", "prev_tab", "Prev", show=False),
+        Binding("ctrl+right", "next_tab", "Next", show=False),
         Binding("ctrl+c", "copy_selection", "Copy Selection", show=False),
         Binding("ctrl+y", "copy_explanation", "Copy All", show=False),
-        Binding("ctrl+b", "toggle_sidebar", "Sidebar", priority=True),
-        Binding("ctrl+alt+b", "toggle_copilot", "Copilot", priority=True),
         Binding("alt+ctrl+b", "toggle_copilot", "Copilot", show=False, priority=True),
         Binding("ctrl+i", "focus_tutor", "Tutor", show=False, priority=True),
         Binding("ctrl+n", "focus_notes", "Notes", show=False, priority=True),
         Binding("ctrl+alt+e", "export_notes", "Export Notes", show=False, priority=True),
         Binding("alt+ctrl+e", "export_notes", "Export Notes", show=False, priority=True),
-        ("ctrl+s", "save_checkpoint", "Save Lab"),
-        ("ctrl+o", "load_checkpoint", "Load Lab"),
-        Binding("ctrl+alt+r", "reset_session", "Reset Lab", priority=True),
+        Binding("ctrl+s", "save_checkpoint", "Save", show=False),
+        Binding("ctrl+o", "load_checkpoint", "Load", show=False),
+        Binding("ctrl+alt+r", "reset_session", "Reset Lab", show=False, priority=True),
         Binding("alt+ctrl+r", "reset_session", "Reset Lab", show=False, priority=True),
-        Binding("ctrl+g", "toggle_sidebar_graph", "Graph View", priority=True),
-        Binding("escape", "nav_tool_browser", "Tool Browser", show=False, priority=True),
-        Binding("ctrl+[", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+{", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+left_curly_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "ctrl+shift+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+]", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("ctrl+}", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "ctrl+right_curly_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding(
-            "ctrl+shift+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+[", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "alt+left_square_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding("alt+{", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True),
-        Binding(
-            "alt+left_curly_bracket", "shrink_sidebar", "Shrink Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "alt+shift+left_square_bracket",
-            "shrink_sidebar",
-            "Shrink Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+]", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "alt+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
-        Binding("alt+}", "expand_sidebar", "Expand Sidebar", show=False, priority=True),
-        Binding(
-            "alt+right_curly_bracket", "expand_sidebar", "Expand Sidebar", show=False, priority=True
-        ),
-        Binding(
-            "alt+shift+right_square_bracket",
-            "expand_sidebar",
-            "Expand Sidebar",
-            show=False,
-            priority=True,
-        ),
+        Binding("ctrl+g", "toggle_sidebar_graph", "Graph View", show=False, priority=True),
+        *SIDEBAR_BINDINGS,
         Binding("ctrl+alt+[", "expand_copilot", "Expand Copilot", show=False, priority=True),
         Binding(
             "ctrl+alt+left_square_bracket",
@@ -199,12 +135,14 @@ class LearningModeScreen(Screen):
             show=False,
             priority=True,
         ),
-        ("q", "quit", "Quit"),
+        Binding("q", "quit", "Quit", show=False),
         ("ctrl+q", "quit", "Quit"),
     ]
 
-    def __init__(self):
+    def __init__(self, course_book: Any = None, lesson_id: str | None = None):
         super().__init__()
+        self._course_book = course_book
+        self._initial_lesson_id = lesson_id
         self._session: Optional[Any] = None
         self.current_view = "explanation"
         self._fallback_active_tool: Optional[str] = None
@@ -216,6 +154,12 @@ class LearningModeScreen(Screen):
         self._fallback_ai_enabled: bool = True
         self._scratchpad_loading: bool = False
         self._scratchpad_loaded: bool = False
+        self._sidebar_user_visible: bool = True
+        self._copilot_user_visible: bool = True
+        self._preferred_sidebar_width: int = 32
+        self._preferred_copilot_width: int = 44
+        self._responsive_priority: str = "primary"
+        self._tutor_expanded = False
 
     def _get_app(self) -> Optional[Any]:
         try:
@@ -226,23 +170,25 @@ class LearningModeScreen(Screen):
     @property
     def session(self) -> Any:
         app = self._get_app()
-        if getattr(app, "learning_session", None) is not None:
+        if self._course_book is None and getattr(app, "learning_session", None) is not None:
             return app.learning_session
         if self._session is None:
-            self._session = getattr(app, "learning_session", None)
+            if self._course_book is None:
+                self._session = getattr(app, "learning_session", None)
             if self._session is None:
                 from uuid import UUID
 
                 from cyguide.pedagogy.learning import LearningSession
 
-                store = getattr(app, "store", None)
-                reg = getattr(app, "registry", None)
-                facade = getattr(app, "power_facade", None)
+                isolated_course = self._course_book is not None
+                store = None if isolated_course else getattr(app, "store", None)
+                reg = None if isolated_course else getattr(app, "registry", None)
+                facade = None if isolated_course else getattr(app, "power_facade", None)
                 execution = getattr(facade, "execution", None) if facade else None
                 explainer = getattr(app, "explainer", None)
-                sess_id_raw = getattr(app, "learning_session_id", None)
+                sess_id_raw = None if isolated_course else getattr(app, "learning_session_id", None)
                 sess_id = UUID(str(sess_id_raw)) if sess_id_raw else None
-                ws_id_raw = getattr(app, "learning_ws_id", None)
+                ws_id_raw = None if isolated_course else getattr(app, "learning_ws_id", None)
                 ws_id = UUID(str(ws_id_raw)) if ws_id_raw else None
                 self._session = LearningSession(
                     store=store,
@@ -332,21 +278,31 @@ class LearningModeScreen(Screen):
         self.session.ai_enabled = val
 
     def compose(self) -> ComposeResult:
+        origin = "Courses" if self._course_book is not None else "Learn"
+        warning = Static(
+            f"Esc to return to {origin}. Resize to at least 40 × 16 to read the lesson.",
+            id="learning_size_warning",
+            markup=False,
+        )
+        warning.display = False
+        yield warning
+
         with Horizontal(id="learning_layout"):
             # Left Zone: Context and Configuration
             with Vertical(id="lesson_config_pane"):
                 with Vertical(id="tool_context_zone"):
                     with Horizontal(id="tool_context_header_bar"):
-                        yield Label("◆ TOOL CONTEXT", id="tool_name_header", classes="pane_title")
+                        yield Label(
+                            "◆ TOOL CONTEXT",
+                            id="tool_name_header",
+                            classes="pane_title",
+                            markup=False,
+                        )
                         with Horizontal(id="checkpoint_action_bar"):
-                            yield Button(
-                                "⤓ SAVE", id="save_checkpoint_btn", classes="checkpoint_btn"
-                            )
-                            yield Button(
-                                "⤒ LOAD", id="load_checkpoint_btn", classes="checkpoint_btn"
-                            )
-                            yield Button("↻", id="reset_session_btn", classes="checkpoint_btn")
-                    yield Static("", id="tool_summary_header")
+                            yield Button("SAVE", id="save_checkpoint_btn", classes="checkpoint_btn")
+                            yield Button("LOAD", id="load_checkpoint_btn", classes="checkpoint_btn")
+                            yield Button("RESET", id="reset_session_btn", classes="checkpoint_btn")
+                    yield Static("", id="tool_summary_header", markup=False)
 
                 with Horizontal(id="sidebar_view_toggle"):
                     yield Button(
@@ -354,17 +310,16 @@ class LearningModeScreen(Screen):
                         id="toggle_recipes_btn",
                         classes="sidebar_toggle_btn active_view",
                     )
-                    yield Button("◈ GRAPH", id="toggle_graph_btn", classes="sidebar_toggle_btn")
+                    yield Button("GRAPH", id="toggle_graph_btn", classes="sidebar_toggle_btn")
 
-                with ListView(id="recipe_list"):
-                    pass  # Populated in select_tool
+                yield RecipeList(id="recipe_list")
 
                 yield EntityBrowser(id="learning_entity_browser", classes="hidden")
 
                 with Vertical(id="launchpad_container"):
                     yield Vertical(id="flag_editor_container")
                     with Horizontal(id="run_stop_container"):
-                        yield Button("✦ ASK AI", id="sidebar_ask_btn", classes="sidebar_action_btn")
+                        yield Button("ASK AI", id="sidebar_ask_btn", classes="sidebar_action_btn")
                         yield Button(
                             "▶ RUN", id="run_btn", variant="success", classes="sidebar_action_btn"
                         )
@@ -387,8 +342,12 @@ class LearningModeScreen(Screen):
 
             # Center Zone: Execution Workbench
             with Vertical(id="lesson_execution_pane"):
+                hints = Static("", id="collapsed_pane_hints", markup=False)
+                hints.display = False
+                yield hints
+
                 with TabbedContent(id="learning_tabs", initial="tab_recipes"):
-                    with TabPane("◆ RECIPES", id="tab_recipes"):
+                    with TabPane("Recipes", id="tab_recipes"):
                         with RecipeDeck(id="recipes_scroll"):
                             yield Static(
                                 "Select a tool to view available workflow recipes.",
@@ -396,13 +355,13 @@ class LearningModeScreen(Screen):
                                 classes="recipes_header_intro",
                             )
 
-                    with TabPane("◆ RAW OUTPUT", id="tab_output"):
+                    with TabPane("Output", id="tab_output"):
                         with Horizontal(classes="pane_toolbar"):
                             yield Button("COPY", id="copy_output_btn", classes="pane_action_btn")
                             yield Button("CLEAR", id="clear_output_btn", classes="pane_action_btn")
                         yield TerminalStreamPane(id="raw_output_terminal")
 
-                    with TabPane("◆ THEORY & DEEP DIVE", id="tab_theory"):
+                    with TabPane("Theory", id="tab_theory"):
                         with Horizontal(classes="pane_toolbar", id="theory_toolbar"):
                             yield Button("COPY", id="copy_theory_btn", classes="pane_action_btn")
                         with VerticalScroll(id="theory_scroll"):
@@ -426,36 +385,20 @@ class LearningModeScreen(Screen):
             # Right Zone: AI Copilot & Lab Notes Scratchpad
             with Vertical(id="learning_copilot_pane"):
                 with TabbedContent(id="copilot_tabs", initial="copilot_tab_ai"):
-                    with TabPane("✦ TUTOR", id="copilot_tab_ai"):
-                        with Horizontal(classes="pane_toolbar", id="explanation_toolbar"):
-                            yield Label(
-                                "[dim #71717a]AI: Offline[/]",
-                                id="copilot_model_badge",
-                            )
-                            yield Label(
-                                "", id="explanation_status_label", classes="pane_status_label"
-                            )
-                            yield Button(
-                                "COPY", id="copy_explanation_btn", classes="pane_action_btn"
-                            )
-                            yield Button(
-                                "CLEAR", id="clear_explanation_btn", classes="pane_action_btn"
-                            )
+                    with TabPane("Tutor", id="copilot_tab_ai"):
                         with VerticalScroll(id="explanation_scroll"):
                             yield Static(
                                 render_markdown(DEFAULT_TUTOR_WELCOME_MARKDOWN),
                                 id="explanation_text",
                             )
-                        with Horizontal(id="chat_dock"):
-                            yield Label("◆", id="chat_prompt_symbol")
-                            yield Input(
-                                placeholder="Ask AI tutor or type / for commands (/summary, /flags, /help)...",
-                                id="chat_input",
-                                disabled=False,
-                            )
-                            yield Button("ASK", id="ask_btn", variant="primary", disabled=False)
+                        with Vertical(id="tutor_prompt"):
+                            yield TutorComposer(id="chat_dock")
+                            with Horizontal(id="tutor_meta"):
+                                yield Label("No model", id="copilot_model_badge", markup=False)
+                                yield Label("", id="explanation_status_label")
+                                yield Button("Send", id="ask_btn", classes="pane_action_btn")
 
-                    with TabPane("✎ NOTES", id="copilot_tab_notes"):
+                    with TabPane("Notes", id="copilot_tab_notes"):
                         with Horizontal(classes="pane_toolbar", id="notes_toolbar"):
                             yield Button("COPY", id="copy_notes_btn", classes="pane_action_btn")
                             yield Button("EXPORT", id="export_notes_btn", classes="pane_action_btn")
@@ -477,6 +420,7 @@ class LearningModeScreen(Screen):
                 if saved_width:
                     pane = self.query_one("#lesson_config_pane")
                     w = int(saved_width)
+                    self._preferred_sidebar_width = w
                     pane.styles.width = w
                     self._sync_sidebar_responsive_layout(w)
         except Exception:
@@ -494,7 +438,7 @@ class LearningModeScreen(Screen):
                 else:
                     width = 32
 
-            tier = 0 if width < 26 else (1 if width < 36 else 2)
+            tier = 0 if width < 28 else 1
             if getattr(self, "_current_sidebar_tier", None) == tier:
                 return
             self._current_sidebar_tier = tier
@@ -506,31 +450,13 @@ class LearningModeScreen(Screen):
             run_btn = self.query_one("#run_btn", Button)
             stop_btn = self.query_one("#stop_btn", Button)
 
-            if width < 26:
-                ask_btn.label = "✦ ASK"
-                run_btn.label = "▶"
-                stop_btn.label = "■"
-            else:
-                ask_btn.label = "✦ ASK AI"
-                run_btn.label = "▶ RUN"
-                stop_btn.label = "■ STOP"
-
-            # Checkpoint & reset actions in tool context header bar:
-            # - width < 26: Ultra-compact icon mode (⤓, ⤒, ↻)
-            # - 26 <= width < 36: Standard mode (⤓ SAVE, ⤒ LOAD, ↻)
-            # - width >= 36: Full label mode (⤓ SAVE, ⤒ LOAD, ↻ RESET)
-            if width < 26:
-                new_save = "⤓"
-                new_load = "⤒"
-                new_reset = "↻"
-            elif width < 36:
-                new_save = "⤓ SAVE"
-                new_load = "⤒ LOAD"
-                new_reset = "↻"
-            else:
-                new_save = "⤓ SAVE"
-                new_load = "⤒ LOAD"
-                new_reset = "↻ RESET"
+            compact = width < 28
+            ask_btn.label = "ASK" if compact else "ASK AI"
+            run_btn.label = "▶" if compact else "▶ RUN"
+            stop_btn.label = "■" if compact else "■ STOP"
+            new_save, new_load, new_reset = (
+                ("^S", "^O", "↻") if compact else ("SAVE", "LOAD", "RESET")
+            )
 
             if (
                 str(save_btn.label) != new_save
@@ -560,152 +486,44 @@ class LearningModeScreen(Screen):
                 if saved_width:
                     pane = self.query_one("#learning_copilot_pane")
                     w = int(saved_width)
+                    self._preferred_copilot_width = w
                     pane.styles.width = w
                     self._sync_copilot_responsive_layout(w)
         except Exception:
             pass
 
     def _sync_copilot_responsive_layout(self, width: int | None = None) -> None:
-        """Dynamically adapt copilot buttons, badges, and docks to pane width."""
-        try:
-            pane = self.query_one("#learning_copilot_pane")
-            if width is None:
-                if pane.styles.width and pane.styles.width.value is not None:
-                    width = int(pane.styles.width.value)
-                elif pane.region.width > 0:
-                    width = int(pane.region.width)
-                else:
-                    width = 44
-
-            tier = 0 if width < 36 else (1 if width < 50 else 2)
-            is_on = getattr(self, "ai_explanations_enabled", True)
-            tier_state = (tier, is_on)
-            if getattr(self, "_current_copilot_tier_state", None) == tier_state:
-                return
-            self._current_copilot_tier_state = tier_state
-
-            try:
-                badge = self.query_one("#copilot_model_badge", Label)
-            except Exception:
-                badge = None
-            try:
-                btn = self.query_one("#toggle_ai_explanation_btn", Button)
-            except Exception:
-                btn = None
-            try:
-                copy_btn = self.query_one("#copy_explanation_btn", Button)
-            except Exception:
-                copy_btn = None
-            try:
-                clear_btn = self.query_one("#clear_explanation_btn", Button)
-            except Exception:
-                clear_btn = None
-            try:
-                ask_btn = self.query_one("#ask_btn", Button)
-            except Exception:
-                ask_btn = None
-            try:
-                chat_input = self.query_one("#chat_input", Input)
-            except Exception:
-                chat_input = None
-            try:
-                copy_notes = self.query_one("#copy_notes_btn", Button)
-            except Exception:
-                copy_notes = None
-            try:
-                export_notes = self.query_one("#export_notes_btn", Button)
-            except Exception:
-                export_notes = None
-            try:
-                clear_notes = self.query_one("#clear_notes_btn", Button)
-            except Exception:
-                clear_notes = None
-
-            if width < 36:
-                if badge:
-                    badge.styles.display = "none"
-                if btn:
-                    btn.label = "● ON" if is_on else "○ OFF"
-                if copy_btn:
-                    copy_btn.label = "⎘"
-                if clear_btn:
-                    clear_btn.label = "⌫"
-                if ask_btn:
-                    ask_btn.label = "▶"
-                if chat_input:
-                    chat_input.placeholder = "Ask AI..."
-                if copy_notes:
-                    copy_notes.label = "⎘"
-                if export_notes:
-                    export_notes.label = "⤓"
-                if clear_notes:
-                    clear_notes.label = "⌫"
-            elif width < 50:
-                if badge:
-                    badge.styles.display = "block"
-                if btn:
-                    btn.label = "● AI: ON" if is_on else "○ AI: OFF"
-                if copy_btn:
-                    copy_btn.label = "COPY"
-                if clear_btn:
-                    clear_btn.label = "CLEAR"
-                if ask_btn:
-                    ask_btn.label = "ASK"
-                if chat_input:
-                    chat_input.placeholder = "Ask AI tutor or / for help..."
-                if copy_notes:
-                    copy_notes.label = "COPY"
-                if export_notes:
-                    export_notes.label = "EXPORT"
-                if clear_notes:
-                    clear_notes.label = "CLEAR"
-            else:
-                if badge:
-                    badge.styles.display = "block"
-                if btn:
-                    btn.label = "● AI: ON" if is_on else "○ AI: OFF"
-                if copy_btn:
-                    copy_btn.label = "COPY"
-                if clear_btn:
-                    clear_btn.label = "CLEAR"
-                if ask_btn:
-                    ask_btn.label = "ASK"
-                if chat_input:
-                    chat_input.placeholder = "Ask AI tutor or type / for commands..."
-                if copy_notes:
-                    copy_notes.label = "COPY"
-                if export_notes:
-                    export_notes.label = "EXPORT"
-                if clear_notes:
-                    clear_notes.label = "CLEAR"
-        except Exception:
-            pass
+        """Keep controls readable at the minimum pane width."""
+        width = width or self.query_one("#learning_copilot_pane").size.width or 44
+        compact = width < 36
+        toggle = self.query_one("#toggle_ai_explanation_btn", Button)
+        toggle.label = (
+            ("● ON" if self.ai_explanations_enabled else "○ OFF")
+            if compact
+            else ("AI ON" if self.ai_explanations_enabled else "AI OFF")
+        )
+        for action, icon in (("copy", "⎘"), ("export", "⤓"), ("clear", "⌫")):
+            self.query_one(f"#{action}_notes_btn", Button).label = (
+                icon if compact else action.upper()
+            )
+        self.query_one("#chat_input", TutorInput).placeholder = (
+            "Ask or type /" if compact else "Ask Tutor or / for commands"
+        )
 
     def _update_model_badge(self) -> None:
-        """Update active AI model indicator in copilot header."""
-        try:
-            badge = self.query_one("#copilot_model_badge", Label)
-            explainer = getattr(self.app, "explainer", None)
-            if not explainer:
-                badge.update("[dim #71717a]AI: Offline[/]")
-                return
-            if hasattr(explainer, "is_active_model_local") and explainer.is_active_model_local():
-                model = (
-                    getattr(explainer.ollama_backend, "model_name", "ollama")
-                    if hasattr(explainer, "ollama_backend")
-                    else "ollama"
-                )
-                badge.update(f"[bold #34d399]● Local ({model})[/]")
-            else:
-                prof = (
-                    explainer.get_active_profile()
-                    if hasattr(explainer, "get_active_profile")
-                    else None
-                )
-                name = prof.model_name if prof else "Cloud AI"
-                badge.update(f"[bold #38bdf8]● {name}[/]")
-        except Exception:
-            pass
+        """Show the selected model without inferring network availability."""
+        badge = self.query_one("#copilot_model_badge", Label)
+        tutor = getattr(self.app, "explainer", None)
+        label = "No model"
+        if tutor and hasattr(tutor, "is_active_model_local") and tutor.is_active_model_local():
+            backend = getattr(tutor, "ollama_backend", None)
+            label = f"Local · {getattr(backend, 'model_name', 'Ollama')}"
+        elif tutor and hasattr(tutor, "get_priority_chain"):
+            profiles = tutor.get_priority_chain()
+            if profiles:
+                label = f"{profiles[0].provider} · {profiles[0].model}"
+        badge.update(label)
+        badge.tooltip = label
 
     @work(exclusive=True, group="learning_scratchpad_load")
     async def _async_load_scratchpad(self) -> None:
@@ -773,43 +591,185 @@ class LearningModeScreen(Screen):
             self._scratchpad_loaded = True
             self._save_scratchpad(immediate=False)
 
+    @staticmethod
+    def _can_reach(widget: Widget | None) -> bool:
+        return bool(
+            widget is not None
+            and widget.is_mounted
+            and widget.focusable
+            and all(node.display for node in widget.ancestors_with_self)
+        )
+
+    def _ensure_visible_focus(self) -> None:
+        """Recover keyboard focus when a resize hides the current control."""
+        if not self.is_mounted or self._can_reach(self.focused):
+            return
+        if not self.query_one("#learning_layout").display:
+            self.set_focus(None)
+            return
+        for selector in (
+            "#recipe_list",
+            "#learning_entity_browser",
+            "#recipes_scroll",
+            "#raw_output_terminal",
+            "#theory_scroll",
+            "#learning_tabs Tabs",
+            "#chat_input",
+            "#learning_scratchpad_textarea",
+        ):
+            candidate = self.query_one(selector)
+            if self._can_reach(candidate):
+                candidate.focus()
+                return
+
+    def _apply_responsive_pane_layout(
+        self, screen_width: int | None = None, screen_height: int | None = None
+    ) -> None:
+        """Apply shared two-pane responsive layout to preserve >=40-col center pane."""
+        width = (
+            int(screen_width)
+            if screen_width is not None
+            else (self.size.width or self.app.size.width)
+        )
+        height = (
+            int(screen_height)
+            if screen_height is not None
+            else (self.size.height or self.app.size.height)
+        )
+        if width <= 0 or height <= 0:
+            return
+
+        too_small = width < 40 or height < 16
+        self.query_one("#learning_layout").display = not too_small
+        self.query_one("#learning_size_warning").display = too_small
+        if too_small:
+            self._ensure_visible_focus()
+            return
+
+        self.query_one("#lesson_execution_pane").display = not self._tutor_expanded
+        if self._tutor_expanded:
+            for selector in (
+                "#lesson_config_pane",
+                "#learning_sidebar_resizer",
+                "#learning_copilot_resizer",
+            ):
+                self.query_one(selector).display = False
+            tutor = self.query_one("#learning_copilot_pane")
+            tutor.remove_class("hidden_sidebar")
+            tutor.display = True
+            tutor.styles.width = "1fr"
+            self._sync_copilot_responsive_layout(width)
+            self._ensure_visible_focus()
+            return
+
+        decision = resolve_two_pane_layout(
+            width,
+            primary=PaneSpec(
+                preferred_width=self._preferred_sidebar_width,
+                min_width=20,
+                max_width=70,
+                user_visible=self._sidebar_user_visible,
+                resizer_width=1,
+            ),
+            secondary=PaneSpec(
+                preferred_width=self._preferred_copilot_width,
+                min_width=26,
+                max_width=80,
+                user_visible=self._copilot_user_visible,
+                resizer_width=1,
+            ),
+            min_center_width=40,
+            priority=self._responsive_priority,
+        )
+
+        for pane_id, handle_id, hidden_class, layout, sync in (
+            (
+                "lesson_config_pane",
+                "learning_sidebar_resizer",
+                "collapsed",
+                decision.primary,
+                self._sync_sidebar_responsive_layout,
+            ),
+            (
+                "learning_copilot_pane",
+                "learning_copilot_resizer",
+                "hidden_sidebar",
+                decision.secondary,
+                self._sync_copilot_responsive_layout,
+            ),
+        ):
+            pane = self.query_one(f"#{pane_id}")
+            handle = self.query_one(f"#{handle_id}")
+            pane.set_class(not layout.visible, hidden_class)
+            handle.set_class(not layout.visible, "hidden")
+            pane.display = handle.display = layout.visible
+            if layout.visible:
+                pane.styles.width = layout.width
+                sync(layout.width)
+
+        # When both panes fit, keep default shrink priority so Tutor collapses first.
+        if decision.primary.visible and decision.secondary.visible:
+            self._responsive_priority = "primary"
+
+        hints = self.query_one("#collapsed_pane_hints", Static)
+        parts = []
+        if width < 61:
+            parts.append("F6 Tutor  ·  Config needs 61 columns")
+        else:
+            if not decision.primary.visible:
+                parts.append("Ctrl+B Config")
+            if not decision.secondary.visible:
+                parts.append("Ctrl+I Tutor  ·  Ctrl+N Notes" if width >= 67 else "F6 Tutor")
+        hints.update("  ·  ".join(parts))
+        hints.display = bool(parts)
+        self._ensure_visible_focus()
+
+    def _ensure_copilot_visible(self) -> None:
+        """Open the Tutor/Copilot pane while honoring the responsive width budget."""
+        if self._tutor_expanded:
+            return
+        self._copilot_user_visible = True
+        self._responsive_priority = "secondary"
+        self._apply_responsive_pane_layout()
+
+    def _focus_copilot_tab(self, tab: str, control: str) -> None:
+        self._ensure_copilot_visible()
+        if (
+            not self.query_one("#learning_copilot_pane").display
+            or not self.query_one("#learning_layout").display
+        ):
+            self.notify("Press F6 for full-screen Tutor and Notes.")
+            return
+        self.query_one("#copilot_tabs", TabbedContent).active = tab
+        self.query_one(control).focus()
+
+    def action_toggle_tutor_view(self) -> None:
+        """Expand in place without changing the saved pane preferences."""
+        self._tutor_expanded = not self._tutor_expanded
+        self._apply_responsive_pane_layout()
+        if self._tutor_expanded:
+            self.action_focus_tutor()
+
     def action_focus_tutor(self) -> None:
-        """Switch copilot tab to Tutor and focus prompt on Ctrl+I."""
-        try:
-            copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
-            copilot_tabs.active = "copilot_tab_ai"
-            pane = self.query_one("#learning_copilot_pane")
-            if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                self.query_one("#learning_copilot_resizer").remove_class("hidden")
-            self.query_one("#chat_input", Input).focus()
-        except Exception:
-            pass
+        self._focus_copilot_tab("copilot_tab_ai", "#chat_input")
 
     def action_focus_notes(self) -> None:
-        """Switch copilot tab to Notes and focus editor on Ctrl+N."""
-        try:
-            copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
-            copilot_tabs.active = "copilot_tab_notes"
-            pane = self.query_one("#learning_copilot_pane")
-            if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                self.query_one("#learning_copilot_resizer").remove_class("hidden")
-            self.query_one("#learning_scratchpad_textarea", TextArea).focus()
-        except Exception:
-            pass
+        self._focus_copilot_tab("copilot_tab_notes", "#learning_scratchpad_textarea")
 
     def action_toggle_copilot(self) -> None:
-        """Toggle right copilot sidebar on Ctrl+B."""
+        """Toggle right copilot sidebar on Ctrl+Alt+B."""
+        if self._tutor_expanded:
+            self.action_toggle_tutor_view()
+            return
         try:
             pane = self.query_one("#learning_copilot_pane")
-            resizer = self.query_one("#learning_copilot_resizer")
             if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                resizer.remove_class("hidden")
+                self._ensure_copilot_visible()
             else:
-                pane.add_class("hidden_sidebar")
-                resizer.add_class("hidden")
+                self._copilot_user_visible = False
+                if self._sidebar_user_visible:
+                    self._responsive_priority = "primary"
+                self._apply_responsive_pane_layout()
         except Exception:
             pass
 
@@ -896,36 +856,12 @@ class LearningModeScreen(Screen):
             pass
 
     def _update_ai_toggle_button(self) -> None:
-        try:
-            btn = self.query_one("#toggle_ai_explanation_btn", Button)
-            status_lbl = self.query_one("#explanation_status_label", Label)
-            try:
-                pane = self.query_one("#learning_copilot_pane")
-                curr_w = int(
-                    pane.styles.width.value
-                    if pane.styles.width and pane.styles.width.value is not None
-                    else (pane.region.width or 44)
-                )
-            except Exception:
-                curr_w = 44
-
-            compact = curr_w < 36
-            if getattr(self, "ai_explanations_enabled", True):
-                btn.label = "● ON" if compact else "● AI: ON"
-                btn.remove_class("ai_toggle_off")
-                btn.add_class("ai_toggle_on")
-                status_lbl.update("")
-            else:
-                btn.label = "○ OFF" if compact else "○ AI: OFF"
-                btn.remove_class("ai_toggle_on")
-                btn.add_class("ai_toggle_off")
-                status_lbl.update(
-                    "[dim #a1a1aa]▲ AI paused[/]"
-                    if compact
-                    else "[dim #a1a1aa]▲ AI briefings paused[/]"
-                )
-        except Exception:
-            pass
+        enabled = self.ai_explanations_enabled
+        button = self.query_one("#toggle_ai_explanation_btn", Button)
+        button.set_class(enabled, "ai_toggle_on")
+        button.set_class(not enabled, "ai_toggle_off")
+        self._sync_copilot_responsive_layout()
+        self.query_one("#explanation_status_label", Label).update("" if enabled else "Paused")
 
     def action_toggle_ai_explanation(self) -> None:
         """Toggle AI explanation generation on or off."""
@@ -944,7 +880,7 @@ class LearningModeScreen(Screen):
             tabs = self.query_one("#copilot_tabs Tabs", Tabs)
             controls = Horizontal(
                 Button(
-                    "● AI: ON",
+                    "AI ON",
                     id="toggle_ai_explanation_btn",
                     classes="pane_action_btn ai_toggle_btn ai_toggle_on",
                 ),
@@ -957,11 +893,21 @@ class LearningModeScreen(Screen):
         self._restore_copilot_width()
         self._restore_ai_explanation_pref()
         self._update_model_badge()
-        self._sync_copilot_responsive_layout()
-        self._sync_sidebar_responsive_layout()
+        self._apply_responsive_pane_layout()
+        self.call_after_refresh(self._ensure_visible_focus)
         self._load_scratchpad()
-        await self.update_tool_context(force=True)
-        self._update_theory_tab()
+        if self._course_book is not None:
+            self.query_one("#checkpoint_action_bar").display = False
+            self.query_one("#sidebar_view_toggle").display = False
+            self.query_one("#launchpad_container").display = False
+            tabs = self.query_one("#learning_tabs", TabbedContent)
+            tabs.get_tab("tab_recipes").label = "Lesson"
+            tabs.hide_tab("tab_output")
+            tabs.hide_tab("tab_theory")
+            await self._show_course_lesson(self._initial_lesson_id, rebuild_list=True)
+        else:
+            await self.update_tool_context(force=True)
+            self._update_theory_tab()
 
     async def on_screen_resume(self) -> None:
         """Triggered when the screen is resumed (switched back to)."""
@@ -969,23 +915,26 @@ class LearningModeScreen(Screen):
         self._restore_copilot_width()
         self._restore_ai_explanation_pref()
         self._update_model_badge()
-        self._sync_copilot_responsive_layout()
-        self._sync_sidebar_responsive_layout()
+        self._apply_responsive_pane_layout()
+        self.call_after_refresh(self._ensure_visible_focus)
         self._load_scratchpad()
-        await self.update_tool_context(force=False)
-        self._update_theory_tab()
+        if self._course_book is None:
+            await self.update_tool_context(force=False)
+            self._update_theory_tab()
 
     def on_resize(self, event: events.Resize) -> None:
         """Handle screen resize and keep copilot and sidebar responsive."""
-        self._sync_copilot_responsive_layout()
-        self._sync_sidebar_responsive_layout()
+        self._apply_responsive_pane_layout(event.size.width, event.size.height)
 
     def on_resize_handle_resized(self, event: ResizeHandle.Resized) -> None:
         """Handle dynamic pane resizing from drag handle."""
         if event.target_id == "learning_copilot_pane":
-            self._sync_copilot_responsive_layout(event.new_size)
+            self._preferred_copilot_width = event.new_size
+            self._responsive_priority = "secondary"
         elif event.target_id == "lesson_config_pane":
-            self._sync_sidebar_responsive_layout(event.new_size)
+            self._preferred_sidebar_width = event.new_size
+            self._responsive_priority = "primary"
+        self._apply_responsive_pane_layout()
 
     async def update_tool_context(self, force: bool = False) -> None:
         """Refresh the screen content based on the selected tool."""
@@ -1041,26 +990,32 @@ class LearningModeScreen(Screen):
             )
 
         # 2. Update Header
-        self.query_one("#tool_name_header", Label).update(f"◆ {context.tool_name.upper()}")
+        self.query_one("#tool_name_header", Label).update(context.tool_name)
         self.query_one("#tool_summary_header", Static).update(context.summary)
 
         # 3. Update Recipes
         recipe_list = self.query_one("#recipe_list", ListView)
         await recipe_list.clear()
 
-        try:
-            recipes_deck = self.query_one("#recipes_scroll", RecipeDeck)
-            await recipes_deck.load_tool_context(context)
-        except Exception:
-            pass
+        cards = () if context.recipes else getattr(self.app, "study_cards", {}).get(tool_name, ())
+        entries = context.recipes or cards
+        completed_names = self.app.dashboard_service.completed_recipes(tool_name)
+        recipes_deck = self.query_one("#recipes_scroll", RecipeDeck)
+        await recipes_deck.load_tool_context(context, cards, completed_names=completed_names)
+        if entries:
+            await recipe_list.extend(
+                RecipeListItem(
+                    entry,
+                    tool_name,
+                    completed=getattr(entry, "name", "") in completed_names,
+                )
+                for entry in entries
+            )
 
-        for r in context.recipes:
-            await recipe_list.append(RecipeListItem(r, tool_name))
-
+        if entries:
+            recipe_list.index = 0
+        self.query_one("#toggle_recipes_btn", Button).label = f"RECIPES ({len(entries)})"
         try:
-            self.query_one(
-                "#toggle_recipes_btn", Button
-            ).label = f"◆ RECIPES ({len(context.recipes)})"
             await self.refresh_graph()
         except Exception:
             pass
@@ -1085,11 +1040,117 @@ class LearningModeScreen(Screen):
         else:
             self.flag_editor.set_target(target_default)
 
+        if getattr(self.app, "chooser_enabled", False):
+            self.active_recipe_idx = self.app.dashboard_service.recipe_index(
+                tool_name, context.recipes
+            )
+            if self.active_recipe_idx is not None:
+                recipe_list.index = self.active_recipe_idx
         self.flag_editor.update_preview()
         self._update_theory_tab(tool_name, self.active_recipe_idx)
 
+    async def _show_course_lesson(
+        self, lesson_id: str | None = None, *, rebuild_list: bool = False
+    ) -> None:
+        book = self._course_book
+        assert book is not None
+        lessons = book.course.lessons
+        try:
+            book.select_lesson(lesson_id or book.lesson.id)
+        except (OSError, ValueError):
+            self.notify(
+                "Could not save your reading position.", title="Courses", severity="warning"
+            )
+        lesson = book.lesson
+        index = lessons.index(lesson)
+        done = book.completed(book.provider.id, book.course.id)
+        self.query_one("#tool_name_header", Label).update(book.course.title)
+        self.query_one("#tool_summary_header", Static).update(
+            f"{book.provider.name}  ·  {len(done)} of {len(lessons)} complete"
+        )
+        if rebuild_list:
+            recipe_list = self.query_one("#recipe_list", ListView)
+            await recipe_list.clear()
+            await recipe_list.extend(
+                RecipeListItem(entry, book.course.id, completed=entry.id in done)
+                for entry in lessons
+            )
+            recipe_list.index = index
+        await self.query_one("#recipes_scroll", RecipeDeck).load_course_lesson(
+            book.provider.name,
+            book.course.title,
+            index,
+            len(lessons),
+            lesson,
+            completed=lesson.id in done,
+        )
+
+    async def on_recipe_list_toggle_complete(self, event: RecipeList.ToggleComplete) -> None:
+        item = event.item
+        if item is not event.control.highlighted_child:
+            return
+        if self._course_book is not None:
+            book = self._course_book
+            lesson = item.recipe
+            if lesson.id != book.lesson.id:
+                await self._show_course_lesson(lesson.id)
+            try:
+                done = book.toggle_complete()
+            except (OSError, ValueError):
+                self.notify("Could not save lesson completion.", title="Courses", severity="error")
+                return
+            item.set_completed(done)
+            lessons = book.course.lessons
+            completed_set = book.completed(book.provider.id, book.course.id)
+            self.query_one("#tool_summary_header", Static).update(
+                f"{book.provider.name}  ·  {len(completed_set)} of {len(lessons)} complete"
+            )
+            self.query_one("#recipes_scroll", RecipeDeck).set_recipe_completed(
+                lessons.index(lesson),
+                lesson.title,
+                done,
+                card_id="#course_lesson_card",
+            )
+            return
+        if item.tool_name != self.active_tool:
+            return
+        try:
+            done = self.app.dashboard_service.toggle_recipe_complete(
+                item.tool_name, item.recipe.name
+            )
+        except (OSError, ValueError):
+            self.notify(
+                "Could not save recipe progress. Check the data directory.", severity="error"
+            )
+            return
+        item.set_completed(done)
+        self.query_one("#recipes_scroll", RecipeDeck).set_recipe_completed(
+            event.index, item.recipe.name, done, is_study=isinstance(item.recipe, StudyCard)
+        )
+
     async def on_list_view_selected(self, event: ListView.Selected) -> None:
         if isinstance(event.item, RecipeListItem):
+            if self._course_book is not None:
+                if event.item is not event.list_view.highlighted_child:
+                    return
+                await self._show_course_lesson(event.item.recipe.id)
+                self.query_one("#learning_tabs", TabbedContent).active = "tab_recipes"
+                return
+            if isinstance(event.item.recipe, StudyCard):
+                if (
+                    event.item.tool_name != self.active_tool
+                    or event.item is not event.list_view.highlighted_child
+                ):
+                    return
+                self.query_one("#learning_tabs", TabbedContent).active = "tab_recipes"
+                deck = self.query_one("#recipes_scroll", RecipeDeck)
+                card = deck.query_one(f"#study_card_{event.list_view.index}")
+                deck.query(".study_card").remove_class("selected")
+                card.add_class("selected")
+                self.call_after_refresh(deck.scroll_to_widget, card, top=True, animate=False)
+                return
+            if self.active_tool and getattr(self.app, "chooser_enabled", False):
+                self.app.dashboard_service.remember_recipe(self.active_tool, event.item.recipe.name)
             # Pre-populate flags from recipe
             self.flag_editor.set_flags(event.item.recipe.flags)
             self.notify(
@@ -1128,10 +1189,7 @@ class LearningModeScreen(Screen):
                     try:
                         copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
                         copilot_tabs.active = "copilot_tab_ai"
-                        pane = self.query_one("#learning_copilot_pane")
-                        if "hidden_sidebar" in pane.classes:
-                            pane.remove_class("hidden_sidebar")
-                            self.query_one("#learning_copilot_resizer").remove_class("hidden")
+                        self._ensure_copilot_visible()
                     except Exception:
                         pass
                     self.query_ai_tutor(
@@ -1152,6 +1210,8 @@ class LearningModeScreen(Screen):
                 recipes = get_learning_recipes(manifest)
                 if idx < len(recipes):
                     recipe = recipes[idx]
+                    if self.active_tool and getattr(self.app, "chooser_enabled", False):
+                        self.app.dashboard_service.remember_recipe(self.active_tool, recipe.name)
                     self.flag_editor.set_flags(recipe.flags)
                     try:
                         recipe_list = self.query_one("#recipe_list", ListView)
@@ -1178,10 +1238,7 @@ class LearningModeScreen(Screen):
                 try:
                     copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
                     copilot_tabs.active = "copilot_tab_ai"
-                    pane = self.query_one("#learning_copilot_pane")
-                    if "hidden_sidebar" in pane.classes:
-                        pane.remove_class("hidden_sidebar")
-                        self.query_one("#learning_copilot_resizer").remove_class("hidden")
+                    self._ensure_copilot_visible()
                 except Exception:
                     pass
                 self.query_ai_tutor(q, user_display=f"Explain command: `{cmd_str}`")
@@ -1195,8 +1252,6 @@ class LearningModeScreen(Screen):
             self.submit_chat_question()
         elif bid == "toggle_ai_explanation_btn":
             self.action_toggle_ai_explanation()
-        elif bid == "clear_explanation_btn":
-            self.clear_explanation()
         elif bid == "clear_notes_btn":
             try:
                 self.query_one("#learning_scratchpad_textarea", TextArea).load_text("")
@@ -1210,8 +1265,6 @@ class LearningModeScreen(Screen):
             self.action_export_notes()
         elif bid == "clear_output_btn":
             self.clear_output()
-        elif bid == "copy_explanation_btn":
-            self.action_copy_explanation()
         elif bid == "copy_output_btn":
             self.action_copy_output()
         elif bid == "copy_theory_btn":
@@ -1514,7 +1567,7 @@ class LearningModeScreen(Screen):
                 self.explanation_buffer = exp_text
                 try:
                     self.query_one("#explanation_text", Static).update(
-                        render_markdown(exp_text or "*No previous explanation recorded.*")
+                        render_tutor_transcript(exp_text or "*No previous explanation recorded.*")
                     )
                 except Exception:
                     pass
@@ -1559,6 +1612,9 @@ class LearningModeScreen(Screen):
         # 1. Reset underlying engine session state and graph findings
         await self.session.reset_session()
         self.app.learning_session_id = str(self.session.session_id)
+
+        if self.active_tool and getattr(self.app, "chooser_enabled", False):
+            self.app.dashboard_service.remember_recipe(self.active_tool, None)
 
         # 2. Reset UI state variables
         self.log_buffer = []
@@ -1642,7 +1698,9 @@ class LearningModeScreen(Screen):
             self.query_one("#explanation_status_label", Label).update("")
         except Exception:
             pass
-        self.set_focus(None)
+        composer = self.query_one("#chat_input", TutorInput)
+        if self._can_reach(composer):
+            composer.focus()
         self.notify("Explanation cleared")
 
     def clear_output(self) -> None:
@@ -1652,13 +1710,12 @@ class LearningModeScreen(Screen):
         self.set_focus(None)
         self.notify("Raw output cleared")
 
-    async def on_input_submitted(self, event: Input.Submitted) -> None:
-        if event.input.id == "chat_input":
-            self.submit_chat_question()
+    def on_tutor_composer_submitted(self) -> None:
+        self.submit_chat_question()
 
     @work(exclusive=True, group="learning_chat")
     async def submit_chat_question(self) -> None:
-        chat_input = self.query_one("#chat_input", Input)
+        chat_input = self.query_one("#chat_input", TutorInput)
         raw_input = chat_input.value.strip()
         if not raw_input:
             return
@@ -1668,10 +1725,7 @@ class LearningModeScreen(Screen):
         try:
             copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
             copilot_tabs.active = "copilot_tab_ai"
-            pane = self.query_one("#learning_copilot_pane")
-            if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                self.query_one("#learning_copilot_resizer").remove_class("hidden")
+            self._ensure_copilot_visible()
         except Exception:
             pass
 
@@ -1695,21 +1749,32 @@ class LearningModeScreen(Screen):
                 self.action_copy_explanation()
                 return
             if cmd_result.action == "exit":
-                self.app.switch_screen("dashboard")
+                if self._course_book is not None:
+                    self.dismiss()
+                    return
+                target = "home" if getattr(self.app, "chooser_enabled", False) else "dashboard"
+                self.app.switch_screen(target)
                 return
             if cmd_result.action == "save_checkpoint":
+                if self._course_book is not None:
+                    return
                 await self.action_save_checkpoint()
                 return
             if cmd_result.action == "load_checkpoint":
+                if self._course_book is not None:
+                    return
                 await self.action_load_checkpoint()
                 return
             if cmd_result.action == "switch_recipes":
                 try:
                     tabs = self.query_one("#learning_tabs", TabbedContent)
                     tabs.active = "tab_recipes"
-                    self.notify("Switched to Recipes tab", title="Recipes")
+                    if self._course_book is None:
+                        self.notify("Switched to Recipes tab", title="Recipes")
                 except Exception:
                     pass
+                if self._course_book is not None:
+                    return
             elif cmd_result.action == "toggle_ai":
                 if hasattr(self.app, "settings"):
                     self.app.settings["ai_explanations_enabled"] = self.ai_explanations_enabled
@@ -1727,12 +1792,18 @@ class LearningModeScreen(Screen):
                     if self.explanation_buffer
                     else f"{cmd_result.message}\n"
                 )
-                explanation_pane.update(render_markdown(self.explanation_buffer))
+                explanation_pane.update(render_tutor_transcript(self.explanation_buffer))
                 explanation_scroll.scroll_end(animate=False)
             return
 
         # If slash command produced a generated prompt (e.g. /summary, /flags), or is standard text
         question = cmd_result.message if cmd_result else raw_input
+        if self._course_book is not None and not cmd_result:
+            lesson = self._course_book.lesson
+            question = (
+                f"Course: {self._course_book.course.title} — Lesson: {lesson.title}\n\n"
+                f"{lesson.body}\n\nLearner question: {question}"
+            )
         worker = self.query_ai_tutor(question, user_display=raw_input)
         await worker.wait()
 
@@ -1741,17 +1812,15 @@ class LearningModeScreen(Screen):
         try:
             copilot_tabs = self.query_one("#copilot_tabs", TabbedContent)
             copilot_tabs.active = "copilot_tab_ai"
-            pane = self.query_one("#learning_copilot_pane")
-            if "hidden_sidebar" in pane.classes:
-                pane.remove_class("hidden_sidebar")
-                self.query_one("#learning_copilot_resizer").remove_class("hidden")
+            self._ensure_copilot_visible()
         except Exception:
             pass
 
         explanation_pane = self.query_one("#explanation_text", Static)
         explanation_scroll = self.query_one("#explanation_scroll", VerticalScroll)
 
-        display_prompt = user_display or question
+        # Quote every line so a pasted Markdown divider stays inside this turn.
+        display_prompt = (user_display or question).replace("\n", "\n> ")
         now_ts = datetime.now().strftime("%H:%M:%S")
         card_header = f"### 💬 Question · `{now_ts}`\n> **{display_prompt}**\n\n"
         base_buffer = (
@@ -1762,9 +1831,7 @@ class LearningModeScreen(Screen):
 
         if not getattr(self, "ai_explanations_enabled", True):
             try:
-                self.query_one("#explanation_status_label", Label).update(
-                    "[#f59e0b]▲ AI Tutor is turned OFF (click AI: OFF to enable)[/]"
-                )
+                self.query_one("#explanation_status_label", Label).update("AI paused")
             except Exception:
                 pass
             self.notify(
@@ -1772,9 +1839,11 @@ class LearningModeScreen(Screen):
             )
             return
 
-        self.explanation_buffer = base_buffer + "*[AI Tutor is thinking...]*"
+        status = self.query_one("#explanation_status_label", Label)
+        status.update("Thinking…")
+        self.explanation_buffer = base_buffer
         try:
-            explanation_pane.update(render_markdown(self.explanation_buffer))
+            explanation_pane.update(render_tutor_transcript(self.explanation_buffer))
         except Exception:
             pass
         explanation_scroll.scroll_end(animate=False)
@@ -1784,11 +1853,12 @@ class LearningModeScreen(Screen):
         last_update = 0.0
         try:
             async for update in self.session.stream_tutor_response(question):
+                status.update("Writing…")
                 self.explanation_buffer = base_buffer + update.accumulated
                 now = time.time()
                 if now - last_update > 0.08:
                     try:
-                        explanation_pane.update(render_markdown(self.explanation_buffer))
+                        explanation_pane.update(render_tutor_transcript(self.explanation_buffer))
                     except asyncio.CancelledError:
                         raise
                     except Exception:
@@ -1804,8 +1874,9 @@ class LearningModeScreen(Screen):
         except asyncio.CancelledError:
             pass
         finally:
+            status.update("" if self.ai_explanations_enabled else "Paused")
             try:
-                explanation_pane.update(render_markdown(self.explanation_buffer))
+                explanation_pane.update(render_tutor_transcript(self.explanation_buffer))
             except Exception:
                 pass
             was_at_end = explanation_scroll.is_vertical_scroll_end or (
@@ -1968,7 +2039,9 @@ class LearningModeScreen(Screen):
                         self.explanation_buffer += expl_header
                         try:
                             explainer_pane.update(
-                                render_markdown(self.explanation_buffer + "\n*[Running scan...]*")
+                                render_tutor_transcript(
+                                    self.explanation_buffer + "\n*[Running scan...]*"
+                                )
                             )
                         except Exception:
                             pass
@@ -1984,7 +2057,7 @@ class LearningModeScreen(Screen):
                     output_terminal.flush()
                     await self.refresh_graph()
                     try:
-                        self.query_one("#chat_input", Input).disabled = False
+                        self.query_one("#chat_input", TutorInput).disabled = False
                         self.query_one("#ask_btn", Button).disabled = False
                     except Exception:
                         pass
@@ -2006,7 +2079,7 @@ class LearningModeScreen(Screen):
                     now = time.time()
                     if now - last_expl_update > 0.08:
                         try:
-                            explainer_pane.update(render_markdown(self.explanation_buffer))
+                            explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
                         except asyncio.CancelledError:
                             raise
                         except Exception:
@@ -2022,16 +2095,14 @@ class LearningModeScreen(Screen):
                 elif isinstance(event, BriefingCompletedEvent):
                     self.explanation_buffer = base_expl_buffer + event.full_text
                     try:
-                        explainer_pane.update(render_markdown(self.explanation_buffer))
+                        explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
                     except Exception:
                         pass
                     explainer_scroll.scroll_end(animate=False)
 
             if not getattr(self, "ai_explanations_enabled", True):
                 try:
-                    self.query_one("#explanation_status_label", Label).update(
-                        "[#f59e0b]▲ AI explanation is turned OFF — scan briefing skipped[/]"
-                    )
+                    self.query_one("#explanation_status_label", Label).update("AI paused")
                 except Exception:
                     pass
                 self.notify(
@@ -2057,64 +2128,53 @@ class LearningModeScreen(Screen):
     def action_show_shortcuts(self) -> None:
         self.app.action_show_hotkeys()
 
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if self._course_book is not None and action in (
+            "save_checkpoint",
+            "load_checkpoint",
+            "reset_session",
+            "toggle_sidebar_graph",
+        ):
+            return False
+        return super().check_action(action, parameters)
+
     def action_nav_tool_browser(self) -> None:
+        if (
+            self.query_one("#chat_input").has_focus
+            and self.query_one(TutorComposer).dismiss_suggestions()
+        ):
+            return
+        if self._tutor_expanded:
+            self.action_toggle_tutor_view()
+            return
+        if self._course_book is not None:
+            self.dismiss()
+            return
         if self.active_tool:
             self.app.learning_mode_tool = self.active_tool
         self.app.switch_screen("tool_browser")
 
     def action_toggle_sidebar(self) -> None:
+        if self._tutor_expanded:
+            self.action_toggle_tutor_view()
+            return
         sidebar = self.query_one("#lesson_config_pane")
-        resizer = None
-        try:
-            resizer = self.query_one("#learning_sidebar_resizer")
-        except Exception:
-            pass
-
-        is_collapsing = not sidebar.has_class("collapsed")
-        target_w = getattr(self, "_saved_sidebar_width", 32)
-        if not is_collapsing:
-            if hasattr(self.app, "settings"):
-                target_w = self.app.settings.get("learning_sidebar_width", target_w)
+        is_opening = sidebar.has_class("collapsed") or not sidebar.display
+        if is_opening:
+            self._sidebar_user_visible = True
+            self._responsive_priority = "primary"
         else:
-            curr_val = getattr(sidebar.styles.width, "value", None)
-            if curr_val and curr_val > 0:
-                self._saved_sidebar_width = int(curr_val)
+            self._sidebar_user_visible = False
+            if self._copilot_user_visible:
+                self._responsive_priority = "secondary"
 
-        is_animating = getattr(self.app, "animations_enabled", False)
-        if is_animating:
-            if is_collapsing:
-                curr_w = int(sidebar.region.width or target_w)
-                sidebar.styles.width = curr_w
-                if resizer:
-                    resizer.add_class("hidden")
-
-                def _on_collapse_complete() -> None:
-                    sidebar.add_class("collapsed")
-
-                sidebar.styles.animate(
-                    "width",
-                    value=0,
-                    duration=0.2,
-                    easing="in_out_cubic",
-                    on_complete=_on_collapse_complete,
-                )
-            else:
-                sidebar.remove_class("collapsed")
-                sidebar.styles.width = 0
-                if resizer:
-                    resizer.remove_class("hidden")
-                sidebar.styles.animate(
-                    "width",
-                    value=target_w,
-                    duration=0.2,
-                    easing="in_out_cubic",
-                )
-        else:
-            sidebar.set_class(is_collapsing, "collapsed")
-            sidebar.display = not is_collapsing
-            if resizer:
-                resizer.set_class(is_collapsing, "hidden")
-                resizer.display = not is_collapsing
+        self._apply_responsive_pane_layout()
+        if is_opening and sidebar.has_class("collapsed"):
+            self.notify(
+                "Terminal too narrow to show Config while keeping lesson pane >= 40 cols.",
+                title="Layout",
+                timeout=2.5,
+            )
         self.refresh(layout=True)
 
     def action_show_recipes_view(self) -> None:
@@ -2157,7 +2217,7 @@ class LearningModeScreen(Screen):
             await browser.refresh_entities(snapshot)
             node_cnt = len(snapshot.get("nodes", []))
             toggle_btn = self.query_one("#toggle_graph_btn", Button)
-            toggle_btn.label = f"◈ GRAPH ({node_cnt})"
+            toggle_btn.label = f"GRAPH ({node_cnt})"
         except Exception:
             pass
 
@@ -2205,98 +2265,18 @@ class LearningModeScreen(Screen):
             pass
 
     def action_shrink_sidebar(self) -> None:
-        try:
-            pane = self.query_one("#lesson_config_pane")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 32)
-            )
-            new_w = max(20, curr - 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            self._sync_sidebar_responsive_layout(new_w)
-            if hasattr(self.app, "settings"):
-                self.app.settings["learning_sidebar_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"learning_sidebar_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
-        except Exception:
-            pass
+        self.query_one("#learning_sidebar_resizer", ResizeHandle).step(-4)
 
     def action_expand_sidebar(self) -> None:
-        try:
-            pane = self.query_one("#lesson_config_pane")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 32)
-            )
-            new_w = min(70, curr + 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            self._sync_sidebar_responsive_layout(new_w)
-            if hasattr(self.app, "settings"):
-                self.app.settings["learning_sidebar_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"learning_sidebar_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
-        except Exception:
-            pass
+        self.query_one("#learning_sidebar_resizer", ResizeHandle).step(4)
 
     def action_shrink_copilot(self) -> None:
-        """Shrink right Copilot sidebar width smoothly."""
-        try:
-            pane = self.query_one("#learning_copilot_pane")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 44)
-            )
-            new_w = max(26, curr - 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            self._sync_copilot_responsive_layout(new_w)
-            if hasattr(self.app, "settings"):
-                self.app.settings["learning_copilot_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"learning_copilot_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
-        except Exception:
-            pass
+        if not self._tutor_expanded:
+            self.query_one("#learning_copilot_resizer", ResizeHandle).step(-4)
 
     def action_expand_copilot(self) -> None:
-        """Expand right Copilot sidebar width smoothly."""
-        try:
-            pane = self.query_one("#learning_copilot_pane")
-            curr = int(
-                pane.styles.width.value
-                if pane.styles.width and pane.styles.width.value
-                else (pane.region.width or 44)
-            )
-            new_w = min(80, curr + 4)
-            pane.add_class("-fast-stepping")
-            pane.styles.width = new_w
-            self._sync_copilot_responsive_layout(new_w)
-            if hasattr(self.app, "settings"):
-                self.app.settings["learning_copilot_width"] = new_w
-            if hasattr(self.app, "save_settings"):
-                self.app.save_settings({"learning_copilot_width": new_w})
-            try:
-                self.set_timer(0.2, lambda: pane.remove_class("-fast-stepping"))
-            except Exception:
-                pass
-        except Exception:
-            pass
+        if not self._tutor_expanded:
+            self.query_one("#learning_copilot_resizer", ResizeHandle).step(4)
 
     ORDERED_TABS = ["tab_recipes", "tab_output", "tab_theory"]
 
@@ -2304,6 +2284,8 @@ class LearningModeScreen(Screen):
         self.action_next_tab()
 
     def action_next_tab(self) -> None:
+        if self._course_book is not None:
+            return
         try:
             tabs = self.query_one("#learning_tabs", TabbedContent)
             curr = tabs.active
@@ -2317,6 +2299,8 @@ class LearningModeScreen(Screen):
             pass
 
     def action_prev_tab(self) -> None:
+        if self._course_book is not None:
+            return
         try:
             tabs = self.query_one("#learning_tabs", TabbedContent)
             curr = tabs.active

@@ -1,0 +1,23 @@
+id = "reading-backup-events"
+title = "Reading Backup Events"
+body = """
+The morning handover says “Billing is fully backed up through 03:00.”
+Check the log before you sign off. All times are UTC.
+
+Time    Job    Scope          Result      Checksum
+01:00   B41    Full           Complete    Passed
+02:00   B42    Changes only   Complete    Pending
+03:00   B43    Changes only   Partial     Passed
+
+03:01 [B43] Skipped table: invoices
+
+Which backup would you test first? What would you change in the handover?
+
+Worked Answers
+
+Start with B41. It is the only full backup with a completed checksum check.
+A test restore is still needed to see whether the data is usable.
+
+Write “Full backup verified at 01:00. The 02:00 check is pending.
+The 03:00 job skipped invoices.” The last checksum covers the files
+that arrived. It tells you nothing about the missing table."""

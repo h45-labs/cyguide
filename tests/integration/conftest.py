@@ -1,4 +1,4 @@
-"""CyGuide #41 — synthetic registered formatter and a process double only."""
+"""Isolated CLI launches and local formatter fixtures for workflow proofs."""
 
 import asyncio
 from pathlib import Path
@@ -6,6 +6,21 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from ether import Ether, EtherSettings, GatePolicy
+
+
+@pytest.fixture
+def launched_app(monkeypatch, tmp_path):
+    """Capture the app created by the normal CLI without starting a terminal."""
+    from textual.app import App
+
+    from cyguide.cli import main
+
+    monkeypatch.setenv("CYGUIDE_DATA_DIR", str(tmp_path))
+    launches = []
+    monkeypatch.setattr(App, "run", lambda app: launches.append(app))
+    assert main([]) == 0
+    (app,) = launches
+    return app
 
 
 @pytest.fixture

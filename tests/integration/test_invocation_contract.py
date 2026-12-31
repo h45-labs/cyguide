@@ -63,13 +63,10 @@ async def test_power_invocation(formatter, monkeypatch, tool):
 
     from cyguide.coordination.power_facade import PowerWorkspaceFacade
     from cyguide.ui.screens.power import PowerModeScreen
-    from cyguide.ui.widgets.power import CommandPalette
 
     context, launch = formatter
     async with context as sdk:
         facade = PowerWorkspaceFacade(sdk.store, sdk.exec_session.runner, sdk.registry)
-        monkeypatch.setattr(CommandPalette, "_async_update_git_branch", lambda self: None)
-        monkeypatch.setattr(CommandPalette, "_update_lhost_badge", lambda self: None)
 
         class PowerApp(App):
             store = sdk.store

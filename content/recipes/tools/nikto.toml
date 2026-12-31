@@ -1,0 +1,15 @@
+[[recipes]]
+name = "Standard Web Misconfiguration Audit"
+description = "Configure modern HTTP security headers in your web server or reverse proxy to reduce common browser and configuration exposures."
+
+[[recipes]]
+name = "Non-Standard Port and Admin Console Exposure"
+description = "Bind administrative web consoles to localhost or place them behind a VPN and bastion host rather than exposing them on public ports."
+
+[[recipes]]
+name = "SSL/TLS Security & Cipher Audit"
+description = "Disable legacy TLS 1.0 and TLS 1.1 protocols and require TLS 1.2 or TLS 1.3 with modern ephemeral cipher suites."
+
+[[recipes]]
+name = "Staging Artifact and Information Disclosure Review"
+description = "Audit web server directories regularly to remove leftover staging artifacts, sample pages, and test files."

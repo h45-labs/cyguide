@@ -1,5 +1,5 @@
 import time
-from typing import Any
+from typing import Any, Callable, Optional
 
 from textual import events
 from textual.app import ComposeResult
@@ -7,13 +7,21 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static
 
+from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.widgets.controls import ActionBar, ShortcutHints
+from cyguide.ui.widgets.forms import (
+    FieldValidationIssue,
+    FormErrorLabel,
+    clear_field_error,
+    focus_first_invalid,
+)
+
 SHORTCUTS_MD = """
 # CyGuide Keyboard Shortcuts & Hotkeys
 
 ## Global & Help
 * **`F1`**: Show this Keyboard Shortcuts & Hotkeys Help dialog
 * **`Ctrl+P`**: Open Command Palette (Commands, Settings, Diagnostics, Health)
-* **`Ctrl+Shift+C`**: Open In-App Configuration Panel
 * **`Ctrl+/`**: Dismiss active notification (one at a time)
 * **`Q` / `Ctrl+Q`**: Quit Application
 
@@ -23,64 +31,86 @@ SHORTCUTS_MD = """
 * **`Up` / `Down`**: Navigate matching commands
 * **`Enter` / `Right (→)`**: Execute highlighted command or open Config
 * **`Left (←)`**: Return to parent command list or dismiss modal
-* **`PageUp` / `PageDown`**: Navigate tabs in Configuration dialog (`Ollama` ↔ `Cloud AI` ↔ `Database` ↔ `Tools`)
+* **`PageUp` / `PageDown`** or **`F2`–`F5`**: Switch Configuration tabs (`Ollama` ↔ `Cloud AI` ↔ `Database` ↔ `Tools`)
 * **`Esc`**: Dismiss Command Palette
 * **Quick Commands**: `Toggle Animations`, `Tool Health`, `Config`, `Hotkeys`
 
-## Dashboard (Engagement Management)
+## Home
+* **`L` / `C` / `P`**: Learn, Courses (when available) or Practice
+* **Arrow keys / Tab**: Move between controls. Below 80 columns, move down through stacked lists.
+* **Up** from the main buttons selects the running Practice jobs indicator when available.
+* **Enter**: Resume or open the selection
+* **`Ctrl+B`**: Toggle the sidebar at 110 columns or wider
+* **`Alt+[` / `Alt+]`** or **`Ctrl+[` / `Ctrl+]`**: Shrink or expand the sidebar
+* **`S`**: Settings
+
+## Practice Dashboard
 * **`F1`**: Show Shortcuts / Help dialog
 * **`Ctrl+N`**: New Workspace
 * **`Ctrl+S`**: New Session
 * **`Ctrl+H`**: Toggle Session History (Active vs. Archived)
 * **`Ctrl+A` / `c`**: Archive / Reopen Engagement
-* **`F2`**: Rename highlighted Workspace or Session inline
+* **`F2`** edits the highlighted workspace or session in place. **Enter** saves and **Esc** cancels.
 * **`Ctrl+D`**: Toggle Delete Mode / Confirm Deletion
 * **`Ctrl+M`**: Toggle Organize (Move) Mode / Confirm Move
 * **`Space`**: Select/check item (in Delete/Organize modes)
-* **`Ctrl+B`**: Toggle Workspace Sidebar
-* **`Ctrl+L`**: Switch to Learning Mode
+* **`Ctrl+B`** toggles Workspaces. Drag its divider or use **`Ctrl+[` / `Ctrl+]`** to resize it.
 * **`Enter`**: Open highlighted Session into Power Mode
 * **`Up` / `Down`**: Navigate items in list
-* **`Esc`**: Cancel Action / Clear selection mode
+* **`Esc`**: Cancel the current action or return to Home
 * **`Q`**: Quit Application
 
-## Learning Mode Dashboard (Tool Catalog & Browser)
-* **`Up` / `Down`**: Navigate security tool list (focus starts directly in list)
-* **`Right (→)` / `Enter`**: Launch highlighted tool directly into Learning Mode session
-* **`Type directly (a-z, 0-9)`**: Instant type-to-search (automatically routes to search bar)
-* **`Esc`**: Single escape directly to Dashboard (preserves active tool highlight)
-* **`F1`**: Show Shortcuts / Help dialog
-* **`Q` / `Ctrl+Q`**: Quit Application
+## Learn catalogue
+* Type to search by tool, category, recipe or flag.
+* **`Ctrl+U`** clears the search and shows all tools.
+* **`Up` / `Down`** move through tools. **`Down`** returns from search to the list.
+* **`Ctrl+Up` / `Ctrl+Down`** jump between categories in the list.
+* **`Tab` / `Shift+Tab`** move between controls and scrollable details.
+* **`Enter` / `Right`** open the highlighted tool from the list.
+* A **✓** beside a tool means all its recipes are complete.
+* **`Esc`** returns to Home. **`Ctrl+Q`** quits.
 
-## Learning Mode (Guided Lesson Screen)
-* **`F1`**: Show Shortcuts / Help dialog
-* **`Ctrl+Left` / `Ctrl+Right`**: Cycle Workbench Tabs (*Recipes* ➔ *Raw Output* ➔ *Theory*)
-* **`Ctrl+I`**: Focus AI Copilot Tutor Tab & chat input
-* **`Ctrl+N`**: Focus Student Notes Scratchpad
+## Courses
+* Open Courses from Home with **`C`**. Search by course or provider. **`Enter`** starts or resumes a course.
+* **`Tab`** from the list browses the syllabus. Choose a lesson with **`↑/↓`** and **`Enter`**.
+* In Learning Mode, choose a lesson with **`↑/↓`** and **`Enter`**, and press **`M`** to toggle completion.
+* A **✓** beside a course means all its lessons are complete. CyGuide saves your place and marks locally.
+* **`Esc`** returns to Courses, then to Home or Learn.
+
+## Learning Mode
+* **`M`** in the Recipes list marks the highlighted recipe complete or undoes the mark. Marks survive restarts.
+* **`↑` / `↓` then `Enter`** in the Recipes list jumps to a reading. Bundled readings leave the command unchanged.
+* **`Ctrl+Left` / `Ctrl+Right`** cycles Recipes, Output and Theory. From Recipes, press **`Ctrl+Left`** for offline Theory.
+* **`Ctrl+I`** opens the Tutor prompt.
+* **`F6`**: Expand Tutor and Notes full-screen, or restore the lesson.
+* **`Enter`** sends a message. **`Ctrl+J`** inserts a line break.
+* **`/`** lists commands. Move with **`↑` / `↓`** and complete with **`Tab`**.
+* **`/copy` / `/clear`** copy or clear the conversation (**`Ctrl+C`** copies selected text). **`Esc`** closes suggestions or the expanded view first.
+* **`Ctrl+N`** opens Notes, even without a model
 * **`Ctrl+Alt+E`**: Export Student Notes to Markdown file
-* **`Ctrl+B`**: Toggle Lesson Sidebar (show / collapse)
-* **`Ctrl+Alt+B`**: Toggle AI Copilot Panel (show / collapse)
+* **`Ctrl+B`**: Toggle configuration
+* **`Ctrl+Alt+B`**: Toggle Tutor and Notes
 * **`Ctrl+[` / `Ctrl+]` (or `Alt+[` / `Alt+]`)**: Shrink / Expand Left Sidebar width
 * **`Ctrl+Alt+[` / `Ctrl+Alt+]`**: Expand / Shrink Right Copilot width
 * **`Ctrl+S` / `Ctrl+O`**: Save / Load Lab Checkpoint (.cyglab)
 * **`Ctrl+Alt+R`**: Reset Lab Session (clears active scan & notes)
 * **`Ctrl+G`**: Toggle Sidebar Graph View / Recipes View
-* **`Enter` / `▶ RUN SCAN`**: Execute configured tool command
-* **`■ STOP SCAN`**: Stop currently running tool scan
-* **`✦ ASK AI`**: Ask AI Tutor to explain active command or workflow recipe
-* **`● AI: ON / OFF`**: Toggle live automated AI explanations in copilot header
+* **`RUN` / `STOP`** starts or stops the configured command
+* **`ASK AI`** asks Tutor about the current command or workflow
+* **`AI ON / OFF`** controls questions and automatic explanations when a model is available
 * **`COPY` / `Ctrl+Y`**: Copy explanations or raw terminal output to clipboard
 * **AI Tutor Chat (`/` commands)**:
   - `/summary` — Summarize scan findings and risk profile
   - `/flags` — Explain tool flags and CLI arguments
   - `/recipes` — List workflow recipes with security best practices
-  - `/info` — Tool background, capabilities, and defense insights
+  - `/model` — Show the current model and lesson status
   - `/help` — View available tutor commands
-* **`Esc`**: Return to Tool Browser (maintains your tool highlight)
+* **`Esc`**: Return to the Learn catalogue with your search and selection
 * **`Q` / `Ctrl+Q`**: Quit Application
 
 ## Power Mode (Advanced Operator Workspace)
 * **`F1`**: Show Shortcuts / Help dialog
+* **`F3`** opens session context from the prompt. **`Esc`** returns to the draft.
 * **`Ctrl+T`**: Open New Terminal Tab
 * **`Ctrl+W`**: Close Active Terminal Tab (safely terminates running process)
 * **`Ctrl+Y`**: Copy Active Terminal Tab Log to Clipboard
@@ -105,7 +135,7 @@ SHORTCUTS_MD = """
 
 ## Entity Browser
 * **`Enter` / Click**: Select Entity Node (sets context variables)
-* **`F2`**: Rename / Set Custom Alias for Selected Entity
+* **`F2`** edits the session title from the prompt or an alias in the entity tree. **Enter** saves and **Esc** cancels.
 * **`Type in Search Box`**: Real-time filtering of hosts, ports, services, domains, and aliases
 """
 
@@ -129,10 +159,20 @@ class ConfirmationDialog(ModalScreen[bool]):
     def compose(self) -> ComposeResult:
         with Vertical(id="confirm_dialog_card"):
             yield Label(self.message, id="dialog_message")
-            with Horizontal(classes="dialog_buttons"):
+            with ActionBar(classes="dialog_buttons dialog-actions"):
                 variant = "error" if self.is_destructive else "primary"
-                yield Button(self.confirm_label, variant=variant, id="confirm")
-                yield Button(self.cancel_label, variant="default", id="cancel")
+                confirm_cls = (
+                    "action-danger action-compact"
+                    if self.is_destructive
+                    else "action-primary action-compact"
+                )
+                yield Button(self.confirm_label, variant=variant, id="confirm", classes=confirm_cls)
+                yield Button(
+                    self.cancel_label,
+                    variant="default",
+                    id="cancel",
+                    classes="action-secondary action-compact",
+                )
 
     def on_mount(self) -> None:
         def focus_default():
@@ -145,7 +185,7 @@ class ConfirmationDialog(ModalScreen[bool]):
         self.call_after_refresh(focus_default)
 
     def on_key(self, event: events.Key) -> None:
-        if event.key in ("left", "right", "up", "down"):
+        if event.key in ("up", "down"):
             event.stop()
             if self.query_one("#confirm", Button).has_focus:
                 self.query_one("#cancel", Button).focus()
@@ -171,18 +211,35 @@ class ConfirmationDialog(ModalScreen[bool]):
 class RenameDialog(ModalScreen[str]):
     """A modal dialog to rename a workspace, session, or entity."""
 
-    def __init__(self, prompt: str, initial_value: str):
+    def __init__(
+        self,
+        prompt: str,
+        initial_value: str,
+        validator: Optional[Callable[[str], Optional[str]]] = None,
+    ):
         super().__init__()
         self.prompt = prompt
         self.initial_value = initial_value
+        self.validator = validator
 
     def compose(self) -> ComposeResult:
         with Vertical(id="rename_dialog"):
             yield Label(self.prompt, id="rename_prompt")
             yield Input(value=self.initial_value, id="rename_input")
-            with Horizontal(classes="dialog_buttons"):
-                yield Button("Save", variant="primary", id="save")
-                yield Button("Cancel", variant="default", id="cancel")
+            yield FormErrorLabel("rename_input")
+            with ActionBar(classes="dialog_buttons dialog-actions"):
+                yield Button(
+                    "Save",
+                    variant="primary",
+                    id="save",
+                    classes="action-primary action-compact",
+                )
+                yield Button(
+                    "Cancel",
+                    variant="default",
+                    id="cancel",
+                    classes="action-secondary action-compact",
+                )
 
     def on_mount(self) -> None:
         def focus_input():
@@ -216,12 +273,6 @@ class RenameDialog(ModalScreen[str]):
             if event.key == "up":
                 event.stop()
                 inp.focus()
-            elif event.key in ("left", "right"):
-                event.stop()
-                if btn_save.has_focus:
-                    btn_cancel.focus()
-                else:
-                    btn_save.focus()
 
     def dismiss(self, result: Any = None) -> Any:
         if getattr(self, "_dismissed", False):
@@ -229,17 +280,29 @@ class RenameDialog(ModalScreen[str]):
         self._dismissed = True
         return super().dismiss(result)
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        val = event.value.strip()
-        if val:
-            self.dismiss(val)
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id == "rename_input":
+            clear_field_error(self, "rename_input")
+
+    def _submit_value(self) -> None:
+        inp = self.query_one("#rename_input", Input)
+        val = inp.value.strip()
+        if self.validator is not None:
+            err = self.validator(val)
         else:
-            self.dismiss(None)
+            err = None if val else "Name cannot be empty. Enter a name or press Esc to cancel."
+        if err:
+            focus_first_invalid(self, [FieldValidationIssue("rename_input", err)])
+            return
+        clear_field_error(self, "rename_input")
+        self.dismiss(val)
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        self._submit_value()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "save":
-            val = self.query_one("#rename_input", Input).value.strip()
-            self.dismiss(val if val else None)
+            self._submit_value()
         else:
             self.dismiss(None)
 
@@ -278,10 +341,18 @@ class ShortcutsDialog(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="shortcuts_dialog"):
+            with Horizontal(id="shortcuts_header_row"):
+                yield Label(build_wordmark("  /  Help"), id="shortcuts_header_title", markup=False)
+                yield ShortcutHints("[Esc] Close", "[Up/Down] Scroll", id="shortcuts_nav_hint")
             with VerticalScroll(id="shortcuts_scroll"):
                 yield Static(get_rich_shortcuts(), id="shortcuts_content")
-            with Horizontal(classes="dialog_buttons"):
-                yield Button("Close", variant="primary", id="close_shortcuts")
+            with ActionBar(classes="dialog_buttons dialog-actions"):
+                yield Button(
+                    "Close",
+                    variant="primary",
+                    id="close_shortcuts",
+                    classes="action-primary action-compact",
+                )
 
     def on_mount(self) -> None:
         self._mounted_at = time.monotonic()

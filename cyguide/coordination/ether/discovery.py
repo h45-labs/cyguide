@@ -40,7 +40,9 @@ def _search_terms(manifest: Manifest) -> Iterator[str]:
         yield flag.get("explanation", "")
 
 
-def learning_tools(registry: ToolRegistry, query: str) -> Iterator[tuple[str, Manifest]]:
+def learning_tools(
+    registry: ToolRegistry, query: str, *, extra_matches: frozenset[str] = frozenset()
+) -> Iterator[tuple[str, Manifest]]:
     """Include tools without a curriculum unless explicitly excluded by mode."""
     query = query.lower()
     for name in registry.list_tools():
@@ -51,7 +53,11 @@ def learning_tools(registry: ToolRegistry, query: str) -> Iterator[tuple[str, Ma
         modes = getattr(manifest, "modes", None)
         if modes is not None and not modes.get("learning"):
             continue
-        if query in name.lower() or any(query in term.lower() for term in _search_terms(manifest)):
+        if (
+            (name in extra_matches and not get_learning_recipes(manifest))
+            or query in name.lower()
+            or any(query in term.lower() for term in _search_terms(manifest))
+        ):
             yield name, manifest
 
 

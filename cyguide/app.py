@@ -20,12 +20,16 @@ from textual.command import (
 from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.system_commands import SystemCommandsProvider
-from textual.widgets import Button, LoadingIndicator
+from textual.widgets import Button, Label, LoadingIndicator
 
 from cyguide.common import is_placeholder_key
+from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.widgets.controls import ShortcutHints
 
 if TYPE_CHECKING:
+    from cyguide.coordination.dashboard import HomeItem
     from cyguide.pedagogy.courses import CourseSource
+    from cyguide.pedagogy.study import StudyCard
 
 
 # Replace default emoji search icon with clean terminal glyph
@@ -105,6 +109,18 @@ class CyGuideCommandPalette(CommandPalette):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="--container"):
+            with Horizontal(id="palette_header_row"):
+                yield Label(
+                    build_wordmark("  /  Command Palette"),
+                    id="palette_header_title",
+                    markup=False,
+                )
+                yield ShortcutHints(
+                    "[Esc] Close",
+                    "[Up/Down] Select",
+                    "[Right] Open",
+                    id="palette_nav_hint",
+                )
             with Horizontal(id="--input"):
                 yield SearchIcon()
                 yield CyGuideCommandInput(placeholder=self._placeholder, select_on_focus=False)
@@ -112,6 +128,12 @@ class CyGuideCommandPalette(CommandPalette):
                     yield Button("\u25b6")
             with Vertical(id="--results"):
                 yield CommandList()
+                yield Label(
+                    "No matching commands. Press Esc to close or clear your search.",
+                    id="palette_empty_label",
+                    classes="hidden",
+                    markup=False,
+                )
                 yield LoadingIndicator()
 
     def _refresh_command_list(
@@ -120,6 +142,16 @@ class CyGuideCommandPalette(CommandPalette):
         super()._refresh_command_list(
             command_list, commands, clear_current
         )  # codeguard: ignore[PRIVATE_STATE_LEAK,PRIVATE_STATE_LEAK_REGEX]
+        try:
+            empty_label = self.query_one("#palette_empty_label", Label)
+            cmd_input = self.query_one(CyGuideCommandInput)
+            has_query = bool(cmd_input.value.strip())
+            empty_label.set_class(
+                not (has_query and command_list.option_count == 0),
+                "hidden",
+            )
+        except Exception:
+            pass
         last = getattr(self.app, "last_palette_highlight", None)
         if last is not None and command_list.option_count > 0:
             if isinstance(last, int) and 0 <= last < command_list.option_count:
@@ -183,7 +215,7 @@ import subprocess
 from typing import Any, Dict, List, Optional
 
 from cyguide.common.preferences import PreferencesStore
-from cyguide.coordination.ether.discovery import load_registry, tool_names
+from cyguide.coordination.ether.discovery import load_registry
 from cyguide.coordination.ether.execution import local_caller
 from cyguide.coordination.ether.persistence import initialized_store, learning_sandbox
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
@@ -228,6 +260,12 @@ def _load_config_modal() -> Any:
     return ConfigModal()
 
 
+def _load_home() -> Any:
+    from cyguide.ui.screens.learner_home import HomeScreen
+
+    return HomeScreen()
+
+
 class CyGuideApp(App):
     """The central orchestrator for the CyGuide TUI."""
 
@@ -249,6 +287,7 @@ class CyGuideApp(App):
     # Register screens so they can be switched by name.
     # Non-initial screens and dashboard are loaded on demand.
     SCREENS = {
+        "home": _load_home,
         "dashboard": _load_dashboard,
         "tool_browser": _load_tool_browser,
         "learning_mode": _load_learning_mode,
@@ -266,6 +305,8 @@ class CyGuideApp(App):
         ollama_model: str = "gemma",
         tools_dir: Optional[str] = None,
         course_source: "CourseSource | None" = None,
+        chooser_enabled: bool = False,
+        study_cards: "dict[str, tuple[StudyCard, ...]] | None" = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -276,6 +317,8 @@ class CyGuideApp(App):
         self.ollama_model = ollama_model
         self.tools_dir = tools_dir
         self._course_source = course_source
+        self.study_cards = study_cards or {}
+        self.chooser_enabled = chooser_enabled
         self.selected_session_id: Optional[str] = None
         self.selected_workspace_id: Optional[str] = None
         self.user_env: Dict[str, str] = os.environ.copy()
@@ -285,6 +328,7 @@ class CyGuideApp(App):
 
         self.console.push_theme(CYGUIDE_MARKDOWN_THEME)
         self._cached_tool_health: Dict[str, Dict[str, Any]] = {}
+        self._home_refresh_needed: bool = False
         self.navigating_sub_palette: bool = False
         self.last_palette_highlight: Optional[Any] = None
         self._last_f1_time: float = 0.0
@@ -627,7 +671,7 @@ class CyGuideApp(App):
         self.check_and_update_tool_health()
 
     async def on_mount(self) -> None:
-        """Initialize the app with core components and the dashboard."""
+        """Initialize the core components and open the requested start screen."""
         self.user_shell = self.detect_user_shell()
         self.user_env = os.environ.copy()
         self._async_load_shell_env()
@@ -666,6 +710,7 @@ class CyGuideApp(App):
 
         self.learning_session = LearningSession(
             course_source=self._course_source,
+            course_progress_dir=None if self.db_path == ":memory:" else self.data_dir,
             store=self.store,
             registry=self.registry,
             execution=self.power_facade.execution,
@@ -676,14 +721,15 @@ class CyGuideApp(App):
         )
 
         # 2. Setup UI
-        self.push_screen("dashboard")
+        self._configure_dashboard()
+        self.push_screen("home" if self.chooser_enabled else "dashboard")
         from cyguide.common.logging import record_breadcrumb
 
         record_breadcrumb(
             "workbench",
             "Workbench UI mounted and ready",
             db=str(self.db_path),
-            tools_count=len(tool_names(self.registry)),
+            tools_checked=len(getattr(self, "_cached_tool_health", {}) or {}),
         )
         if not self.animations_enabled:
             self.add_class("no-animations")
@@ -706,12 +752,60 @@ class CyGuideApp(App):
         record_breadcrumb("navigation", f"Pushing screen: {screen_name}")
         return super().push_screen(screen, callback=callback)
 
+    def _configure_dashboard(self) -> None:
+        from cyguide.coordination.dashboard import DashboardService
+
+        self.dashboard_service = DashboardService(
+            self.registry,
+            self.workspaces,
+            lambda: self.settings,
+            self.save_settings,
+            progress_dir=None if self.db_path == ":memory:" else self.data_dir,
+        )
+        if self.chooser_enabled:
+            self.power_facade.on_job_status_change(self._home_job_changed)
+
+    def _home_job_changed(self, job: Any) -> None:
+        home = self.get_screen("home")
+        if self.screen is home:
+            home.call_later(home.update_running_indicator)
+
+    async def resume_home_item(self, item: "HomeItem", *, jobs: bool = False) -> bool:
+        service = self.dashboard_service
+        resolved = await service.resolve(item)
+        if (
+            not resolved
+            or service is not self.dashboard_service
+            or self.screen is not self.get_screen("home")
+        ):
+            return False
+        if item.kind == "Learn":
+            self.learning_mode_tool = resolved
+            self.switch_screen("learning_mode")
+        else:
+            self.selected_workspace_id = resolved
+            self.selected_session_id = item.key
+            self.get_screen("power_mode").focus_jobs_on_resume = jobs
+            self.switch_screen("power_mode")
+        return True
+
+    def open_recipe_category(self, category: str) -> None:
+        browser = self.get_screen("tool_browser")
+        browser.initial_category = category
+        self.switch_screen("tool_browser")
+
     def switch_screen(self, screen: Any) -> Any:
         from cyguide.common.logging import record_breadcrumb
 
         screen_name = screen if isinstance(screen, str) else screen.__class__.__name__
         record_breadcrumb("navigation", f"Switching screen: {screen_name}")
-        return super().switch_screen(screen)
+        result = super().switch_screen(screen)
+        if self.chooser_enabled:
+            if screen == "learning_mode" and self.learning_mode_tool:
+                self.dashboard_service.record("Learn", self.learning_mode_tool)
+            elif screen == "power_mode" and self.selected_session_id:
+                self.dashboard_service.record("Practice", self.selected_session_id)
+        return result
 
     def reload_explainer(self) -> None:
         """Setup or reload explanation backend based on current settings and environment."""
@@ -753,6 +847,7 @@ class CyGuideApp(App):
         self.registry = load_registry(self.tools_dir)
         if hasattr(self, "power_facade") and self.power_facade is not None:
             self.power_facade.replace_registry(self.registry)
+            self._configure_dashboard()
         if hasattr(self, "learning_session") and self.learning_session is not None:
             self.learning_session.replace_registry(self.registry)
         self._async_refresh_tool_health_cache()
@@ -847,6 +942,7 @@ class CyGuideApp(App):
                 self.registry,
                 power.execution,
                 course_source=self._course_source,
+                course_progress_dir=None if new_db_path == ":memory:" else self.data_dir,
                 explainer=self.explainer,
                 session_id=UUID(session),
                 workspace_id=UUID(workspace),
@@ -863,9 +959,12 @@ class CyGuideApp(App):
         self.learning_ws_id, self.learning_session_id = workspace, session
         self.learning_session = learning
         self.power_facade, self.executor = power, power.executor
+        old_power.remove_job_status_change(self._home_job_changed)
         self.workspace_repo = self.workspaces = power.workspaces
+        self._configure_dashboard()
         self.selected_session_id = self.selected_workspace_id = None
         self.save_settings({"db_path": new_db_path})
+        self.mark_home_refresh_needed()
         await old_power.shutdown()
         await old_power.executor.shutdown()
         await old_store.close()
@@ -947,9 +1046,20 @@ class CyGuideApp(App):
         )
         self.reload_explainer()
         self.reload_registry()
+        self.mark_home_refresh_needed()
         self.notify(
             "Configuration reset to CLI defaults (API keys preserved)", title="Config Reset"
         )
+
+    def mark_home_refresh_needed(self) -> None:
+        """Mark the Home screen as needing a data refresh on next resume."""
+        self._home_refresh_needed = True
+
+    def consume_home_refresh_needed(self) -> bool:
+        """Return whether the Home screen needs a data refresh and clear the flag."""
+        needed = self._home_refresh_needed
+        self._home_refresh_needed = False
+        return needed
 
     def record_shortcuts_toggle(self, timestamp: Optional[float] = None) -> None:
         """Record the timestamp when the shortcuts modal was opened or dismissed for debounce."""

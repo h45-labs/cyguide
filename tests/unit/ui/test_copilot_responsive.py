@@ -3,7 +3,7 @@
 import pytest
 from rich.console import Console
 from textual.app import App
-from textual.widgets import Button, Input, Label
+from textual.widgets import Button, Label, TextArea
 
 from cyguide.ui.compat import setup_textual_compat
 from cyguide.ui.screens.learning import LearningModeScreen
@@ -70,48 +70,42 @@ async def test_copilot_responsive_breakpoints():
         # 1. Compact mode (< 36 cols, e.g. 28)
         screen._sync_copilot_responsive_layout(28)
         assert screen.query_one("#copilot_tab_controls") is not None
-        assert screen.query_one("#copilot_model_badge", Label).styles.display == "none"
+        assert screen.query_one("#copilot_model_badge", Label).display
         assert screen.query_one("#toggle_ai_explanation_btn", Button).label == "● ON"
-        assert screen.query_one("#copy_explanation_btn", Button).label == "⎘"
-        assert screen.query_one("#clear_explanation_btn", Button).label == "⌫"
         assert screen.query_one("#copy_notes_btn", Button).label == "⎘"
         assert screen.query_one("#export_notes_btn", Button).label == "⤓"
         assert screen.query_one("#clear_notes_btn", Button).label == "⌫"
-        assert screen.query_one("#ask_btn", Button).label == "▶"
-        assert screen.query_one("#chat_input", Input).placeholder == "Ask AI..."
+        assert screen.query_one("#ask_btn", Button).label == "Send"
+        assert screen.query_one("#chat_input", TextArea).placeholder == "Ask or type /"
 
         # 2. Standard mode (36-49 cols, e.g. 44)
         screen._sync_copilot_responsive_layout(44)
-        assert screen.query_one("#copilot_model_badge", Label).styles.display == "block"
-        assert screen.query_one("#toggle_ai_explanation_btn", Button).label == "● AI: ON"
-        assert screen.query_one("#copy_explanation_btn", Button).label == "COPY"
-        assert screen.query_one("#clear_explanation_btn", Button).label == "CLEAR"
+        assert screen.query_one("#copilot_model_badge", Label).display
+        assert screen.query_one("#toggle_ai_explanation_btn", Button).label == "AI ON"
         assert screen.query_one("#copy_notes_btn", Button).label == "COPY"
         assert screen.query_one("#export_notes_btn", Button).label == "EXPORT"
         assert screen.query_one("#clear_notes_btn", Button).label == "CLEAR"
-        assert screen.query_one("#ask_btn", Button).label == "ASK"
-        assert "Ask AI tutor or / for help" in screen.query_one("#chat_input", Input).placeholder
+        assert screen.query_one("#ask_btn", Button).label == "Send"
+        assert "Ask Tutor or /" in screen.query_one("#chat_input", TextArea).placeholder
 
         # 3. Wide mode (>= 50 cols, e.g. 60)
         screen._sync_copilot_responsive_layout(60)
-        assert screen.query_one("#copilot_model_badge", Label).styles.display == "block"
-        assert screen.query_one("#toggle_ai_explanation_btn", Button).label == "● AI: ON"
-        assert screen.query_one("#copy_explanation_btn", Button).label == "COPY"
-        assert screen.query_one("#clear_explanation_btn", Button).label == "CLEAR"
-        assert screen.query_one("#ask_btn", Button).label == "ASK"
-        assert "commands" in screen.query_one("#chat_input", Input).placeholder
+        assert screen.query_one("#copilot_model_badge", Label).display
+        assert screen.query_one("#toggle_ai_explanation_btn", Button).label == "AI ON"
+        assert screen.query_one("#ask_btn", Button).label == "Send"
+        assert "commands" in screen.query_one("#chat_input", TextArea).placeholder
 
-        # 4. Left sidebar responsive breakpoints (< 26 vs >= 26)
+        # 4. Left sidebar responsive breakpoints (< 28 vs >= 28)
         screen._sync_sidebar_responsive_layout(22)
-        assert screen.query_one("#save_checkpoint_btn", Button).label == "⤓"
-        assert screen.query_one("#load_checkpoint_btn", Button).label == "⤒"
-        assert screen.query_one("#sidebar_ask_btn", Button).label == "✦ ASK"
+        assert screen.query_one("#save_checkpoint_btn", Button).label == "^S"
+        assert screen.query_one("#load_checkpoint_btn", Button).label == "^O"
+        assert screen.query_one("#sidebar_ask_btn", Button).label == "ASK"
         assert screen.query_one("#run_btn", Button).label == "▶"
 
         screen._sync_sidebar_responsive_layout(32)
-        assert screen.query_one("#save_checkpoint_btn", Button).label == "⤓ SAVE"
-        assert screen.query_one("#load_checkpoint_btn", Button).label == "⤒ LOAD"
-        assert screen.query_one("#sidebar_ask_btn", Button).label == "✦ ASK AI"
+        assert screen.query_one("#save_checkpoint_btn", Button).label == "SAVE"
+        assert screen.query_one("#load_checkpoint_btn", Button).label == "LOAD"
+        assert screen.query_one("#sidebar_ask_btn", Button).label == "ASK AI"
         assert screen.query_one("#run_btn", Button).label == "▶ RUN"
 
         # 5. Theory copy action

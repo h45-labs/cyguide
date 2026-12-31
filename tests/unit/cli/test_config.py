@@ -611,12 +611,13 @@ async def test_config_modal_test_cloud_api_non_blocking_worker(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_power_palette_async_git_branch():
-    """Verify CommandPalette initializes git branch asynchronously without blocking construction."""
+async def test_power_palette_non_blocking_init():
+    """Verify CommandPalette initializes without git-branch or IP/interface badges."""
     from cyguide.ui.widgets.power import CommandPalette
 
     palette = CommandPalette()
-    assert palette.branch == ""
+    assert palette.resolved_vars == {}
+    assert not hasattr(palette, "branch")
 
 
 @pytest.mark.asyncio

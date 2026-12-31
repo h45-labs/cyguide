@@ -221,5 +221,284 @@ async def test_reset_starts_a_new_reading_position():
     )
     book = await session.open_courses()
     book.select_provider("beta")
+    book.select_lesson("read")
+    book.toggle_complete()
     await session.reset_session()
-    assert (await session.open_courses()).provider.id == "alpha"
+    fresh = await session.open_courses()
+    assert fresh.provider.id == "alpha"
+    assert fresh.position("beta", "intro") is None
+    assert fresh.completed("beta", "intro") == frozenset()
+
+
+def test_position_and_completion_are_isolated_per_provider_course_and_book():
+    providers = make_providers("alpha", "beta")
+    book = CourseBook(providers)
+
+    assert book.position("alpha", "intro") is None
+    assert book.position("alpha", "advanced") is None
+    assert book.position("beta", "intro") is None
+    assert book.completed("alpha", "intro") == frozenset()
+
+    book.select_lesson("read")
+    assert book.position("alpha", "intro") == book.lesson
+    assert book.position("alpha", "advanced") is None
+
+    assert book.toggle_complete() is True
+    assert book.completed("alpha", "intro") == frozenset({"read"})
+    assert book.completed("alpha", "advanced") == frozenset()
+    assert book.completed("beta", "intro") == frozenset()
+
+    book.select_lesson("try")
+    assert book.toggle_complete() is True
+    assert book.completed("alpha", "intro") == frozenset({"read", "try"})
+
+    assert book.toggle_complete() is False
+    assert book.completed("alpha", "intro") == frozenset({"read"})
+
+    other = CourseBook(providers)
+    assert other.position("alpha", "intro") is None
+    assert other.completed("alpha", "intro") == frozenset()
+
+    for invalid in (("missing", "intro"), ("alpha", "missing")):
+        with pytest.raises(ValueError):
+            book.position(*invalid)
+        with pytest.raises(ValueError):
+            book.completed(*invalid)
+
+
+@pytest.mark.asyncio
+async def test_course_reader_registers_position_and_toggles_completion():
+    from textual.app import App
+    from textual.widgets import Label, ListView, Static
+
+    from cyguide.ui.screens.learning import LearningModeScreen
+
+    book = CourseBook(make_providers("alpha", "beta"))
+
+    class ReaderApp(App[None]):
+        def on_mount(self) -> None:
+            self.push_screen(LearningModeScreen(course_book=book))
+
+    app = ReaderApp()
+    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.pause()
+        screen = app.screen
+        assert isinstance(screen, LearningModeScreen)
+
+        # Opening the reader registers the current course position via select_lesson.
+        assert book.position("alpha", "intro") is not None
+        assert book.position("alpha", "intro").id == "read"
+        assert book.position("alpha", "advanced") is None
+        assert book.position("beta", "intro") is None
+
+        recipe_list = screen.query_one("#recipe_list", ListView)
+        assert recipe_list.has_focus and recipe_list.index == 0
+        assert "0 of 2 complete" in str(screen.query_one("#tool_summary_header", Static).render())
+        assert "✓" not in str(
+            screen.query_one("#course_lesson_card .recipe_card_title", Label).render()
+        )
+
+        # M key marks complete and updates the sidebar row, header, and lesson card.
+        await pilot.press("m")
+        assert book.completed("alpha", "intro") == frozenset({"read"})
+        assert "1 of 2 complete" in str(screen.query_one("#tool_summary_header", Static).render())
+        assert "✓" in str(recipe_list.highlighted_child.query_one(".recipe_name", Label).render())
+        assert "✓" in str(
+            screen.query_one("#course_lesson_card .recipe_card_title", Label).render()
+        )
+
+        # Navigating to next lesson updates reading position and clears the card mark for the new lesson.
+        await pilot.press("down", "enter")
+        assert book.position("alpha", "intro").id == "try"
+        assert "✓" not in str(
+            screen.query_one("#course_lesson_card .recipe_card_title", Label).render()
+        )
+
+        # M marks the second lesson complete too.
+        await pilot.press("m")
+        assert book.completed("alpha", "intro") == frozenset({"read", "try"})
+        assert "2 of 2 complete" in str(screen.query_one("#tool_summary_header", Static).render())
+
+        # Navigating back preserves completion state and allows undoing with M.
+        await pilot.press("up", "enter")
+        assert book.position("alpha", "intro").id == "read"
+        assert "✓" in str(
+            screen.query_one("#course_lesson_card .recipe_card_title", Label).render()
+        )
+
+        await pilot.press("m")
+        assert book.completed("alpha", "intro") == frozenset({"try"})
+        assert "1 of 2 complete" in str(screen.query_one("#tool_summary_header", Static).render())
+        assert "✓" not in str(
+            screen.query_one("#course_lesson_card .recipe_card_title", Label).render()
+        )
+
+
+def test_course_progress_persists_positions_and_completion_across_restarts(tmp_path):
+    providers = make_providers("alpha", "beta")
+    progress_dir = tmp_path / "state"
+
+    first = CourseBook(providers, progress_dir=progress_dir)
+    first.select_lesson("try")
+    assert first.toggle_complete() is True
+    first.select_provider("beta")
+    first.select_course("advanced")
+    first.select_lesson("read")
+    assert first.toggle_complete() is True
+
+    progress_file = progress_dir / "course-progress.json"
+    assert progress_file.exists()
+    assert progress_dir.stat().st_mode & 0o777 == 0o700
+    assert progress_file.stat().st_mode & 0o777 == 0o600
+
+    restarted = CourseBook(providers, progress_dir=progress_dir)
+    assert restarted.position("alpha", "intro").id == "try"
+    assert restarted.completed("alpha", "intro") == frozenset({"try"})
+    assert restarted.position("alpha", "advanced") is None
+    assert restarted.completed("alpha", "advanced") == frozenset()
+    assert restarted.position("beta", "advanced").id == "read"
+    assert restarted.completed("beta", "advanced") == frozenset({"read"})
+
+    restarted.select_provider("beta")
+    restarted.select_course("advanced")
+    assert restarted.lesson.id == "read"
+    assert restarted.toggle_complete() is False
+
+    third = CourseBook(providers, progress_dir=progress_dir)
+    assert third.completed("beta", "advanced") == frozenset()
+    assert third.completed("alpha", "intro") == frozenset({"try"})
+
+
+def test_course_progress_filters_stale_ids_on_restore(tmp_path):
+    import json
+
+    progress_file = tmp_path / "course-progress.json"
+    progress_file.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "positions": {
+                    "alpha": {"intro": "stale-lesson", "removed-course": "read"},
+                    "removed-provider": {"intro": "read"},
+                },
+                "completed": {
+                    "alpha": {
+                        "intro": ["read", "stale-lesson"],
+                        "removed-course": ["read"],
+                    },
+                    "removed-provider": {"intro": ["read"]},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    book = CourseBook(make_providers("alpha"), progress_dir=tmp_path)
+    assert book.position("alpha", "intro") is None
+    assert book.completed("alpha", "intro") == frozenset({"read"})
+
+
+@pytest.mark.parametrize(
+    "raw", ["invalid json", "{}", '{"version": 2, "positions": {}, "completed": {}}']
+)
+def test_corrupted_course_progress_does_not_clobber_or_falsely_complete(tmp_path, raw):
+    progress_file = tmp_path / "course-progress.json"
+    progress_file.write_text(raw, encoding="utf-8")
+
+    book = CourseBook(make_providers("alpha"), progress_dir=tmp_path)
+    assert book.position("alpha", "intro") is None
+    assert book.completed("alpha", "intro") == frozenset()
+
+    with pytest.raises(ValueError):
+        book.select_lesson("try")
+    assert book.lesson.id == "try"
+    assert progress_file.read_text(encoding="utf-8") == raw
+
+    with pytest.raises(ValueError):
+        book.toggle_complete()
+    assert book.completed("alpha", "intro") == frozenset()
+    assert progress_file.read_text(encoding="utf-8") == raw
+
+
+def test_save_failure_propagates_and_avoids_false_completion(tmp_path, monkeypatch):
+    book = CourseBook(make_providers("alpha"), progress_dir=tmp_path)
+
+    def fail_write(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("cyguide.pedagogy.courses.write_private_json", fail_write)
+
+    with pytest.raises(OSError, match="disk full"):
+        book.select_lesson("try")
+    assert book.lesson.id == "try"
+
+    with pytest.raises(OSError, match="disk full"):
+        book.toggle_complete()
+    assert book.completed("alpha", "intro") == frozenset()
+
+
+@pytest.mark.asyncio
+async def test_learning_session_persists_course_progress_and_keeps_in_memory_isolated(tmp_path):
+    source = StubCourseSource()
+    first = LearningSession(
+        store=None,
+        registry=None,
+        execution=None,
+        course_source=source,
+        course_progress_dir=tmp_path,
+    )
+    first_book = await first.open_courses()
+    first_book.select_provider("beta")
+    first_book.select_lesson("read")
+    first_book.toggle_complete()
+
+    second = LearningSession(
+        store=None,
+        registry=None,
+        execution=None,
+        course_source=source,
+        course_progress_dir=tmp_path,
+    )
+    second_book = await second.open_courses()
+    assert second_book.position("beta", "intro").id == "read"
+    assert second_book.completed("beta", "intro") == frozenset({"read"})
+
+    in_memory = LearningSession(
+        store=None,
+        registry=None,
+        execution=None,
+        course_source=source,
+    )
+    mem_book = await in_memory.open_courses()
+    assert mem_book.position("beta", "intro") is None
+    assert mem_book.completed("beta", "intro") == frozenset()
+
+
+@pytest.mark.asyncio
+async def test_app_wires_course_progress_dir_on_startup_and_db_switch(tmp_path):
+    from cyguide.app import CyGuideApp
+
+    source = StubCourseSource()
+    memory_app = CyGuideApp(
+        db_path=":memory:",
+        data_dir=str(tmp_path),
+        course_source=source,
+    )
+    async with memory_app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        mem_book = await memory_app.learning_session.open_courses()
+        mem_book.select_lesson("try")
+        mem_book.toggle_complete()
+        assert not (tmp_path / "course-progress.json").exists()
+
+        db_file = str(tmp_path / "switched.db")
+        await memory_app.switch_database(db_file)
+        file_book = await memory_app.learning_session.open_courses()
+        file_book.select_lesson("try")
+        file_book.toggle_complete()
+        assert (tmp_path / "course-progress.json").exists()
+
+        await memory_app.switch_database(":memory:")
+        back_to_mem = await memory_app.learning_session.open_courses()
+        assert back_to_mem.position("alpha", "intro") is None
+        assert back_to_mem.completed("alpha", "intro") == frozenset()

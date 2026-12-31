@@ -10,6 +10,8 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, ListItem, ListView
 
 from cyguide.pedagogy.learning import LearningSession
+from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.widgets.controls import ActionBar, ShortcutHints
 
 
 class SaveCheckpointModal(ModalScreen[Optional[str]]):
@@ -46,14 +48,18 @@ class SaveCheckpointModal(ModalScreen[Optional[str]]):
     def compose(self) -> ComposeResult:
         with Vertical(id="checkpoint_modal_card", classes="checkpoint_save_card"):
             with Horizontal(id="checkpoint_modal_header"):
-                yield Label("◆ SAVE LAB CHECKPOINT", id="checkpoint_modal_title")
-                yield Label("Esc: Cancel", id="checkpoint_modal_hint")
+                yield Label(
+                    build_wordmark("  /  Save Checkpoint"),
+                    id="checkpoint_modal_title",
+                    markup=False,
+                )
+                yield ShortcutHints("[Esc] Cancel", id="checkpoint_modal_hint")
 
             target_display = self.target if self.target else "Universal Target"
             badge_text = (
-                f"◆ LAB ({len(self.tools_used)} TOOLS)"
+                f"LAB ({len(self.tools_used)} TOOLS)"
                 if len(self.tools_used) > 1
-                else (f"◆ {self.tools_used[0].upper()}" if self.tools_used else "◆ LAB")
+                else (self.tools_used[0].upper() if self.tools_used else "LAB")
             )
             with Horizontal(id="checkpoint_modal_meta_row"):
                 yield Label(
@@ -76,23 +82,33 @@ class SaveCheckpointModal(ModalScreen[Optional[str]]):
                         f"Findings: [bold #34d399]{self.findings_count}[/bold #34d399]",
                         id="checkpoint_modal_meta_findings",
                     )
-                yield Label("🔒 0o600 Private", classes="checkpoint_sec_badge")
+                yield Label("0o600 Private", classes="checkpoint_sec_badge", markup=False)
 
             yield Label(
                 "Serializes terminal stdout, multi-tool graph findings, AI tutor dialogue, and lab notes into a universal .cyglab archive.",
                 id="checkpoint_modal_desc",
+                markup=False,
             )
 
-            yield Label("Checkpoint File Name:", classes="checkpoint_input_label")
+            yield Label("Checkpoint File Name:", classes="checkpoint_input_label", markup=False)
             yield Input(
                 value=self.default_name,
                 placeholder="e.g. nmap_lab_portscan",
                 id="checkpoint_name_input",
             )
 
-            with Horizontal(classes="dialog_buttons"):
-                yield Button("Cancel [Esc]", id="checkpoint_cancel_btn")
-                yield Button("💾 Save Checkpoint", variant="primary", id="checkpoint_confirm_btn")
+            with ActionBar(classes="dialog_buttons dialog-actions"):
+                yield Button(
+                    "Cancel",
+                    id="checkpoint_cancel_btn",
+                    classes="action-secondary action-compact",
+                )
+                yield Button(
+                    "Save Checkpoint",
+                    variant="primary",
+                    id="checkpoint_confirm_btn",
+                    classes="action-primary action-compact",
+                )
 
     def on_mount(self) -> None:
         def focus_input():
@@ -157,13 +173,19 @@ class LoadCheckpointModal(ModalScreen[Optional[str]]):
             return [
                 ListItem(
                     Vertical(
-                        Label("📂 No Saved Checkpoints", classes="checkpoint_empty_title"),
                         Label(
-                            f"No .cyglab archives found in {self.checkpoints_dir}\nUse 'Save Lab' (^s) in Learning Mode to snapshot your session.",
+                            "No Saved Checkpoints",
+                            classes="checkpoint_empty_title",
+                            markup=False,
+                        ),
+                        Label(
+                            f"No .cyglab archives found in {self.checkpoints_dir}\nUse Ctrl+S in Learning Mode to snapshot your session.",
                             classes="checkpoint_empty_label",
+                            markup=False,
                         ),
                         classes="checkpoint_empty_container",
-                    )
+                    ),
+                    disabled=True,
                 )
             ]
 
@@ -208,10 +230,10 @@ class LoadCheckpointModal(ModalScreen[Optional[str]]):
 
             row_widgets = [
                 Horizontal(
-                    Label(f"◆ {tool_badge_text}", classes="checkpoint_tool_badge", markup=False),
-                    Label(f"{item['filename']}", classes="checkpoint_filename"),
-                    Label(size_str, classes="checkpoint_filesize"),
-                    Label(saved_time, classes="checkpoint_filedate"),
+                    Label(tool_badge_text, classes="checkpoint_tool_badge", markup=False),
+                    Label(f"{item['filename']}", classes="checkpoint_filename", markup=False),
+                    Label(size_str, classes="checkpoint_filesize", markup=False),
+                    Label(saved_time, classes="checkpoint_filedate", markup=False),
                     classes="checkpoint_item_row1",
                 ),
                 Label(meta_line, classes="checkpoint_item_meta"),
@@ -234,31 +256,45 @@ class LoadCheckpointModal(ModalScreen[Optional[str]]):
     def compose(self) -> ComposeResult:
         with Vertical(id="checkpoint_modal_card", classes="checkpoint_load_card"):
             with Horizontal(id="checkpoint_modal_header"):
-                yield Label("◆ LOAD LAB CHECKPOINT", id="checkpoint_modal_title")
-                yield Label("Esc: Cancel", id="checkpoint_modal_hint")
+                yield Label(
+                    build_wordmark("  /  Load Checkpoint"),
+                    id="checkpoint_modal_title",
+                    markup=False,
+                )
+                yield ShortcutHints("[Esc] Cancel", "[Enter] Load", id="checkpoint_modal_hint")
 
             yield Label(
                 "Select a saved checkpoint to restore terminal stdout, graph findings, AI tutor dialogue, and lab notes.",
                 id="checkpoint_modal_desc",
+                markup=False,
             )
 
             with Horizontal(id="checkpoint_list_subbar"):
                 yield Label(
                     f"Saved Checkpoints ({len(self.checkpoints)})",
                     classes="checkpoint_subheading",
+                    markup=False,
                 )
-                yield Label(
-                    "↑/↓: Navigate • Enter: Load",
-                    classes="checkpoint_nav_hint",
+                yield ShortcutHints(
+                    "[Up/Down] Navigate",
+                    "[Enter] Load",
+                    id="checkpoint_list_nav_hint",
                 )
 
             with Vertical(id="checkpoint_list_container"):
                 yield ListView(*self._build_list_items(), id="checkpoint_list_view")
 
-            with Horizontal(classes="dialog_buttons"):
-                yield Button("Cancel [Esc]", id="checkpoint_load_cancel_btn")
+            with ActionBar(classes="dialog_buttons dialog-actions"):
                 yield Button(
-                    "📂 Load Selected", variant="primary", id="checkpoint_load_confirm_btn"
+                    "Cancel",
+                    id="checkpoint_load_cancel_btn",
+                    classes="action-secondary action-compact",
+                )
+                yield Button(
+                    "Load Selected",
+                    variant="primary",
+                    id="checkpoint_load_confirm_btn",
+                    classes="action-primary action-compact",
                 )
 
     def on_mount(self) -> None:

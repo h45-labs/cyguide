@@ -2,7 +2,7 @@
 
 Use Learning Mode to explore a tool and Power Mode for independent practice. This manual follows the development checkout with Ether. Released packages and container images may differ. Check `cyg --version` and `cyg --help` on your system.
 
-The [classroom guide](ACADEMIC_LAB_GUIDE.md) uses only personal features available in the checkout.
+You can learn and practise without an account or AI subscription. The [classroom guide](ACADEMIC_LAB_GUIDE.md) uses the same personal features.
 
 ## 0. Installation & Setup
 
@@ -22,6 +22,23 @@ source .venv/bin/activate
 cyg --help
 cyg doctor
 ```
+
+### Personal Home
+
+Run `uv run cyg` from the checkout or `cyg` after installation. On first launch, press **Enter** to explore the tool catalogue. **Explore Tools** groups learning tools by category. Select a category to filter the catalogue, or choose **Browse all**. Home shows registered learning tools, active workspaces and active Practice sessions on one line. On narrow screens, WS means workspaces. A dash means a source was unavailable.
+
+On later launches, **Resume** opens the latest available tool or active Practice session. Home skips tools that have been removed and sessions that have been archived. Press **Enter** to resume, or choose **Learn**, **Courses** or **Practice** to start somewhere else.
+
+Use **Tab** and **Shift+Tab** to move between controls. From **Explore Tools**, press **Right** to reach **Recent Sessions**. Below 80 columns the lists stack, so move down past **Browse all** instead. Returning from Settings or Help restores your place. If a session disappears, Home selects a nearby entry.
+
+When Practice jobs are queued or running, press **Up** from the main buttons and **Enter** to open the job queue in the most recently used session with active jobs.
+
+**Recent Sessions** shows up to five entries. Choose **View all sessions** for older work. Home saves tool names, selected recipe names, session IDs, opening times and sidebar visibility in your local preferences. Older practice sessions use their creation time. Resuming never reruns a command.
+
+- Press **L** for Learn, **C** for Courses when available, or **P** for Practice. **Esc** backs up one screen at a time.
+- Use **Tab** between controls and the arrow keys inside lists. Press **Enter** on a category to filter the catalogue or on a recent session to reopen it.
+- Press **S** for Settings, **F1** for Help or **Q** to quit. At 110 columns or wider, **Ctrl+B** toggles the sidebar.
+- Drag the divider or use **Alt+[** and **Alt+]** to shrink or expand the sidebar by four columns per keypress. **Ctrl+[** and **Ctrl+]** also work in terminals that distinguish these keys. Home remembers its own width and temporarily narrows the sidebar to keep both panes visible.
 
 ### Container
 
@@ -60,7 +77,14 @@ export CYGUIDE_API_MODEL="gpt-4o"
 
 ## 1. Getting Started & The Dashboard
 
-When you launch CyGuide (`cyg`), you enter the **Dashboard Engagement Hub**. The dashboard organizes your investigations into a two-tier hierarchy: **Workspaces** (Projects/Engagements) and **Sessions** (Specific targets or sub-tasks).
+In this development checkout, `cyg` opens Home. Click a button, press **L** or **P**, or select with the arrow keys or Tab and press Enter. Press **Q** on Home to quit.
+
+- **Learn** opens the tool catalogue. Select a tool to explore its recipes.
+- **Practice** opens the workspace dashboard. Select a session to enter Power Mode.
+
+**Esc** closes a dialog or cancels an edit first. From a lesson or session it returns to the corresponding dashboard. From either dashboard it returns to Home.
+
+The dashboard organizes your investigations into a two-tier hierarchy: **Workspaces** (Projects/Engagements) and **Sessions** (Specific targets or sub-tasks).
 
 ```text
 ┌─────────────────────────┬─────────────────────────────────────────────────┐
@@ -81,12 +105,17 @@ When you launch CyGuide (`cyg`), you enter the **Dashboard Engagement Hub**. The
 </p>
 
 ### Workspace & Session Management
+
+Drag the right edge of Workspaces or press **Ctrl+[** and **Ctrl+]** to resize it. **Ctrl+B** hides or restores the sidebar. CyGuide remembers your preferred width and limits it when space is tight.
+
+Select a session to see its active jobs and closed tabs. **Discovered Entities** shows the session total and a count for each category. The figures in the workspace header cover all sessions in the workspace.
+
 * **Create a Workspace (`Ctrl+N`)**: Prompts for a unique workspace name to isolate an engagement.
 * **Create a Session (`Ctrl+S`)**: Creates an investigation session within the highlighted workspace.
 * **Launch Power Mode (`Enter`)**: Opens the advanced multi-tab operator workbench for the selected session.
-* **Inline Renaming (`F2`)**: Renames the selected workspace or session directly on the dashboard. Names are validated case-insensitively for uniqueness.
+* **Inline Renaming (`F2`)**: Edit the highlighted workspace or session directly in its row. The cursor starts at the end of the name. Press **Enter** to save or **Esc** to cancel. Names must be unique regardless of case.
 * **Organize Sessions (`Ctrl+M`)**: Moves sessions between workspaces without losing graph nodes or execution history.
-* **Forensic Archiving (`Ctrl+A`)**: Marks a session as archived (`CLOSED`), enforcing read-only protections against accidental scans while preserving historical data.
+* **Forensic Archiving (`C` or `Ctrl+A`)**: Marks a session as archived (`CLOSED`), enforcing read-only protections against accidental scans while preserving historical data.
 * **Delete Cascade (`Ctrl+D`)**: Enters Delete Mode. Selecting items with `Space` and pressing `Ctrl+D` safely cascades deletions through SQLite while terminating running background processes.
 
 ---
@@ -131,6 +160,8 @@ Targets
 Pressing `Ctrl+N` toggles a docked Markdown notes editor. Notes are auto-saved to `~/.cyguide/scratchpad.md` (with private `0o600` permissions), giving you an immediate place for credential notes and investigation thoughts.
 
 ### Smart Command Prompt
+The prompt shows the active mode. Press **F3** at the prompt to inspect session variables. Press **Esc** or **F3** to return to your draft. Local network details and the working directory stay out of this view.
+
 The prompt supports dual execution modes:
 * **Tool Mode (`>`)**: Parsed through CyGuide's adapter framework. Findings are normalized into the entity graph.
 * **Raw Shell Mode (`!`)**: Executes arbitrary terminal commands directly through the system shell.
@@ -150,24 +181,44 @@ Review the target and all arguments before running a tool. Ether applies support
 
 ## 3. Learning Mode for guided practice
 
-Press `Ctrl+L` from the Dashboard to switch to Learning Mode.
+Choose **Learn** on Home. From the Practice dashboard, press **Esc** first.
+
+The Learn dashboard lists tools by category on the left. Select one to see a short summary, availability and numbered recipes on the right. Choose **Open tool** to enter Learning Mode. In a lesson, use **Ctrl+Left** and **Ctrl+Right** to switch between Recipes, Output and Theory.
+
+At 80 columns, the lesson opens with configuration visible and Tutor tucked away. Press **Ctrl+Alt+B** to show Tutor or **Ctrl+B** to show configuration. **Ctrl+I** opens the Tutor prompt and **Ctrl+N** opens Notes. Widen the terminal to restore your preferred pane widths. Panes you explicitly closed stay closed.
 
 <p align="center">
   <img src="../../assets/learning_mode.png" alt="CyGuide Guided Learning Mode" width="100%">
 </p>
 
 ### 1. Tool Browser
-Browse registered Ether security adapters (ordered by canonical curriculum categories—`Network Reconnaissance`, `Web Enumeration`, `Vulnerability Assessment`—plus any additional discovered Ether or custom tools):
-* Type to filter tools by name, category, or capability.
-* Inspect tool recipes, supported inputs, and emitted finding types.
-* Press `Enter` or `Right` (`→`) on any tool to enter its interactive Lesson Screen.
+Use a terminal at least 80 columns wide and 24 rows high. If you shrink the terminal, resize it to continue or press **Esc** to go back.
+
+* Type to search by tool name, category, summary, recipe or flag. Press **Down** to move from search to the results. **Ctrl+U** clears the filter.
+* Use **Up** and **Down** to select a tool. **Ctrl+Up** and **Ctrl+Down** jump between categories in the filtered list.
+* Press **Tab** to inspect the overview and available recipes. Use **Shift+Tab** to move back.
+* Press **Enter** or **Right** in the list to open the selected tool without running a command. **Esc** returns from the lesson to the same search and selection. Leave the catalogue with **Esc** to start a fresh search next time.
+* With the Recipes list focused, press **M** to mark the highlighted recipe complete or undo the mark. A **✓** appears beside completed recipes in Learn and Learning Mode. When you finish every recipe, the Learn sidebar shows a green **✓** beside the tool. CyGuide saves marks by tool and recipe name in `recipe-progress.json` in your data directory. Marking a recipe never runs it.
+* For read-only guidance, try searching for **Domain Registrar**, open **whois**, then use **↑/↓** and **Enter** in the Recipes sidebar to jump to a card. Reading a card leaves the command preview unchanged.
+* When a course source is available, open **Courses** with **C** from Home. Search by course or provider. Use **↑/↓** to preview a syllabus and **Enter** to start or resume. To choose a specific lesson, press **Tab** from the course list, move with **↑/↓** and press **Enter**.
+* In the reader, **←/→** changes lessons, **↑/↓** scrolls and **End** jumps to the bottom. Press **M** to mark the current lesson complete or undo the mark. Moving between lessons never marks them complete. CyGuide saves your last lesson and completion marks in `course-progress.json` in your data directory. Reopen a course to resume that lesson.
+* A green **✓** beside a course means you marked every lesson complete. Undo a lesson or recipe with **M** to remove the corresponding sidebar checkmark. In-memory runs keep progress only until exit.
+* **Esc** returns from the reader to Courses. Press **Esc** again to return to the screen you opened Courses from. The bundled backup and recovery exercises work offline without running any tools.
+* With a [course source](../developer/ARCHITECTURE.md#local-courses) that offers more material, press **C** to change courses or **P** to change providers.
 
 <p align="center">
   <img src="../../assets/learning_mode_tools.png" alt="CyGuide Learning Mode Tool Selection" width="100%">
 </p>
 
 ### 2. Interactive Lesson Screen
-* **Recipe Deck (`RecipeDeck`)**: Choose from curriculum-grade pre-configured recipes (e.g. "Pingless Service Scan", "Full Version & Service Detection") with instant flag loading and targeted flag breakdown queries (`? ASK`).
+
+Press **Ctrl+I** to write a Tutor question. **F6** gives Tutor the full workspace and restores the lesson when pressed again. Your draft stays in place. The label below your draft shows the configured model and provider.
+
+Use **Ctrl+J** for a new line and **Enter** to send. Type **/** to see commands, use **↑/↓** to choose one and press **Tab** to complete it. Try **/help** without a model. Use **/copy**, **/clear**, or **Ctrl+C** on selected text to copy or clear the conversation. **Esc** dismisses the command menu or expanded view before returning to the catalogue.
+
+If a tool has no recipes, press **Ctrl+Left** from Recipes to read Theory. You can read and take notes offline. **No model** means Tutor has no model configured. **AI ON** enables questions and automatic explanations when a model is available.
+
+* **Recipes** lists the current tool’s guidance. Bundled cards are read-only. Only workflow presets supplied by a tool can fill the command editor.
 * **Target & Flag Editor (`FlagEditor`)**: Interactively customize flags, wordlists, and target parameters with live macro substitution (`{target}`, `{url}`, `{domain}`, `{wordlist:...}`).
 * **Pre-flight Dependency & Parameter Verification (`PreflightVerifier` / `PreflightModal`)**:
   * Prior to spawning processes, CyGuide validates prerequisite binary presence on system `$PATH`, verifies wordlist files and macro expansions, resolves target variables, and enforces safety bounds (blocking prohibited privilege escalation like `sudo` in Learning Mode and link-local cloud metadata SSRF targets).
@@ -182,25 +233,25 @@ Browse registered Ether security adapters (ordered by canonical curriculum categ
 * **AI Tutor Chat**: Use the interactive chat prompt at the bottom right (`Ctrl+I` to focus) to ask specific questions about output lines, protocols, or commands. Supports slash commands:
   * `/help` (or `/?`): List all available tutor commands.
   * `/model` (or `/show`): Inspect currently active LLM backend profile and tool context.
-  * `/recipes`: View all curriculum recipes for the active tool.
+  * `/recipes`: View workflow presets supplied by the active tool. Bundled reading cards appear in the Recipes tab.
   * `/summary` (or `/findings`): Request an on-demand educational summary of the current session.
   * `/flags`: Break down the currently active command flags.
   * `/ai [on|off]`: Toggle automated AI briefings on scan completion.
   * `/save` / `/load`: Save or load a `.cyglab` checkpoint.
   * `/copy`: Copy explanation text to the clipboard.
   * `/clear`: Clear the explanation pane.
-  * `/bye` (or `/exit`, `/quit`): Return to the Dashboard.
+  * `/bye` (or `/exit`, `/quit`): Return to Home.
 
 ### 3. Universal Multi-Tool Lab Sessions & Checkpoints (`.cyglab`)
 Learning Mode operates as a unified investigation across multiple security tools, rather than isolating each tool into separate silos:
 * **Tool Switching & Config Caching**: When switching tools (e.g., from `nmap` port discovery to `gobuster` web enumeration or `nikto`), CyGuide automatically caches your custom flags, target, and recipe index in `session.tool_configs`. Returning to a previously configured tool instantly restores your parameters.
 * **Unified Graph & Notes**:
-  * **Entity Knowledge Graph (`Ctrl+G` / `◈ GRAPH`)**: Discovered security findings across all tools (hosts, open ports, endpoints, vulnerabilities) accumulate into a single shared graph. Toggle between Curriculum Recipes and the live Entity Browser at any time.
-  * **Lab Notes & Markdown Export**: Student notes in the right Copilot `✎ NOTES` tab (`Ctrl+N` to focus) persist across all tool switches. Press `Ctrl+Alt+E` or click **`EXPORT`** (`⤓` in compact width) in the Notes toolbar to export notes into a standalone Markdown report (`exports/notes_*.md`).
+  * **Entity Knowledge Graph (`Ctrl+G` / `GRAPH`)**: Discovered security findings across all tools (hosts, open ports, endpoints, vulnerabilities) accumulate into a single shared graph. Toggle between Curriculum Recipes and the live Entity Browser at any time.
+  * **Lab Notes & Markdown Export**: Student notes in the right Copilot `Notes` tab (`Ctrl+N` to focus) persist across all tool switches. Press `Ctrl+Alt+E` or click **`EXPORT`** (`⤓` in compact width) in the Notes toolbar to export notes into a standalone Markdown report (`exports/notes_*.md`).
 * **Lab Checkpoints (`Ctrl+S` / `Ctrl+O`)**:
-  * **Save Lab Checkpoint (`Ctrl+S` / `⤓ SAVE`)**: Serializes terminal stdout, all multi-tool graph entities, AI tutor dialogue, student notes, and per-tool configurations into a private `0o600` SQLite `.cyglab` archive (defaults to `lab_{target}_{timestamp}.cyglab`). Badged with `◆ LAB SESSION` or `◆ MULTI-TOOL (N TOOLS)`.
-  * **Load Lab Checkpoint (`Ctrl+O` / `⤒ LOAD`)**: Opens the checkpoint browser showing target, tools used (`nmap, gobuster`), discovered findings count, log entries count, and notes preview. Restores the entire multi-tool environment seamlessly.
-  * **Reset Lab Session (`Ctrl+Alt+R` / `↻ RESET`)**: Resets all terminal output, entity graphs, AI discussions, and notes back to pristine lab state after a confirmation dialog.
+  * **Save Lab Checkpoint (`Ctrl+S` / `SAVE`)**: Serializes terminal stdout, all multi-tool graph entities, AI tutor dialogue, student notes, and per-tool configurations into a private `0o600` SQLite `.cyglab` archive (defaults to `lab_{target}_{timestamp}.cyglab`). Badged with `◆ LAB SESSION` or `◆ MULTI-TOOL (N TOOLS)`.
+  * **Load Lab Checkpoint (`Ctrl+O` / `LOAD`)**: Opens the checkpoint browser showing target, tools used (`nmap, gobuster`), discovered findings count, log entries count, and notes preview. Restores the entire multi-tool environment seamlessly.
+  * **Reset Lab Session (`Ctrl+Alt+R` / `RESET`)**: Resets all terminal output, entity graphs, AI discussions, and notes back to pristine lab state after a confirmation dialog.
 
 ---
 
@@ -212,8 +263,10 @@ Press `Ctrl+P` from anywhere in CyGuide to open the Command Palette.
   <img src="../../assets/command_pallete.png" alt="CyGuide Command Palette" width="100%">
 </p>
 
-### Configuration Modal (`Ctrl+P` → `Config`)
-Open the Command Palette (`Ctrl+P`) and select **Config** to access the multi-tab settings panel (`F2`–`F5` or `PageUp`/`PageDown` to switch tabs) for local models, cloud API providers, databases, and plugins:
+### Configuration Modal (`S` on Home or `Ctrl+P` → `Config`)
+Press **S** on Home or open the Command Palette (`Ctrl+P`) and select **Config** to access the multi-tab settings panel (`F2`–`F5` or `PageUp`/`PageDown` to switch tabs) for local models, cloud API providers, databases, and plugins. Personal preferences (AI settings, sidebar widths, `home_opened`, `home_recipes`, `home_sidebar_width`, and `home_sidebar_hidden`) are persisted to `~/.cyguide/settings.json` (or under `--data-dir`):
+
+Use **Tab** to reach the footer and **Left** or **Right** to move between actions. **Save & Apply** takes you to the first invalid field and keeps your edits in place. Correct the highlighted fields and save again.
 
 #### 1. Local LLM (Ollama)
 Enable/disable local inference, set model names (e.g., `llama3`, `gemma`), configure custom endpoints, and run live connection checks:
@@ -367,7 +420,7 @@ cyg workspace delete "Acme Corp Pentest" --force
 ```
 
 ### Security Tool Ecosystem Inspection (`cyg tool`)
-Discover installed security tools, check PATH availability, and review curriculum recipes:
+Discover installed security tools, check PATH availability, and review tool-supplied workflow presets:
 ```bash
 # List discovered tools, versions, and install status
 cyg tool list
@@ -378,7 +431,7 @@ cyg tool check
 # Check if a specific binary is installed
 cyg tool check nmap
 
-# Display tool schema capabilities and curriculum recipes
+# Display tool schema capabilities and workflow presets
 cyg tool info nmap
 ```
 
@@ -419,7 +472,7 @@ The [benchmark report](../benchmarks/README.md) explains how to reproduce the sy
 | `F1` | Open Keyboard Shortcuts Help Dialog (per-screen) |
 | `Ctrl+P` | Open Command Palette (Commands, Config, Tool Health, Hotkeys) |
 | `Ctrl+/` | Dismiss active notification toast (one at a time) |
-| `Q` or `Ctrl+Q` | Quit CyGuide (from Dashboard, Tool Browser, or Lesson Screen) |
+| `Ctrl+Q` | Quit CyGuide, including while searching in Learn |
 
 ### Command Palette & Configuration Modal (`Ctrl+P`)
 | Shortcut | Action |
@@ -442,43 +495,51 @@ The [benchmark report](../benchmarks/README.md) explains how to reproduce the sy
 | `Ctrl+A` / `c` | Toggle Archive / Reopen for highlighted Workspace or Session |
 | `F2` | Rename highlighted Workspace or Session inline |
 | `Ctrl+B` | Toggle left Workspace navigation sidebar |
-| `Ctrl+L` | Switch to Learning Mode |
 | `Ctrl+D` | Toggle Delete Mode / Confirm deletion |
 | `Ctrl+M` | Toggle Organize (Move) Mode / Confirm Move |
 | `Space` | Toggle item selection in Delete and Organize modes |
-| `Escape` | Cancel Delete or Organize mode |
+| `Escape` | Cancel Delete or Organize mode, otherwise return to Home |
 | `Enter` | Launch Power Mode for highlighted Session |
 | `Up` / `Down` | Navigate list items |
 
 ### Learning Mode Dashboard (Tool Catalog)
 | Shortcut | Action |
 | :--- | :--- |
-| `Up` / `Down` | Navigate security tool list (focus starts directly in list) |
+| `Up` / `Down` | Select a tool |
+| `Ctrl+Up` / `Ctrl+Down` | Jump to the previous or next category in the list |
+| `Ctrl+U` | Clear the catalogue search |
+| `Tab` in the course list | Browse lessons in the syllabus |
+| `M` in Learning Mode | Mark the highlighted recipe or lesson complete, or undo completion |
+| `Tab` / `Shift+Tab` | Move between search, results, details and actions |
 | `Right` (`→`) or `Enter` | Launch highlighted tool directly into Learning Mode |
-| `Type directly (a-z, 0-9)` | Instant type-to-search (automatically routes to search bar) |
-| `Escape` | Single return directly to Dashboard (preserves active tool highlight) |
+| `Type directly` | Instant type-to-search (automatically routes to search bar) |
+| `Escape` | Return to Home (preserves active tool highlight) |
 | `F1` | Open Keyboard Shortcuts Help Dialog |
 | `Ctrl+Q` | Quit CyGuide |
 
 ### Learning Mode (Guided Lesson Screen)
 | Shortcut | Action |
 | :--- | :--- |
-| `Ctrl+Left` / `Ctrl+Right` | Cycle center workbench tabs (`Recipes` ↔ `Raw Output` ↔ `Theory & Deep Dive`) |
-| `Ctrl+I` | Focus AI Copilot Tutor tab & chat input |
-| `Ctrl+N` | Focus Student Notes tab (`✎ NOTES`) |
+| `M` in the Recipes list | Mark the highlighted recipe complete or undo the mark |
+| `Ctrl+Left` / `Ctrl+Right` | Cycle center workbench tabs (`Recipes` ↔ `Output` ↔ `Theory`) |
+| `Ctrl+I` | Open Tutor and focus the prompt |
+| `Ctrl+J` | Insert a new line in the Tutor prompt |
+| `Ctrl+N` | Open Notes and focus the editor |
+| `F6` | Expand Tutor and Notes full-screen, or restore the lesson |
 | `Ctrl+Alt+E` | Export Student Notes to Markdown (`exports/notes_*.md`) |
-| `Ctrl+S` / `⤓ SAVE` | Save universal lab checkpoint (`.cyglab` SQLite archive) |
-| `Ctrl+O` / `⤒ LOAD` | Load saved laboratory checkpoint |
+| `Ctrl+S` / `SAVE` | Save universal lab checkpoint (`.cyglab` SQLite archive) |
+| `Ctrl+O` / `LOAD` | Load saved laboratory checkpoint |
 | `Ctrl+Alt+R` / `↻` | Reset laboratory session (confirmation dialog) |
 | `Ctrl+G` | Toggle between Curriculum Recipes and Discovered Entity Knowledge Graph |
 | `Ctrl+B` | Toggle left lesson configuration sidebar |
 | `Ctrl+Alt+B` | Toggle right AI Copilot pane |
 | `Ctrl+[` / `Ctrl+]` (or `Alt+[` / `Alt+]`) | Shrink / expand left sidebar width |
 | `Ctrl+Alt+[` / `Ctrl+Alt+]` | Expand / shrink right AI Copilot width |
-| `Enter` / `▶ RUN` | Execute configured tool command |
+| `Enter` in Recipes | Jump to a bundled reading or select a workflow preset |
+| `▶ RUN` | Execute configured tool command |
 | `■ STOP` | Stop currently running tool scan |
-| `✦ ASK AI` | Ask AI Tutor to explain active command or workflow recipe |
-| `● AI: ON / ○ AI: OFF` | Toggle automated live streaming AI explanations |
+| `ASK AI` | Ask AI Tutor to explain active command or workflow recipe |
+| `AI ON / AI OFF` | Enable or pause Tutor questions and automatic explanations |
 | `COPY` / `Ctrl+Y` | Copy explanations to clipboard (`Ctrl+C` copies mouse selection) |
 | `/summary`, `/flags`, `/recipes`, `/help` | AI Tutor slash commands in bottom dock |
 | `Escape` | Return to Tool Browser (preserves active tool highlight) |
@@ -502,8 +563,9 @@ The [benchmark report](../benchmarks/README.md) explains how to reproduce the sy
 | `Ctrl+N` | Toggle persistent Markdown Scratchpad |
 | `Ctrl+G` | Toggle Global Entity Graph (Session-scoped vs Workspace-wide) |
 | `Ctrl+E` | Export session findings (SQLite DB archive & Markdown report) |
+| `F3` | Open or close session context from the prompt |
 | `Ctrl+L` | Toggle Raw Shell Lock mode |
-| `F2` | Rename / set custom alias for selected Entity |
+| `F2` | Edit the session title from the prompt or the highlighted entity alias in the tree. Enter saves and Esc cancels. |
 | `Escape` | Exit Power Mode and return to Dashboard |
 
 ### Command Prompt & Interaction Shortcuts

@@ -637,6 +637,9 @@ async def test_session_overview_hierarchy_and_formatting(tmp_path):
         assert dashboard.query_one(".session_graph_card") is not None
         assert dashboard.query_one(".entity_empty_notice") is not None
 
+        total = dashboard.query_one("#session_graph_total_badge")
+        assert str(total.render()) == "0 total"
+
         # 2. Add findings and verify formatted entity rows without truncation
         await app.store.upsert_finding(sess_id, NetworkHost.create(ip="192.168.1.50"))
         await app.store.upsert_finding(
@@ -659,6 +662,11 @@ async def test_session_overview_hierarchy_and_formatting(tmp_path):
         netblock_idx = next(i for i, l in enumerate(labels) if "Netblocks" in l)
         services_idx = next(i for i, l in enumerate(labels) if "Services" in l)
         assert hosts_idx < netblock_idx < services_idx
+        assert dashboard.query_one("#session_graph_total_badge") is total
+        assert str(total.render()) == "3 total"
+        counts = dashboard.query(".entity_stat_badge")
+        assert [str(count.render()) for count in counts] == ["1", "1", "1"]
+        assert len({count.region.right for count in counts}) == 1
 
         # 3. Verify enter session button switches to power mode
         enter_btn = dashboard.query_one(".enter_session_btn")
@@ -678,11 +686,14 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
 
     from textual.widgets import Static
 
+    active_background = "#24242B"  # bg-active in DESIGN.md
     db_path = str(tmp_path / f"test_highlight_{uuid.uuid4().hex}.db")
     app = CyGuideApp(db_path=db_path)
     async with app.run_test(size=(120, 45)) as pilot:
         dashboard = app.get_screen("dashboard")
-        ws1 = await app.workspaces.create_workspace("Workspace One")
+        # Populate the default project too. Workspace order can vary within one second.
+        (default_workspace,) = await app.workspaces.list_workspaces("ACTIVE")
+        ws1 = default_workspace["id"]
         await app.workspaces.create_session(ws1, "Session 1.1")
         await app.workspaces.create_session(ws1, "Session 1.2")
 
@@ -747,15 +758,16 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
         assert sess_list.has_focus is True
         assert sess_list.index == 0
         # When focused, session list SHOULD have the gray highlight pill
-        assert sess_list.children[0].styles.background.hex == "#282E3A"
-        # Workspace list should remain highlighted
-        assert ws_list.children[ws_list.index].styles.background.hex == "#282E3A"
+        assert sess_list.children[0].styles.background.hex == active_background
+        # The workspace pointer remains visible without a second focus highlight.
+        assert ws_list.children[ws_list.index].styles.background.a == 0
+        assert "▸" in str(ws_list.children[ws_list.index].query_one(Static).render())
 
         # 3. Move down to session 2
         await pilot.press("down")
         await pilot.pause(0.1)
         assert sess_list.index == 1
-        assert sess_list.children[1].styles.background.hex == "#282E3A"
+        assert sess_list.children[1].styles.background.hex == active_background
 
         # 4. Move back out to workspaces via left arrow
         await pilot.press("left")
@@ -779,7 +791,7 @@ async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_
         await settle()
         assert sess_list.has_focus is True
         assert sess_list.index == 0
-        assert sess_list.children[0].styles.background.hex == "#282E3A"
+        assert sess_list.children[0].styles.background.hex == active_background
         await pilot.pause(0.1)
 
 

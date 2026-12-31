@@ -7,6 +7,7 @@ Inherits the Workspace Baseline ([`~/workspace/AGENTS.md`](file:///home/harsh/wo
 - **Migration handoff.** Check [#47](https://github.com/h45-labs/cyguide/issues/47) and cross-repository blockers in [#40](https://github.com/h45-labs/cyguide/issues/40). Report the next upstream prerequisite alongside independent local work. A candidate can be tested before the migration merges.
 - **Issue work:** Use the [roadmap](docs/developer/ROADMAP.md) for scope. Link integrated evidence on completion and keep the roadmap issue current.
 - **Disclosed Knowledge Pointers:**
+  - For terminal UI changes, follow [DESIGN.md](DESIGN.md), the [implementation standards](docs/developer/ui/README.md) and the [verification checklist](docs/developer/ui/verification.md). Apply them to changed controls immediately. Record remaining gaps by screen.
   - *For UI virtualization, Textual workers, and CSS dialect rules:* read `.agents/knowledge/ui.md`.
   - *For SSRF, prompt-injection tags, and subprocess scrubbing:* read `.agents/knowledge/security.md`.
   - *For hermetic fixtures and headless pilot patterns:* read `.agents/knowledge/testing.md`.

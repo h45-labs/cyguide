@@ -1,0 +1,8 @@
+#home_hero_actions at 40×16
+|   LEARN      COURSES     PRACTICE  |
+#home_hero_actions at 132×42
+|   ▸ LEARN       COURSES       PRACTICE                                                               |
+#home_hero_actions at 80×24
+|   ▸ LEARN       COURSES       PRACTICE                                    |
+#config_btn_row at 80×24
+|        Save & Apply     Close     Test Database     Reset Defaults   |

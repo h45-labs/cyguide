@@ -1,0 +1,15 @@
+[[recipes]]
+name = "Standard Directory Discovery"
+description = "Disable directory browsing, enforce authentication on private routes, and alert on bursts of 404 responses."
+
+[[recipes]]
+name = "High-Concurrency Request Rate Limiting"
+description = "Apply edge rate limiting and web application firewall thresholds to slow down or block high-concurrency automated requests."
+
+[[recipes]]
+name = "Sensitive File Extension and Backup Exposure"
+description = "Avoid storing backup or environment files in the webroot and configure the web server to deny access to extensions such as .bak, .old, and .env."
+
+[[recipes]]
+name = "Status Code Allowlist & Redirection Filter"
+description = "Configure web applications to return standard 404 Not Found or 410 Gone responses for nonexistent paths rather than ambiguous redirects."

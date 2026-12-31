@@ -21,11 +21,18 @@ def run_workbench(context: CliContext) -> int:
     """Initialize Textual compatibility and launch CyGuideApp."""
     from cyguide.app import CyGuideApp
     from cyguide.common.logging import install_textual_crash_traps, record_breadcrumb
+    from cyguide.pedagogy.study import BundledStudySource, load_study_cards
     from cyguide.ui.compat import setup_textual_compat
 
     setup_textual_compat()
     install_textual_crash_traps(CyGuideApp)
     record_breadcrumb("workbench", "Launching interactive Textual TUI")
+
+    try:
+        cards = load_study_cards()
+    except (OSError, ValueError):
+        record_breadcrumb("WORKBENCH", "Bundled study cards unavailable")
+        cards = {}
 
     app = CyGuideApp(
         db_path=context.db_path,
@@ -33,6 +40,9 @@ def run_workbench(context: CliContext) -> int:
         use_ollama=context.use_ollama,
         ollama_model=context.ollama_model,
         tools_dir=context.tools_dir,
+        course_source=BundledStudySource(),
+        study_cards=cards,
+        chooser_enabled=True,
     )
     try:
         app.run()
