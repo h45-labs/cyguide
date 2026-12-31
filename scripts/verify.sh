@@ -25,26 +25,28 @@ echo -e "\n--- 3. Checking Schema Registry ---"
 $PYTHON_BIN scripts/generate_schema_registry.py --check
 
 if command -v ruff &> /dev/null; then
-    echo -e "\n--- 3. Running Lint Checks (ruff) ---"
+    echo -e "\n--- 4. Running Lint & Format Checks (ruff) ---"
     ruff check .
+    ruff format --check .
 elif [ -f ".venv/bin/ruff" ]; then
-    echo -e "\n--- 3. Running Lint Checks (venv ruff) ---"
+    echo -e "\n--- 4. Running Lint & Format Checks (venv ruff) ---"
     .venv/bin/ruff check .
+    .venv/bin/ruff format --check .
 else
-    echo -e "\n--- 3. Lint Checks Skipped (ruff not found) ---"
+    echo -e "\n--- 4. Lint & Format Checks Skipped (ruff not found) ---"
 fi
 
 if command -v pip-audit &> /dev/null; then
-    echo -e "\n--- 4. Running Dependency Vulnerability Audit (pip-audit) ---"
+    echo -e "\n--- 5. Running Dependency Vulnerability Audit (pip-audit) ---"
     pip-audit
 elif [ -f ".venv/bin/pip-audit" ]; then
-    echo -e "\n--- 4. Running Dependency Vulnerability Audit (venv pip-audit) ---"
+    echo -e "\n--- 5. Running Dependency Vulnerability Audit (venv pip-audit) ---"
     .venv/bin/pip-audit
 else
-    echo -e "\n--- 4. Dependency Audit Skipped (pip-audit not found) ---"
+    echo -e "\n--- 5. Dependency Audit Skipped (pip-audit not found) ---"
 fi
 
-echo -e "\n--- 5. Running Environment Diagnostics (cyg doctor) ---"
+echo -e "\n--- 6. Running Environment Diagnostics (cyg doctor) ---"
 $PYTHON_BIN -m cyguide doctor --json > /dev/null
 
 echo -e "\n[SUCCESS] All checks passed! The codebase is stable and documentation is in sync."

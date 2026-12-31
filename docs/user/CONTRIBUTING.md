@@ -49,7 +49,7 @@ ruff format --check .
 ./scripts/verify.sh
 ```
 
-`./scripts/verify.sh` runs `pytest -m tier0 -q`, the full `pytest` suite, `scripts/generate_schema_registry.py --check`, `ruff check .`, `pip-audit`, and `python3 -m cyguide doctor --json`.
+`./scripts/verify.sh` runs `pytest -m tier0 -q`, the full `pytest` suite, `scripts/generate_schema_registry.py --check`, `ruff check .`, `ruff format --check .`, `pip-audit`, and `python3 -m cyguide doctor --json`.
 
 Use [the wheel checks](../developer/ROADMAP.md#integration-and-rollback) (`python -I scripts/verify_wheel.py`) for dependency or packaging changes. The headless workflows in [`test_tui_workflow_proof.py`](../../tests/integration/test_tui_workflow_proof.py) exercise startup and navigation. Keep synthetic fixtures independent of installed binaries and optional learning metadata.
 
