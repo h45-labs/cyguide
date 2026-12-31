@@ -361,7 +361,7 @@ cyg --offline   # Disable all LLM calls
 ```
 
 ### Diagnostic Doctor (`cyg doctor`)
-Audit your Python runtime, database write permissions, installed security tools, wordlists, and AI backends:
+Audit your Python runtime, system logs, database integrity, installed security tools, and optional AI backends:
 ```bash
 # Human-readable formatted terminal table
 cyg doctor
