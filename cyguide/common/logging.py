@@ -67,6 +67,10 @@ class SecureRotatingFileHandler(logging.handlers.RotatingFileHandler):
             os.O_CREAT | os.O_WRONLY | os.O_APPEND,
             0o600,
         )
+        try:
+            os.fchmod(fd, 0o600)
+        except OSError:
+            pass
         return open(fd, self.mode, encoding=self.encoding)
 
     def doRollover(self) -> None:

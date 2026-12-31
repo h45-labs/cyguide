@@ -88,3 +88,40 @@ def test_preferences_store_update_cache_and_flush():
         assert os.path.exists(settings_path)
         prefs_reloaded = PreferencesStore(data_dir=tmpdir, settings_path=settings_path)
         assert prefs_reloaded.get("learning_sidebar_width") == 28
+
+
+def test_preferences_store_atomic_failure_preserves_files_and_cleans_temp(tmp_path, monkeypatch):
+    """Verify failed swap/write leaves previous settings/scratchpad intact with 0o600 and no leaked temps."""
+    settings_path = tmp_path / "settings.json"
+    scratchpad_path = tmp_path / "scratchpad.md"
+
+    prefs = PreferencesStore(
+        data_dir=str(tmp_path),
+        settings_path=str(settings_path),
+        scratchpad_path=str(scratchpad_path),
+    )
+    prefs.set("editor_mode", "vim")
+    prefs.write_scratchpad("Initial notes")
+
+    original_settings = settings_path.read_text(encoding="utf-8")
+    original_scratchpad = scratchpad_path.read_text(encoding="utf-8")
+
+    def failing_replace(src, dst):
+        raise OSError("Simulated atomic swap failure")
+
+    monkeypatch.setattr("cyguide.common.json_io.os.replace", failing_replace)
+
+    # Attempt settings update and flush
+    prefs.update({"editor_mode": "nano"})
+    assert settings_path.read_text(encoding="utf-8") == original_settings
+    assert stat.S_IMODE(os.stat(settings_path).st_mode) == 0o600
+
+    # Attempt scratchpad overwrite
+    prefs.write_scratchpad("Corrupted new notes")
+    assert scratchpad_path.read_text(encoding="utf-8") == original_scratchpad
+    assert stat.S_IMODE(os.stat(scratchpad_path).st_mode) == 0o600
+    assert not (tmp_path / "scratchpad.md.bak").exists()
+
+    # No temporary files should remain in tmp_path
+    remaining_files = {p.name for p in tmp_path.iterdir()}
+    assert remaining_files == {"settings.json", "scratchpad.md"}

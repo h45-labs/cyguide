@@ -9,6 +9,7 @@ from cyguide.cli.context import (
     CliContext,
 )
 from cyguide.cli.formatters import (
+    confirm_action,
     print_error,
     print_info,
     print_json,
@@ -129,6 +130,13 @@ async def _workspace_delete(args: Any, context: CliContext) -> int:
 
         workspace_id = ws["id"]
         workspace_name = ws.get("name", "Workspace")
+
+        if not confirm_action(
+            f"Delete workspace '{workspace_name}' ({workspace_id[:8]}) and all its sessions?",
+            force=bool(getattr(args, "force", False)),
+        ):
+            print_error("Aborted: workspace was not deleted.")
+            return EXIT_RUNTIME_ERROR
 
         await repo.delete_workspace(workspace_id)
         print_success(f"Workspace '{workspace_name}' deleted successfully.")

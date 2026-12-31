@@ -56,6 +56,21 @@ def test_secure_rotating_file_handler_permissions(tmp_path):
     assert mode == 0o600, f"Expected 0o600 mode, got {oct(mode)}"
 
 
+def test_setup_system_logging_tightens_existing_broader_mode(tmp_path):
+    """Ensure setup_system_logging tightens a pre-existing 0o700 log file to 0o600."""
+    log_dir = tmp_path / "logs"
+    log_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    log_file = log_dir / "cyguide.log"
+    log_file.write_text("pre-existing log\n", encoding="utf-8")
+    os.chmod(log_file, 0o700)
+    assert stat.S_IMODE(os.stat(log_file).st_mode) == 0o700
+
+    setup_system_logging(data_dir=str(tmp_path), force=True)
+
+    mode = stat.S_IMODE(os.stat(log_file).st_mode)
+    assert mode == 0o600, f"Expected tightened 0o600 mode, got {oct(mode)}"
+
+
 def test_secure_rotating_file_handler_rollover_permissions(tmp_path):
     """Ensure log rotation preserves 0o600 permissions across all rotated backups."""
     log_file = tmp_path / "logs" / "cyguide.log"

@@ -4,6 +4,7 @@ import json
 import os
 from typing import Any, Dict, Optional
 
+from cyguide.common.json_io import write_private_json, write_private_text
 from cyguide.paths import (
     get_default_data_dir,
     get_default_db_path,
@@ -88,19 +89,7 @@ class PreferencesStore:
             return
 
         try:
-            base_dir = os.path.dirname(os.path.abspath(path))
-            if base_dir:
-                os.makedirs(base_dir, exist_ok=True)
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            try:
-                with open(fd, "w", encoding="utf-8", closefd=False) as f:
-                    json.dump(self._cache, f, indent=2)
-            finally:
-                os.close(fd)
-            try:
-                os.chmod(path, 0o600)
-            except OSError:
-                pass
+            write_private_json(path, self._cache)
         except Exception:
             pass
 
@@ -134,10 +123,6 @@ class PreferencesStore:
             return
 
         try:
-            base_dir = os.path.dirname(os.path.abspath(path))
-            if base_dir:
-                os.makedirs(base_dir, exist_ok=True)
-
             # Preserve backup of existing non-empty file before overwriting
             if os.path.exists(path) and os.path.getsize(path) > 0:
                 bak_path = f"{path}.bak"
@@ -145,32 +130,10 @@ class PreferencesStore:
                     with open(path, "r", encoding="utf-8") as src:
                         existing = src.read()
                     if existing != content:
-                        bak_fd = os.open(bak_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                        try:
-                            with open(bak_fd, "w", encoding="utf-8", closefd=False) as b_out:
-                                b_out.write(existing)
-                        finally:
-                            os.close(bak_fd)
-                        try:
-                            os.chmod(bak_path, 0o600)
-                        except OSError:
-                            pass
+                        write_private_text(bak_path, existing)
                 except Exception:
                     pass
 
-            # Atomic write via temporary file in same directory to prevent 0-byte truncations
-            tmp_path = f"{path}.tmp.{os.getpid()}"
-            fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            try:
-                with open(fd, "w", encoding="utf-8", closefd=False) as f:
-                    f.write(content)
-            finally:
-                os.close(fd)
-            try:
-                os.chmod(tmp_path, 0o600)
-            except OSError:
-                pass
-
-            os.replace(tmp_path, path)
+            write_private_text(path, content)
         except Exception:
             pass

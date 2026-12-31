@@ -10,6 +10,7 @@ from cyguide.cli.context import (
     CliContext,
 )
 from cyguide.cli.formatters import (
+    confirm_action,
     print_error,
     print_info,
     print_json,
@@ -226,6 +227,13 @@ async def _session_delete(args: Any, context: CliContext) -> int:
 
         session_id = session["id"]
         session_name = session.get("name", "Session")
+
+        if not confirm_action(
+            f"Delete session '{session_name}' ({session_id[:8]}) and all its findings?",
+            force=bool(getattr(args, "force", False)),
+        ):
+            print_error("Aborted: session was not deleted.")
+            return EXIT_RUNTIME_ERROR
 
         await repo.delete_session(session_id)
         print_success(f"Session '{session_name}' deleted successfully.")
