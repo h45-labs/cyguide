@@ -563,3 +563,93 @@ async def test_practice_dashboard_applies_responsive_width_before_first_async_re
         await pilot.pause()
         assert observed_before_async[0][0] == 27
         assert pref_app.screen.query_one("#workspace_sidebar").region.width == 27
+
+
+@pytest.mark.asyncio
+async def test_practice_dashboard_minimum_size_and_recovery(tmp_path):
+    from textual.widgets import Label
+
+    from cyguide.app import CyGuideApp
+    from cyguide.ui.screens.home import DashboardScreen
+    from cyguide.ui.screens.learner_home import HomeScreen
+
+    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    async with app.run_test(size=(40, 16)) as pilot:
+        await pilot.press("p")
+        await pilot.pause()
+        dash = app.screen
+        assert isinstance(dash, DashboardScreen)
+        assert dash.has_class("too-small")
+        min_msg = dash.query_one("#practice_minimum", Label)
+        assert min_msg.display is True
+        rendered = str(min_msg.render())
+        assert "80 × 24" in rendered
+        assert "Esc" in rendered
+        assert dash.query_one("#workspace_manager").display is False
+
+        # Esc returns to Home when too small.
+        await pilot.press("escape")
+        await pilot.pause()
+        assert isinstance(app.screen, HomeScreen)
+
+        # Re-enter Practice, then resize to 80x24 -> restores layout and focus.
+        await pilot.press("p")
+        await pilot.pause()
+        assert app.screen.has_class("too-small")
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        dash = app.screen
+        assert isinstance(dash, DashboardScreen)
+        assert not dash.has_class("too-small")
+        assert dash.query_one("#practice_minimum").display is False
+        assert dash.query_one("#workspace_manager").display is True
+        assert dash.focused is not None
+
+        # Boundary checks: 79x24 and 80x23 both enter too-small, 80x24 recovers.
+        for bad_size in [(79, 24), (80, 23)]:
+            await pilot.resize_terminal(*bad_size)
+            await pilot.pause()
+            assert dash.has_class("too-small")
+            assert dash.query_one("#workspace_manager").display is False
+            await pilot.resize_terminal(80, 24)
+            await pilot.pause()
+            assert not dash.has_class("too-small")
+            assert dash.query_one("#workspace_manager").display is True
+            assert dash.focused is not None
+
+
+@pytest.mark.asyncio
+async def test_practice_empty_state_wraps_without_clipping(tmp_path):
+    from textual.widgets import Label, Static
+
+    from cyguide.app import CyGuideApp
+    from cyguide.ui.screens.home import DashboardScreen
+
+    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("p")
+        await pilot.pause()
+        dash = app.screen
+        assert isinstance(dash, DashboardScreen)
+
+        card = dash.query_one("#session_details_content .session_empty_card", PaneEmptyState)
+        title = card.query_one(".session_empty_title", Label)
+        hint = card.query_one(".session_empty_hint", Label)
+        assert title.region.width > 0
+        assert hint.region.width > 0
+        assert title.virtual_size.width <= title.region.width
+        assert hint.virtual_size.width <= hint.region.width
+        assert title.region.height >= 2
+        assert hint.region.height >= 2
+
+        placeholder = dash.query_one("#empty_sess_placeholder", PaneStatusItem)
+        placeholder_static = placeholder.query_one(Static)
+        assert placeholder_static.region.width > 0
+        assert placeholder_static.virtual_size.width <= placeholder_static.region.width
+        assert placeholder.region.height >= 2
+
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
+        assert title.virtual_size.width <= title.region.width
+        assert hint.virtual_size.width <= hint.region.width
+        assert hint.region.height >= 2
