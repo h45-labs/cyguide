@@ -1970,6 +1970,7 @@ class LearningModeScreen(Screen):
         try:
             base_expl_buffer = self.explanation_buffer
             briefing_text = ""
+            tutor_run_placeholder_active = False
             import time
 
             last_expl_update = time.time()
@@ -2016,6 +2017,7 @@ class LearningModeScreen(Screen):
                             else f"## ▶ Run #{event.run_count} · `{event.timestamp}`\n> `{event.cmd_str}`\n\n"
                         )
                         self.explanation_buffer += expl_header
+                        tutor_run_placeholder_active = True
                         try:
                             explainer_pane.update(
                                 render_tutor_transcript(
@@ -2042,6 +2044,7 @@ class LearningModeScreen(Screen):
                         pass
 
                 elif isinstance(event, BriefingStartedEvent):
+                    tutor_run_placeholder_active = False
                     try:
                         self.query_one("#explanation_status_label", Label).update("")
                     except Exception:
@@ -2053,6 +2056,7 @@ class LearningModeScreen(Screen):
                     explainer_scroll.scroll_end(animate=False)
 
                 elif isinstance(event, BriefingChunkEvent):
+                    tutor_run_placeholder_active = False
                     briefing_text += event.chunk
                     self.explanation_buffer = base_expl_buffer + briefing_text
                     now = time.time()
@@ -2072,6 +2076,7 @@ class LearningModeScreen(Screen):
                     await asyncio.sleep(0)
 
                 elif isinstance(event, BriefingCompletedEvent):
+                    tutor_run_placeholder_active = False
                     self.explanation_buffer = base_expl_buffer + event.full_text
                     try:
                         explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
@@ -2094,13 +2099,33 @@ class LearningModeScreen(Screen):
             self.session.log_buffer.append(err_msg)
             output_terminal.write(err_msg)
             output_terminal.flush()
+            if tutor_run_placeholder_active:
+                self.explanation_buffer += f"*Scan blocked by security policy: {str(e)}.*\n"
+                try:
+                    explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
+                except Exception:
+                    pass
+                explainer_scroll.scroll_end(animate=False)
         except asyncio.CancelledError:
-            pass
+            if tutor_run_placeholder_active:
+                self.explanation_buffer += "*Scan stopped before completion.*\n"
+                try:
+                    explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
+                except Exception:
+                    pass
+                explainer_scroll.scroll_end(animate=False)
         except Exception as e:
             err_msg = f"\n[!] Error: {str(e)}\n"
             self.session.log_buffer.append(err_msg)
             output_terminal.write(err_msg)
             output_terminal.flush()
+            if tutor_run_placeholder_active:
+                self.explanation_buffer += f"*Scan failed: {str(e)}.*\n"
+                try:
+                    explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
+                except Exception:
+                    pass
+                explainer_scroll.scroll_end(animate=False)
         finally:
             self.reset_ui_after_run()
 
