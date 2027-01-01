@@ -1,21 +1,21 @@
 # Contributing to CyGuide
 
-Start with the [live roadmap](https://github.com/h45-labs/cyguide/issues/40) and [decision map](../developer/planning-decisions.md). The [glossary](../../GLOSSARY.md) defines terms shared across the two modes.
+Start with the [live roadmap](https://github.com/h45-labs/cyguide/issues/40) and [decision map](planning-decisions.md). The [glossary](../../GLOSSARY.md) defines terms shared across the two modes.
 
 ## 1. Choose the owning project
 
-CyGuide owns the terminal interface, coordination, and pedagogy. [Ether](https://github.com/h45-labs/ether) (`ether-core`, pinned at `0.1.5` in `pyproject.toml`) owns the engine, finding schemas, and tool adapters. Follow the [current integration boundary](../developer/ARCHITECTURE.md#ether-integration-boundary) and [`tests/unit/test_ether_boundary.py`](../../tests/unit/test_ether_boundary.py) for CyGuide changes.
+CyGuide owns the terminal interface, coordination, and pedagogy. [Ether](https://github.com/h45-labs/ether) (`ether-core`, pinned at `0.1.5` in `pyproject.toml`) owns the engine, finding schemas, and tool adapters. Follow the [current integration boundary](ARCHITECTURE.md#ether-integration-boundary) and [`tests/unit/test_ether_boundary.py`](../../tests/unit/test_ether_boundary.py) for CyGuide changes.
 
 ## 2. Tool Plugins & Finding Schemas (Upstream in Ether)
 
-Security tool plugins (`manifest.toml`, `adapter.py`) and Pydantic `BaseFinding` schemas live upstream in [Ether](https://github.com/h45-labs/ether). CyGuide discovers and invokes registered Ether tools through [`cyguide/coordination/ether/discovery.py`](../../cyguide/coordination/ether/discovery.py) and [`cyguide/coordination/ether/execution.py`](../../cyguide/coordination/ether/execution.py), and syncs [`docs/developer/SCHEMA_REGISTRY.md`](../developer/SCHEMA_REGISTRY.md) from the installed `ether.schemas` package via `scripts/generate_schema_registry.py`.
+Security tool plugins (`manifest.toml`, `adapter.py`) and Pydantic `BaseFinding` schemas live upstream in [Ether](https://github.com/h45-labs/ether). CyGuide discovers and invokes registered Ether tools through [`cyguide/coordination/ether/discovery.py`](../../cyguide/coordination/ether/discovery.py) and [`cyguide/coordination/ether/execution.py`](../../cyguide/coordination/ether/execution.py), and syncs [`docs/developer/SCHEMA_REGISTRY.md`](SCHEMA_REGISTRY.md) from the installed `ether.schemas` package via `scripts/generate_schema_registry.py`.
 
 > [!TIP]
-> Consult [`docs/developer/SCHEMA_REGISTRY.md`](../developer/SCHEMA_REGISTRY.md) for the complete reference of active finding schemas and Primary Identity Keys (PIKs).
+> Consult [`docs/developer/SCHEMA_REGISTRY.md`](SCHEMA_REGISTRY.md) for the complete reference of active finding schemas and Primary Identity Keys (PIKs).
 
 ## 3. Headless-First Development Workflow
 
-For terminal changes, use the [shared control rules](../developer/ui/components.md) and [verification checklist](../developer/ui/verification.md). Include test results and rendered evidence for each affected screen.
+For terminal changes, use the [shared control rules](ui/components.md) and [verification checklist](ui/verification.md). Include test results and rendered evidence for each affected screen.
 
 Before testing UI changes inside the Textual TUI, verify coordination and pedagogy behavior in headless isolation using `ether.GraphStore(":memory:")`, `FakeCommandRunner`, `FastMockExplainer`, and `isolate_cyguide_data_dir` (see [`tests/conftest.py`](../../tests/conftest.py) and [`tests/integration/conftest.py`](../../tests/integration/conftest.py)). Keep tests independent of installed scanner binaries, `~/.cyguide`, and live network calls.
 
@@ -28,12 +28,12 @@ To protect architectural boundaries and stability, CyGuide follows a tiered gove
 
 ### CODEOWNERS Protected (`@h45sh` Review Required)
 * `cyguide/paths.py`: Centralized application data path resolution.
-* `cyguide/coordination/`: `power_facade.py`, `session.py`, `workspace_repository.py`, `diagnostics.py`, `migrations.py`, `reporter.py`, and `ether/` integration bridges.
-* `cyguide/pedagogy/`: `learning.py`, `explainer.py`, `context_builder.py`, `lab_server.py`, and `llm_provider.py`.
+* `cyguide/coordination/`: `checkpoints.py`, `config_service.py`, `dashboard.py`, `diagnostics.py`, `migrations.py`, `power_facade.py`, `reporter.py`, `runtime.py`, `session.py`, `workspace_repository.py`, and `ether/` integration bridges.
+* `cyguide/pedagogy/`: `context_builder.py`, `courses.py`, `explainer.py`, `lab_server.py`, `learning.py`, `llm_provider.py`, and `study.py`.
 * `.github/workflows/`, `.github/SECURITY.md`, `.github/CODEOWNERS`, `Dockerfile`, and `pyproject.toml`.
 
 ### Presentation, CLI, Docs & Tooling
-* `cyguide/ui/`: Textual CSS styling (`styles/*.tcss`), layouts, screens, and widgets.
+* `cyguide/ui/`: Textual CSS styling (`styles/*.tcss`), compatibility and presentation helpers (`compat.py`, `dialogs.py`, `presentation.py`), layouts, screens, and widgets (`widgets/command_palette.py`, `widgets/scrollbar.py`, and supporting controls).
 * `cyguide/cli/`: CLI router, context, formatters, and subcommands.
 * `docs/`, `scripts/`, and `tests/`.
 
@@ -53,7 +53,7 @@ ruff format --check .
 
 CI runs on Blacksmith Ubuntu runners (`.github/workflows/ci.yml`) across Python 3.11 and 3.12, executing Ruff lint/format, `pip-audit`, schema registry verification, wheel packaging (`python -I scripts/verify_wheel.py`), `./scripts/verify.sh`, `cyg doctor --json`, and performance benchmark checks.
 
-Use [the wheel checks](../developer/ROADMAP.md#integration-and-rollback) (`python -I scripts/verify_wheel.py`) for dependency or packaging changes. The headless workflows in [`test_tui_workflow_proof.py`](../../tests/integration/test_tui_workflow_proof.py) exercise startup and navigation. Keep synthetic fixtures independent of installed binaries and optional learning metadata.
+Use [the wheel checks](ROADMAP.md#integration-and-rollback) (`python -I scripts/verify_wheel.py`) for dependency or packaging changes. The headless workflows in [`test_tui_workflow_proof.py`](../../tests/integration/test_tui_workflow_proof.py) exercise startup and navigation. Keep synthetic fixtures independent of installed binaries and optional learning metadata.
 
 ## 6. Code Standards & Developer Ergonomics
 

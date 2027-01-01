@@ -129,7 +129,7 @@ Power Mode is an asynchronous terminal IDE designed for multi-target security op
     <img src="../../assets/powermode.png" alt="CyGuide Power Mode Operator Workbench" width="100%">
   </a>
   <br>
-  <a href="../../assets/demo.mp4">🎬 <b>Watch Power Mode Operator Workbench Video Demonstration (assets/demo.mp4)</b></a>
+  <a href="../../assets/demo.mp4"><b>Watch Power Mode Operator Workbench Video Demonstration (assets/demo.mp4)</b></a>
 </p>
 
 ### Multi-Tab Job Execution
@@ -175,7 +175,7 @@ The prompt supports dual execution modes:
 
 ### Scope and execution
 
-Review the target and all arguments before running a tool. Ether applies supported policy and target checks to registered actions. These checks cannot establish permission to test a target or contain arbitrary shell commands. Explicit personal shell input runs with your account's privileges. Keep practice exercises in an authorized lab.
+Review the target and all arguments before running a tool. Interactive `PowerWorkspaceFacade` defaults to `GatePolicy.UNRESTRICTED`, while Ether still enforces registered tool adapters and explicit policies when configured. These checks cannot establish permission to test a target or contain arbitrary shell commands. Explicit personal shell input runs with your account's privileges. Keep practice exercises in an authorized lab.
 
 ---
 
@@ -292,7 +292,7 @@ Bind to custom database paths (`--db`) or verify the centralized SQLite store:
 </p>
 
 #### 4. Custom Tools & Plugins
-Use `--tools` only with trusted adapter directories. An adapter is executable code. See the [contributor guide](CONTRIBUTING.md) for Ether ownership.
+Use `--tools` only with trusted adapter directories. An adapter is executable code. See the [contributor guide](../developer/CONTRIBUTING.md) for Ether ownership.
 
 <p align="center">
   <img src="../../assets/config_tools.png" alt="CyGuide Custom Tools Configuration" width="100%">

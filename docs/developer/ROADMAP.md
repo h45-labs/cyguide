@@ -22,17 +22,17 @@ All eight UI screens passed maintainer visual review on `dev` at [089b997](https
 | 4 | Practice and Power Mode · [#65](https://github.com/h45-labs/cyguide/issues/65) | Complete. |
 | 5 | Settings and onboarding · [#63](https://github.com/h45-labs/cyguide/issues/63) | Complete. |
 
-### Phase 1.5 — Repository cleanup and architecture
+### Phase 1.5 — Repository cleanup and architecture (complete)
 
-Complete the audit and agree on module ownership before refactoring or expanding content. This phase proceeds independently of the upstream release dependency in [#69](https://github.com/h45-labs/cyguide/issues/69).
+Completed the audit, module ownership agreement, subsystem refactoring, performance tuning, and CI architecture guards independently of the upstream release dependency in [#69](https://github.com/h45-labs/cyguide/issues/69).
 
-| Order | Focus | How to verify it |
-| --- | --- | --- |
-| 1.5.1 | Repository audit · [#77](https://github.com/h45-labs/cyguide/issues/77) | Read-only baseline of lint, tests, tracked artifacts, unused dependencies, duplication, stale docs and import cycles. |
-| 1.5.2 | Architecture review · [#78](https://github.com/h45-labs/cyguide/issues/78) | Agreed module ownership, call paths, interfaces and compatibility rules recorded in [ARCHITECTURE.md](ARCHITECTURE.md) and [planning-decisions.md](planning-decisions.md). |
-| 1.5.3 | Systematic refactoring · [#79](https://github.com/h45-labs/cyguide/issues/79) | Small, behavior-tested changes per subsystem preserving Phase 1 UI, CLI and checkpoint compatibility. |
-| 1.5.4 | Performance and reliability · [#80](https://github.com/h45-labs/cyguide/issues/80) | Startup, rendering, memory, cancellation and cleanup measurements compared against the audit baseline. |
-| 1.5.5 | Architecture and CI checks · [#81](https://github.com/h45-labs/cyguide/issues/81) | Targeted regression tests, reconciled verification commands and passing CI checks before content expansion. |
+| Order | Focus | How to verify it | Status |
+| --- | --- | --- | --- |
+| 1.5.1 | Repository audit · [#77](https://github.com/h45-labs/cyguide/issues/77) | Read-only baseline of lint, tests, tracked artifacts, unused dependencies, duplication, stale docs and import cycles. | Complete (baseline recorded in [`0b4f583`](https://github.com/h45-labs/cyguide/commit/0b4f583)). |
+| 1.5.2 | Architecture review · [#78](https://github.com/h45-labs/cyguide/issues/78) | Agreed module ownership, call paths, interfaces and compatibility rules recorded in [ARCHITECTURE.md](ARCHITECTURE.md) and [planning-decisions.md](planning-decisions.md). | Complete ([`0b4f583`](https://github.com/h45-labs/cyguide/commit/0b4f583)). |
+| 1.5.3 | Systematic refactoring · [#79](https://github.com/h45-labs/cyguide/issues/79) | Small, behavior-tested changes per subsystem preserving Phase 1 UI, CLI and checkpoint compatibility. | Complete ([`e77ccc3`](https://github.com/h45-labs/cyguide/commit/e77ccc3)–[`46b1696`](https://github.com/h45-labs/cyguide/commit/46b1696)). |
+| 1.5.4 | Performance and reliability · [#80](https://github.com/h45-labs/cyguide/issues/80) | Startup, rendering, memory, cancellation and cleanup measurements compared against the audit baseline. | Complete ([`d083f36`](https://github.com/h45-labs/cyguide/commit/d083f36)–[`2eb72d5`](https://github.com/h45-labs/cyguide/commit/2eb72d5)). |
+| 1.5.5 | Architecture and CI checks · [#81](https://github.com/h45-labs/cyguide/issues/81) | Targeted regression tests, reconciled verification commands and passing CI checks before content expansion. | Complete ([`d6c9a1a`](https://github.com/h45-labs/cyguide/commit/d6c9a1a)). |
 
 ### Phase 2 — Offline content and open course provider contract ([#64](https://github.com/h45-labs/cyguide/issues/64))
 

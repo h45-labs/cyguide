@@ -13,6 +13,6 @@ Use [DESIGN.md](../../../DESIGN.md) for visual decisions and [PRODUCT.md](../../
 
 ## Rollout
 
-Phase 1 established the signature and palette. Phase 1.5 records the standards. Phase 2 applies them to shared controls. Phases 3–6 cover Home, Learn, Practice and supporting interfaces in that order. Phase 7 repeats the checks across the application. These phases describe UI work within the [product roadmap](../ROADMAP.md#delivery).
+Phase 1 screens are signed off; see the [product roadmap](../ROADMAP.md#delivery) for current delivery stages and the [screen checklist](verification.md#screen-checklist) for sign-off evidence.
 
 Start with the learner’s keyboard path and the shared controls it touches. Check each affected screen. An unrelated existing gap can stay open. A redesigned screen is complete only when its full checklist passes.

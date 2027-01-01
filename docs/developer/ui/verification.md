@@ -1,6 +1,6 @@
 # UI verification
 
-[UI standards](README.md) · [Responsive targets](responsive.md) · [Contributor checks](../../user/CONTRIBUTING.md#5-running-verification--continuous-integration)
+[UI standards](README.md) · [Responsive targets](responsive.md) · [Contributor checks](../CONTRIBUTING.md#5-running-verification--continuous-integration)
 
 ## Checks for every change
 
@@ -21,7 +21,7 @@ The [action snapshots](../../../tests/integration/snapshots/actions.txt) record 
 - [ ] Inspect the rendered app at the [review sizes](responsive.md). Check keyboard-only operation, pointer feedback, long labels and [accessible cues](accessibility.md). Test with animations disabled.
 - [ ] Record the screen, state, dimensions, keys, expected result, observed result and test or capture reference in the change description. Record outstanding gaps below.
 
-## Phase 3.5 colour review
+## Colour review
 
 Run the [palette checks](../../../tests/unit/ui/test_design.py) and the [rendered Home test](../../../tests/integration/test_startup.py) with colour enabled. At 80 × 24, hover over the Learn shortcut. The description should brighten while the key stays cyan and the Learn button keeps its cyan focus edge. Press S to check the Settings prompt, then Esc to return.
 

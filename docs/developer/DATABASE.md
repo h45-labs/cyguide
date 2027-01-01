@@ -17,7 +17,7 @@ CyGuide delegates investigation graph and event-log storage to upstream `ether-c
 ├───────────────────────┬──────────────────────────────────────────────────┤
 │ Local App Persistence │ paths.py, PreferencesStore (settings/scratchpad) │
 │ Repository & Pedagogy │ WorkspaceRepository, persistence.py, Learning    │
-│ Checkpoint Migrations │ migrate_checkpoint_schema() (.cyglab archives)   │
+│ Checkpoint Migrations │ checkpoints.py: migrate_checkpoint_schema() (.cyglab)│
 ├───────────────────────┴──────────────────────────────────────────────────┤
 │                        Upstream Ether (ether-core)                       │
 ├───────────────────────┬──────────────────────────────────────────────────┤
@@ -202,7 +202,7 @@ $$\text{Node ID} = \text{SHA-256}\left(\text{schema\_type} + \text{":"} + \text{
 
 ### 5.3. Learning Mode `.cyglab` Checkpoints
 
-Learning Mode checkpoints (`.cyglab`) extend `GraphStore.export_session(..., redact_credentials=True)` with CyGuide's `learning_state` table, managed by [`cyguide/pedagogy/learning.py`](../../cyguide/pedagogy/learning.py) and [`cyguide/coordination/migrations.py`](../../cyguide/coordination/migrations.py):
+Learning Mode checkpoints (`.cyglab`) extend `GraphStore.export_session(..., redact_credentials=True)` with CyGuide's `learning_state` table, owned by [`cyguide/coordination/checkpoints.py`](../../cyguide/coordination/checkpoints.py) (with [`cyguide/coordination/migrations.py`](../../cyguide/coordination/migrations.py) retained as a compatibility re-export shim) and consumed by [`cyguide/pedagogy/learning.py`](../../cyguide/pedagogy/learning.py):
 
 ```sql
 CREATE TABLE IF NOT EXISTS learning_state (

@@ -1,13 +1,6 @@
 # CyGuide documentation
 
-CyGuide teaches cybersecurity through guided tool use and independent practice in a terminal. Start with the personal workflow below. These pages follow the development checkout. An installed release may differ, so check `cyg --version` and `cyg --help` before following a command example.
-
-## Start a personal lab
-
-1. Follow the [installation guide](user/USER_MANUAL.md). In a development checkout, run `uv sync --extra dev` and activate `.venv`.
-2. Run `cyg doctor` to check local dependencies. A registered integration may still need a separate executable.
-3. Run `cyg lab start` in one terminal. Leave the loopback target running.
-4. Run `cyg --no-ai` in another terminal. Open Learning Mode and use only a target you have permission to test. Stop the local server with Ctrl+C when finished.
+CyGuide teaches cybersecurity through guided tool use and independent practice in a terminal. Follow the [user manual](user/USER_MANUAL.md) to install, run `cyg doctor`, and start a personal lab. These pages follow the development checkout. An installed release may differ, so check `cyg --version` and `cyg --help` before following a command example.
 
 | Task | Read |
 | --- | --- |
@@ -19,7 +12,7 @@ CyGuide teaches cybersecurity through guided tool use and independent practice i
 | Work with local sessions, settings and checkpoints | [Storage](developer/DATABASE.md) |
 | Interpret structured findings | [Generated Ether schema registry](developer/SCHEMA_REGISTRY.md) |
 | Reproduce performance measurements | [Benchmark report](benchmarks/README.md) |
-| Develop, test and submit a change | [Contributor guide](user/CONTRIBUTING.md) · [Security policy](../.github/SECURITY.md) |
+| Develop, test and submit a change | [Contributor guide](developer/CONTRIBUTING.md) · [Security policy](../.github/SECURITY.md) |
 
 ## Development priorities
 
