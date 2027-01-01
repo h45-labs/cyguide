@@ -2,7 +2,6 @@
 
 import asyncio
 import os
-from pathlib import Path
 from typing import Any
 
 from cyguide.cli.context import (
@@ -19,6 +18,7 @@ from cyguide.cli.formatters import (
     print_success,
     print_table,
 )
+from cyguide.coordination import checkpoints
 from cyguide.coordination.ether.execution import local_caller
 from cyguide.coordination.ether.persistence import learning_sandbox
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
@@ -66,18 +66,18 @@ async def handle_lab(args: Any, context: CliContext) -> int:
 def _lab_list(context: CliContext) -> int:
     """List all saved .cyglab checkpoints."""
     checkpoints_dir = get_default_checkpoints_dir(context.data_dir)
-    checkpoints = LearningSession.list_checkpoints(checkpoints_dir)
+    listed = checkpoints.list_checkpoints(checkpoints_dir)
 
     if context.is_json:
-        print_json(checkpoints)
+        print_json(listed)
         return EXIT_SUCCESS
 
-    if not checkpoints:
+    if not listed:
         print_info(f"No .cyglab checkpoints found in {checkpoints_dir}")
         return EXIT_SUCCESS
 
     rows = []
-    for cp in checkpoints:
+    for cp in listed:
         fname = os.path.basename(cp.get("path", ""))
         cp_name = fname[:-7] if fname.endswith(".cyglab") else fname
         saved_str = str(cp.get("saved_at", ""))[:19].replace("T", " ")
@@ -107,40 +107,14 @@ def _lab_list(context: CliContext) -> int:
     return EXIT_SUCCESS
 
 
-def _resolve_checkpoint_in_dir(
-    checkpoints_dir: str, raw_name: str, *, add_extension: bool = False
-) -> Path:
-    """Resolve a checkpoint filename strictly inside checkpoints_dir."""
-    name = raw_name.strip()
-    if not name:
-        raise ValueError("Checkpoint name cannot be empty.")
-    if "\x00" in name:
-        raise ValueError("Checkpoint name contains invalid null byte.")
-    if os.path.isabs(name) or Path(name).is_absolute():
-        raise ValueError("Checkpoint name must not be an absolute path.")
-    if "/" in name or "\\" in name or os.sep in name or (os.altsep and os.altsep in name):
-        raise ValueError("Checkpoint name must not contain path separators.")
-    if name in {".", ".."} or ".." in Path(name).parts:
-        raise ValueError("Checkpoint name must not contain traversal components.")
-
-    base_stem = name[:-7] if name.endswith(".cyglab") else name
-    if not base_stem or base_stem in {".", ".."}:
-        raise ValueError("Checkpoint name cannot be empty.")
-
-    filename = name if (not add_extension or name.endswith(".cyglab")) else f"{name}.cyglab"
-    base_dir = Path(checkpoints_dir).resolve()
-    candidate = (base_dir / filename).resolve()
-    if candidate.parent != base_dir:
-        raise ValueError("Checkpoint path escapes checkpoints directory.")
-    return candidate
-
-
 async def _lab_save(args: Any, context: CliContext) -> int:
     """Save the active sandbox state into a .cyglab checkpoint."""
     checkpoints_dir = get_default_checkpoints_dir(context.data_dir)
     try:
         out_path = str(
-            _resolve_checkpoint_in_dir(checkpoints_dir, args.checkpoint_name, add_extension=True)
+            checkpoints.resolve_checkpoint_in_dir(
+                checkpoints_dir, args.checkpoint_name, add_extension=True
+            )
         )
     except ValueError as ve:
         print_error(f"Invalid checkpoint name: {ve}")
@@ -171,7 +145,9 @@ async def _lab_load(args: Any, context: CliContext) -> int:
     if not os.path.exists(cp_path):
         checkpoints_dir = get_default_checkpoints_dir(context.data_dir)
         try:
-            candidate = _resolve_checkpoint_in_dir(checkpoints_dir, cp_path, add_extension=False)
+            candidate = checkpoints.resolve_checkpoint_in_dir(
+                checkpoints_dir, cp_path, add_extension=False
+            )
         except ValueError as ve:
             print_error(f"Invalid checkpoint path: {ve}")
             return EXIT_USAGE_ERROR

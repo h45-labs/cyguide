@@ -384,3 +384,32 @@ async def test_learning_session_execution_event_stream():
     assert session.tool_configs["whois"]["target"] == "example.com"
 
     await store.close()
+
+
+def test_resolve_tool_context_uses_categories_fallback_and_active_tool():
+    """Single _resolve_tool_context resolves categories[0] when category is unset and falls back to active_tool."""
+    reg = ToolRegistry()
+    fallback_manifest = SimpleNamespace(
+        meta=SimpleNamespace(category=None, categories=["PortScanner"])
+    )
+    fallback_adapter = MagicMock()
+    reg.tools["nmap"] = {"manifest": fallback_manifest, "adapter": fallback_adapter}
+
+    custom_manifest = SimpleNamespace(
+        meta=SimpleNamespace(category="WebApp", categories=["scanner"])
+    )
+    custom_adapter = MagicMock()
+    reg.tools["custom"] = {"manifest": custom_manifest, "adapter": custom_adapter}
+
+    session = LearningSession(store=None, registry=reg, execution=None)
+    session.active_tool = "nmap"
+
+    # Falls back to active_tool and lowercases categories[0] when meta.category is None
+    category, adapter = session._resolve_tool_context()
+    assert category == "portscanner"
+    assert adapter is fallback_adapter
+
+    # Explicit tool_name with uppercase category is lowercased
+    category2, adapter2 = session._resolve_tool_context("custom")
+    assert category2 == "webapp"
+    assert adapter2 is custom_adapter

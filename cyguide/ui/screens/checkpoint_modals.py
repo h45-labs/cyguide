@@ -14,7 +14,7 @@ from textual.geometry import Region
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, ListView
 
-from cyguide.pedagogy.learning import LearningSession
+from cyguide.coordination import checkpoints
 from cyguide.ui.presentation import build_wordmark
 from cyguide.ui.widgets.controls import ActionBar, InlineRename, ShortcutHints
 from cyguide.ui.widgets.panes import DashboardRow, PaneEmptyState
@@ -174,7 +174,7 @@ class LoadCheckpointModal(ModalScreen[Optional[str]]):
     def __init__(self, checkpoints_dir: str):
         super().__init__()
         self.checkpoints_dir = checkpoints_dir
-        self.checkpoints: List[dict] = LearningSession.list_checkpoints(self.checkpoints_dir)
+        self.checkpoints: List[dict] = checkpoints.list_checkpoints(self.checkpoints_dir)
         self._pending_delete_index: Optional[int] = None
 
     def _title_text(self) -> Text:
@@ -338,7 +338,7 @@ class LoadCheckpointModal(ModalScreen[Optional[str]]):
         item = self.checkpoints[index]
         self._cancel_delete()
         try:
-            LearningSession.delete_checkpoint(self.checkpoints_dir, item["path"])
+            checkpoints.delete_checkpoint(self.checkpoints_dir, item["path"])
         except ValueError as err:
             self._show_checkpoint_error(str(err))
             return
@@ -385,7 +385,7 @@ class LoadCheckpointModal(ModalScreen[Optional[str]]):
 
         async def save(new_name: str) -> None:
             try:
-                new_path = LearningSession.rename_checkpoint(
+                new_path = checkpoints.rename_checkpoint(
                     self.checkpoints_dir,
                     item["path"],
                     new_name,

@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import shlex
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -28,9 +27,9 @@ from typing import (
 )
 from uuid import UUID, uuid4
 
-import aiosqlite
 from ether import ExecutionSession, GraphStore, ToolRegistry
 
+from cyguide.coordination import checkpoints
 from cyguide.coordination.ether.discovery import (
     Preflight as PreflightVerifier,
 )
@@ -46,7 +45,6 @@ from cyguide.coordination.ether.discovery import (
     is_installed as tool_installed,
 )
 from cyguide.coordination.ether.execution import RunResult, run_learning
-from cyguide.coordination.migrations import migrate_checkpoint_schema
 from cyguide.coordination.reporter import SessionReportService
 from cyguide.coordination.session import InvestigationSession
 from cyguide.pedagogy.courses import CourseBook, CourseSource
@@ -354,21 +352,26 @@ class LearningSession:
     def _resolve_tool_context(
         self, tool_name: Optional[str] = None
     ) -> Tuple[Optional[str], Optional[Any]]:
-        """Resolve tool category and adapter from registry."""
+        """Resolve lowercased tool category and adapter from registry."""
         target_name = tool_name or self.active_tool
         if not target_name or not self.registry:
             return None, None
-        tool_data = lookup_tool(self.registry, target_name)
-        if not tool_data:
+        try:
+            tool_data = lookup_tool(self.registry, target_name)
+            if not tool_data:
+                return None, None
+            manifest = tool_data.get("manifest")
+            adapter = tool_data.get("adapter")
+            category = None
+            if manifest and hasattr(manifest, "meta"):
+                category = getattr(manifest.meta, "category", None) or (
+                    manifest.meta.categories[0]
+                    if getattr(manifest.meta, "categories", None)
+                    else None
+                )
+            return (category.lower() if category else None, adapter)
+        except Exception:
             return None, None
-        manifest = tool_data.get("manifest")
-        adapter = tool_data.get("adapter")
-        category = None
-        if manifest and hasattr(manifest, "meta"):
-            category = getattr(manifest.meta, "category", None) or (
-                manifest.meta.categories[0] if getattr(manifest.meta, "categories", None) else None
-            )
-        return category, adapter
 
     def select_tool(self, tool_name: str) -> Optional[ToolLearningContext]:
         """Select a tool and return its resolved learning context."""
@@ -855,27 +858,6 @@ class LearningSession:
         )
         return TutorCommandResult(handled=True, command=cmd, message=unknown_msg)
 
-    def _resolve_tool_context(
-        self, tool_name: Optional[str]
-    ) -> Tuple[Optional[str], Optional[Any]]:
-        """Resolve category and ToolAdapter instance for a tool name from the registry."""
-        if not tool_name or not self.registry:
-            return None, None
-        try:
-            tool_data = lookup_tool(self.registry, tool_name)
-            if not tool_data:
-                return None, None
-            manifest = tool_data.get("manifest")
-            adapter = tool_data.get("adapter")
-            category = (
-                getattr(manifest.meta, "category", None)
-                if manifest and hasattr(manifest, "meta")
-                else None
-            )
-            return (category.lower() if category else None, adapter)
-        except Exception:
-            return None, None
-
     async def query_tutor(
         self,
         question: str,
@@ -990,125 +972,35 @@ class LearningSession:
         tools_used: Optional[Set[str]] = None,
         tool_configs: Optional[Dict[str, Any]] = None,
     ) -> str:
-        """Serialize complete learning session state and graph findings into a .cyglab SQLite archive.
-
-        Guarantees:
-        - Atomic file permissions: 0o600 (strictly confidential to current user).
-        - Includes full command stdout buffer, AI explanation text, lab notes, target, flags, and recipe index.
-        - Attached stores export a credential-redacted graph before publication.
-        """
-        dest_dir = os.path.dirname(os.path.abspath(checkpoint_path))
-        await asyncio.to_thread(os.makedirs, dest_dir, mode=0o700, exist_ok=True)
-
-        from tempfile import TemporaryDirectory
-
-        from cyguide.coordination.ether.persistence import export_checkpoint
-
-        with TemporaryDirectory(dir=dest_dir) as staging:
-            archive = os.path.join(staging, "checkpoint.db")
-            count = None
-            if self.store:
-                count = await export_checkpoint(self.store, self.session_id, archive)
-            else:
-                os.close(os.open(archive, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-            os.chmod(archive, 0o600)
-            saved_at = datetime.now(timezone.utc).isoformat()
-            stdout_json = json.dumps(self.log_buffer)
-
-            active_tools = set(tools_used or self.tools_used)
-            if self.active_tool:
-                active_tools.add(self.active_tool)
-            tools_list = sorted(list(active_tools))
-            configs = dict(tool_configs or self.tool_configs)
-            if self.active_tool and (target or flags):
-                configs[self.active_tool] = {
-                    "target": target,
-                    "flags": flags,
-                    "recipe_idx": self.active_recipe_idx,
-                }
-
-            async with aiosqlite.connect(archive) as db:
-                await db.execute("PRAGMA trusted_schema = OFF")
-                await db.execute("PRAGMA foreign_keys = ON")
-                await migrate_checkpoint_schema(db)
-
-                await db.execute(
-                    """
-                    INSERT OR REPLACE INTO learning_state (
-                        session_id, primary_target, active_tool, tools_used, tool_configs, stdout_log, explanation_buffer, notes, model_name, saved_at, nodes_count
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        str(self.session_id),
-                        target or "",
-                        self.active_tool or "",
-                        json.dumps(tools_list),
-                        json.dumps(configs),
-                        stdout_json,
-                        self.explanation_buffer or "",
-                        self.notes or "",
-                        model_name or "",
-                        saved_at,
-                        count,
-                    ),
-                )
-                await db.commit()
-
-            os.replace(archive, checkpoint_path)
-        return checkpoint_path
+        """Serialize complete learning session state and graph findings into a .cyglab SQLite archive."""
+        return await checkpoints.save_checkpoint(
+            checkpoint_path,
+            session_id=str(self.session_id),
+            primary_target=target,
+            active_tool=self.active_tool or "",
+            tools_used=tools_used if tools_used is not None else self.tools_used,
+            tool_configs=tool_configs if tool_configs is not None else self.tool_configs,
+            active_recipe_idx=self.active_recipe_idx,
+            log_buffer=self.log_buffer,
+            explanation_buffer=self.explanation_buffer or "",
+            notes=self.notes or "",
+            model_name=model_name,
+            flags=flags,
+            store=self.store,
+        )
 
     async def load_checkpoint(self, checkpoint_path: str) -> dict:
         """Load and restore learning session state and findings from a .cyglab SQLite archive."""
         if self._run_task is not None:
             raise RuntimeError("Stop the current run before loading a checkpoint.")
-        if not os.path.exists(checkpoint_path):
-            raise FileNotFoundError(f"Checkpoint archive not found: {checkpoint_path}")
 
-        async with aiosqlite.connect(checkpoint_path) as db:
-            await db.execute("PRAGMA trusted_schema = OFF")
-            await db.execute("PRAGMA foreign_keys = ON")
-            db.row_factory = aiosqlite.Row
-            cursor = await db.execute("SELECT * FROM learning_state LIMIT 1")
-            row = await cursor.fetchone()
-            if not row:
-                raise ValueError("Corrupt checkpoint archive: missing learning_state table.")
-
-            # Dynamically resolve columns from row keys to support universal schema variations
-            col_names = [col[0] for col in cursor.description] if cursor.description else []
-            row_dict = dict(zip(col_names, row, strict=False)) if row else {}
-
-            session_id = str(row_dict.get("session_id") or "")
-            primary_target = str(row_dict.get("primary_target") or row_dict.get("target") or "")
-            active_tool = str(row_dict.get("active_tool") or row_dict.get("tool_name") or "")
-            tools_used_raw = row_dict.get("tools_used")
-            tool_configs_raw = row_dict.get("tool_configs")
-            stdout_raw = row_dict.get("stdout_log")
-            explanation_buffer = str(row_dict.get("explanation_buffer") or "")
-            notes = str(row_dict.get("notes") or "")
-            model_name = str(row_dict.get("model_name") or "")
-            saved_at = str(row_dict.get("saved_at") or "")
-
-        try:
-            log_buffer = json.loads(stdout_raw) if stdout_raw else []
-        except Exception:
-            log_buffer = []
-
-        try:
-            tools_used = set(json.loads(tools_used_raw)) if tools_used_raw else set()
-        except Exception:
-            tools_used = set()
-        if active_tool:
-            tools_used.add(active_tool)
-
-        try:
-            tool_configs = json.loads(tool_configs_raw) if tool_configs_raw else {}
-        except Exception:
-            tool_configs = {}
+        data = await checkpoints.load_checkpoint(checkpoint_path)
+        session_id = data["session_id"]
+        notes = data["notes"]
 
         from cyguide.coordination.ether.persistence import import_checkpoint
 
-        # Older exports omit the count. Only explicit NULL marks a metadata-only save.
-        if self.store and row_dict.get("nodes_count", 0) is not None:
+        if self.store and data["has_graph"]:
             self.session_id = await import_checkpoint(
                 self.store, checkpoint_path, self.workspace_id, notes
             )
@@ -1118,197 +1010,50 @@ class LearningSession:
             session_id = str(self.session_id)
         elif session_id:
             self.session_id = UUID(session_id)
-        self.primary_target = primary_target
-        self.active_tool = active_tool or self.active_tool
-        self.tools_used = tools_used
-        self.tool_configs = tool_configs
-        current_cfg = tool_configs.get(self.active_tool, {})
+
+        self.primary_target = data["primary_target"]
+        self.active_tool = data["active_tool"] or self.active_tool
+        self.tools_used = set(data["tools_used"])
+        if self.active_tool:
+            self.tools_used.add(self.active_tool)
+        self.tool_configs = data["tool_configs"]
+        current_cfg = self.tool_configs.get(self.active_tool, {})
+        if not isinstance(current_cfg, dict):
+            current_cfg = {}
         self.active_recipe_idx = current_cfg.get("recipe_idx")
-        self.log_buffer = log_buffer
-        self.explanation_buffer = explanation_buffer
+        self.log_buffer = data["log_buffer"]
+        self.explanation_buffer = data["explanation_buffer"]
         self.notes = notes
 
         return {
             "session_id": session_id,
-            "primary_target": primary_target,
-            "target": primary_target,
+            "primary_target": self.primary_target,
+            "target": self.primary_target,
             "active_tool": self.active_tool,
             "tool_name": self.active_tool,
-            "tools_used": sorted(list(self.tools_used)),
+            "tools_used": sorted(self.tools_used),
             "tool_configs": self.tool_configs,
             "flags": current_cfg.get("flags", ""),
             "recipe_idx": self.active_recipe_idx,
-            "log_buffer": log_buffer,
-            "explanation_buffer": explanation_buffer,
+            "log_buffer": self.log_buffer,
+            "explanation_buffer": self.explanation_buffer,
             "notes": notes,
-            "model_name": model_name,
-            "saved_at": saved_at,
+            "model_name": data["model_name"],
+            "saved_at": data["saved_at"],
             "checkpoint_path": checkpoint_path,
         }
 
     @staticmethod
-    def _resolve_checkpoint_file(checkpoints_dir: str, checkpoint_path: str):
-        from pathlib import Path
-
-        base_dir = Path(checkpoints_dir).resolve()
-        src = Path(checkpoint_path)
-        if (
-            src.parent.resolve() != base_dir
-            or src.is_symlink()
-            or not src.is_file()
-            or src.suffix != ".cyglab"
-        ):
-            raise ValueError("Selected checkpoint could not be found.")
-        return src
-
-    @staticmethod
     def rename_checkpoint(checkpoints_dir: str, current_path: str, new_name: str) -> str:
         """Safely rename a .cyglab checkpoint inside ``checkpoints_dir`` without overwriting."""
-        src = LearningSession._resolve_checkpoint_file(checkpoints_dir, current_path)
-
-        raw = new_name.strip()
-        if not raw:
-            raise ValueError("Enter a checkpoint name.")
-        if any(ch in raw for ch in ("/", "\\", "\x00")) or ".." in raw or raw.startswith("."):
-            if raw.lower() == ".cyglab":
-                raise ValueError("Enter a checkpoint name.")
-            raise ValueError("Invalid checkpoint name.")
-
-        stem = raw[:-7] if raw.lower().endswith(".cyglab") else raw
-        if not stem:
-            raise ValueError("Enter a checkpoint name.")
-
-        dst = src.with_name(f"{stem}.cyglab")
-        if dst == src:
-            return str(src)
-
-        # A check followed by os.rename can overwrite a concurrent save on POSIX.
-        try:
-            os.link(src, dst, follow_symlinks=False)
-        except FileExistsError as err:
-            raise ValueError("Checkpoint already exists.") from err
-        try:
-            src.unlink()
-        except OSError:
-            dst.unlink()
-            raise
-        return str(dst)
+        return checkpoints.rename_checkpoint(checkpoints_dir, current_path, new_name)
 
     @staticmethod
     def delete_checkpoint(checkpoints_dir: str, checkpoint_path: str) -> None:
         """Safely delete a .cyglab checkpoint inside ``checkpoints_dir``."""
-        src = LearningSession._resolve_checkpoint_file(checkpoints_dir, checkpoint_path)
-        try:
-            src.unlink()
-        except FileNotFoundError as err:
-            raise ValueError("Selected checkpoint could not be found.") from err
+        checkpoints.delete_checkpoint(checkpoints_dir, checkpoint_path)
 
     @staticmethod
     def list_checkpoints(checkpoints_dir: str) -> List[dict]:
         """Scan a directory for .cyglab checkpoints and return metadata sorted newest first."""
-        if not os.path.isdir(checkpoints_dir):
-            return []
-
-        import sqlite3
-
-        entries = []
-        for fname in os.listdir(checkpoints_dir):
-            if not fname.endswith(".cyglab"):
-                continue
-            fpath = os.path.join(checkpoints_dir, fname)
-            try:
-                st = os.stat(fpath)
-                mtime = st.st_mtime
-                size = st.st_size
-
-                primary_target = ""
-                active_tool = "lab"
-                tools_used = []
-                recipe_idx = None
-                notes_preview = ""
-                saved_at = ""
-                nodes_count = 0
-                log_count = 0
-
-                # Quick synchronous sqlite read
-                try:
-                    conn = sqlite3.connect(fpath, timeout=1.0)
-                    conn.execute("PRAGMA trusted_schema = OFF")
-                    conn.execute("PRAGMA foreign_keys = ON")
-                    conn.row_factory = sqlite3.Row
-                    cursor = conn.cursor()
-                    cursor.execute("SELECT * FROM learning_state LIMIT 1")
-                    row = cursor.fetchone()
-                    if row:
-                        col_names = [c[0] for c in cursor.description] if cursor.description else []
-                        row_dict = dict(zip(col_names, row, strict=False))
-                        primary_target = str(
-                            row_dict.get("primary_target") or row_dict.get("target") or ""
-                        )
-                        active_tool = str(
-                            row_dict.get("active_tool") or row_dict.get("tool_name") or active_tool
-                        )
-                        raw_tools = row_dict.get("tools_used")
-                        if raw_tools:
-                            try:
-                                tools_used = json.loads(raw_tools)
-                            except Exception:
-                                tools_used = []
-                        if not tools_used and active_tool and active_tool != "lab":
-                            tools_used = [active_tool]
-
-                        raw_notes = (str(row_dict.get("notes") or "")).strip()
-                        notes_preview = (
-                            (raw_notes[:75] + "...") if len(raw_notes) > 75 else raw_notes
-                        )
-                        saved_at = str(row_dict.get("saved_at") or "")
-
-                        flags = ""
-                        raw_configs = row_dict.get("tool_configs")
-                        if raw_configs:
-                            try:
-                                parsed_cfg = json.loads(raw_configs)
-                                if active_tool and active_tool in parsed_cfg:
-                                    recipe_idx = parsed_cfg[active_tool].get("recipe_idx")
-                                    flags = parsed_cfg[active_tool].get("flags", "")
-                            except Exception:
-                                pass
-
-                        stdout_log_val = row_dict.get("stdout_log")
-                        if stdout_log_val:
-                            try:
-                                parsed_logs = json.loads(stdout_log_val)
-                                log_count = len(parsed_logs) if isinstance(parsed_logs, list) else 0
-                            except Exception:
-                                log_count = 0
-
-                        nodes_count = int(row_dict.get("nodes_count") or 0)
-
-                    conn.close()
-                except Exception:
-                    pass
-
-                entries.append(
-                    {
-                        "filename": fname,
-                        "path": fpath,
-                        "primary_target": primary_target,
-                        "target": primary_target,
-                        "active_tool": active_tool,
-                        "tool_name": active_tool,
-                        "tools_used": tools_used,
-                        "recipe_idx": recipe_idx,
-                        "flags": flags,
-                        "nodes_count": nodes_count,
-                        "log_count": log_count,
-                        "notes_preview": notes_preview,
-                        "saved_at": saved_at,
-                        "size_bytes": size,
-                        "mtime": mtime,
-                    }
-                )
-            except OSError:
-                continue
-
-        entries.sort(key=lambda x: x["mtime"], reverse=True)
-        return entries
+        return checkpoints.list_checkpoints(checkpoints_dir)

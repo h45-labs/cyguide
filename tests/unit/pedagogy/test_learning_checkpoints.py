@@ -641,8 +641,10 @@ async def test_checkpoint_picker(monkeypatch, tmp_path, count):
         )
         for i in range(count)
     ]
+    from cyguide.coordination import checkpoints
+
     saves[-1]["filename"] = "long-" + "name" * 28 + ".cyglab"
-    monkeypatch.setattr(LearningSession, "list_checkpoints", lambda _: saves)
+    monkeypatch.setattr(checkpoints, "list_checkpoints", lambda _: saves)
     app = CyGuideApp(db_path=":memory:")
     results = []
     async with app.run_test(size=(132, 42)) as pilot:
