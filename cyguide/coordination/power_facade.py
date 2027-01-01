@@ -10,6 +10,7 @@ from ether import (
     ActionGateway,
     ExecutionSession,
     Executor,
+    GatePolicy,
     GraphAnalyticsEngine,
     GraphStore,
     ToolRegistry,
@@ -76,11 +77,12 @@ class PowerWorkspaceFacade:
         executor: Executor,
         registry: ToolRegistry,
         command_runner: Optional[CommandRunner] = None,
+        policy: GatePolicy = GatePolicy.UNRESTRICTED,
     ):
         self._store = store
         self.executor = executor
         self.registry = registry
-        self.gateway = ActionGateway(registry, store)
+        self.gateway = ActionGateway(registry, store, policy=policy)
 
         # Injected or default CommandRunner for ExecutionSession
         self.runner = executor if command_runner is None else command_runner

@@ -27,6 +27,7 @@ ALLOWED = {
         REGISTRY,
         "ether.ActionGateway",
         "ether.Executor",
+        "ether.GatePolicy",
         "ether.GraphAnalyticsEngine",
         "ether.sanitize_subprocess_env",
         "ether.core.session.CommandRunner",
