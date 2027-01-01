@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import shlex
-from typing import Any, Dict, List, Optional, Protocol, Tuple, runtime_checkable
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Tuple, runtime_checkable
 from uuid import UUID
 
 from ether import ExecutionSession, GraphStore, ToolRegistry
 
-from cyguide.pedagogy.explainer import ExplanationTutor
+if TYPE_CHECKING:
+    from cyguide.pedagogy.explainer import ExplanationTutor
 
 
 def display_command(tool_name: str, params: dict[str, Any]) -> str:
