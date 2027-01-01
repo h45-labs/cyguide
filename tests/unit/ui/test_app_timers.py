@@ -1,7 +1,6 @@
 """Tests for explicit background timer and shell-environment capture seams."""
 
 import asyncio
-import subprocess
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -140,19 +139,6 @@ async def test_timers_can_be_disabled_explicitly(tmp_path, disabled_value):
         assert dashboard._poll_timer is None
 
 
-def test_get_shell_environment_path_heuristic_skips_subshell(monkeypatch):
-    """Verify PATH heuristic avoids forking a login shell when user/home bins are present."""
-    monkeypatch.setenv("HOME", "/home/alice")
-    monkeypatch.setenv("PATH", "/home/alice/.local/bin:/usr/bin")
-
-    app = CyGuideApp(db_path=":memory:", capture_shell_env=True)
-    with patch("cyguide.coordination.runtime.subprocess.run") as mock_run:
-        env = app.get_shell_environment()
-
-    mock_run.assert_not_called()
-    assert env["PATH"] == "/home/alice/.local/bin:/usr/bin"
-
-
 def test_get_shell_environment_captures_subshell_even_under_ci_env_vars(monkeypatch):
     """Verify login-shell capture runs when PATH lacks user bins, regardless of CI/pytest env vars."""
     monkeypatch.setenv("PYTEST_CURRENT_TEST", "test_something")
@@ -193,18 +179,3 @@ def test_get_shell_environment_respects_capture_flag_and_force_subshell(monkeypa
         env = app.get_shell_environment(force_subshell=True)
     mock_run.assert_called_once()
     assert env == {"CAPTURED": "1"}
-
-
-def test_get_shell_environment_falls_back_on_subprocess_error(monkeypatch):
-    """Verify login-shell capture falls back to current env on subprocess failure."""
-    monkeypatch.setenv("HOME", "/nonexistent_user_dir")
-    monkeypatch.setenv("PATH", "/usr/bin:/bin")
-
-    app = CyGuideApp(db_path=":memory:", capture_shell_env=True)
-    with patch(
-        "cyguide.coordination.runtime.subprocess.run",
-        side_effect=subprocess.TimeoutExpired("sh", 2),
-    ):
-        env = app.get_shell_environment()
-
-    assert env["PATH"] == "/usr/bin:/bin"

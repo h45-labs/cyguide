@@ -2,7 +2,7 @@
 
 import pytest
 from textual.containers import Horizontal, VerticalScroll
-from textual.widgets import Button, Input, ListView, Static
+from textual.widgets import Button, Input, Label, ListView, Static
 
 from cyguide.app import CyGuideApp
 from cyguide.ui.screens.tool_browser import (
@@ -18,8 +18,8 @@ pytestmark = pytest.mark.usefixtures("lesson_catalog")
 
 
 @pytest.mark.asyncio
-async def test_tool_browser_deterministic_ordering():
-    """Verify categories and tools follow canonical curriculum ordering deterministically."""
+async def test_tool_browser_ordering_search_focus_and_layout():
+    """Verify canonical ordering, split layout, search filtering, focus keys, and right-arrow launch."""
     app = CyGuideApp(db_path=":memory:")
     async with app.run_test(size=(140, 35)) as pilot:
         await app.push_screen("tool_browser")
@@ -27,15 +27,15 @@ async def test_tool_browser_deterministic_ordering():
 
         screen = app.screen
         assert isinstance(screen, ToolBrowserScreen)
+        assert not screen.query("#open-courses")
 
         tool_list = screen.query_one("#tool_list", ListView)
         assert len(tool_list.children) > 0
 
-        # Collect category headers and tool items in order
+        # 1. Deterministic canonical ordering
         categories_found = []
         tools_by_category = {}
         current_cat = None
-
         for item in tool_list.children:
             if isinstance(item, CategoryHeaderItem):
                 current_cat = item.category_name
@@ -45,38 +45,19 @@ async def test_tool_browser_deterministic_ordering():
                 assert current_cat is not None
                 tools_by_category[current_cat].append(item.tool_name)
 
-        # 1. Verify exact category order matches canonical curriculum
         assert categories_found == CANONICAL_CATEGORIES
-
-        # 2. Verify exact tool order within each category matches dev specification
         for cat, expected_tools in CANONICAL_TOOL_ORDER.items():
             assert tools_by_category[cat] == expected_tools
 
-
-@pytest.mark.asyncio
-async def test_tool_browser_split_layout_and_inspector_live_update():
-    """Verify Master-Detail layout panes and live inspector updates on navigation."""
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=(140, 35)) as pilot:
-        await app.push_screen("tool_browser")
-        await pilot.pause()
-
-        screen = app.screen
-        assert isinstance(screen, ToolBrowserScreen)
-
-        # Verify layout components exist
+        # 2. Split layout & inspector live update
         catalog_pane = screen.query_one("#tool_catalog_pane")
         inspector_pane = screen.query_one(ToolInspectorPane)
         search_input = screen.query_one("#search_input", Input)
-
-        tool_list = screen.query_one("#tool_list", ListView)
         assert catalog_pane is not None
         assert inspector_pane is not None
-        # Focus is directly on the tool list pane for instant keyboard sliding
         assert tool_list.has_focus
         assert not search_input.has_focus
 
-        # The summary and recipes flow together at every width.
         preview = inspector_pane.query_one("#inspector_desc_scroll", VerticalScroll)
         assert preview.query_one("#inspector_recipes_card").display
         assert (
@@ -84,46 +65,19 @@ async def test_tool_browser_split_layout_and_inspector_live_update():
             <= preview.query_one("#inspector_recipes_card").region.y
         )
 
-        # Initially, first tool (nmap) is active in inspector
         assert inspector_pane.active_tool == "nmap"
         assert len(inspector_pane.query(".inspector_recipe_row")) == 7
         desc_text = inspector_pane.query_one("#inspector_desc_text", Static)
         assert "RFC 793" not in str(desc_text.content)
 
-        # Reloading the registry can replace the metadata for an existing name.
         manifest = app.registry.get_tool("nmap")["manifest"]
+        orig_summary = manifest.meta.one_line_summary
         manifest.meta.one_line_summary = "Updated lesson"
         await inspector_pane.show_tool("nmap", manifest)
         assert "Updated lesson" in str(desc_text.content)
+        manifest.meta.one_line_summary = orig_summary
 
-        # Arrow down in list to next tool (whois)
-        await pilot.press("down")
-        await pilot.pause()
-        assert tool_list.has_focus
-        assert inspector_pane.active_tool == "whois"
-        assert len(inspector_pane.query(".inspector_recipe_row")) == 3
-        assert "Updated lesson" not in str(desc_text.content)
-
-        # Press right arrow to launch the highlighted tool (whois) directly into learning mode
-        await pilot.press("right")
-        await pilot.pause()
-        assert app.learning_mode_tool == "whois"
-        assert app.screen.__class__.__name__ in ("LearningModeScreen", "LearningScreen")
-
-
-@pytest.mark.asyncio
-async def test_tool_browser_search_filter_and_empty_state():
-    """Verify search filtering across tool names, categories, recipes, and flags."""
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=(140, 35)) as pilot:
-        await app.push_screen("tool_browser")
-        await pilot.pause()
-
-        screen = app.screen
-        search_input = screen.query_one("#search_input", Input)
-        inspector_pane = screen.query_one(ToolInspectorPane)
-
-        # 1. Filter by tool name
+        # 3. Search filtering & empty state
         search_input.value = "gobuster"
         await pilot.pause()
         assert inspector_pane.active_tool == "gobuster"
@@ -134,12 +88,10 @@ async def test_tool_browser_search_filter_and_empty_state():
         assert tool_items[0].tool_name == "gobuster"
         assert str(screen.query_one("#browser_stats_badge").render()) == "1 tool"
 
-        # 2. Filter by flag (e.g. -sV)
         search_input.value = "-sV"
         await pilot.pause()
         assert inspector_pane.active_tool == "nmap"
 
-        # 3. Filter with no matches
         search_input.value = "nonexistent_query_xyz"
         await pilot.pause()
         assert inspector_pane.active_tool is None
@@ -149,66 +101,133 @@ async def test_tool_browser_search_filter_and_empty_state():
         assert "clear" in str(inspector_pane.query_one("#inspector_desc_text").render()).lower()
         assert len(screen.query(ToolListItem)) == 0
 
+        # 4. Focus keys, Tab to inspector/action, and no unintended launches
+        search_input.value = ""
+        await pilot.pause()
+        search_input.focus()
+        await pilot.press("right")
+        await pilot.pause()
+        assert app.screen is screen
+
+        search_input.value = "nmap"
+        search_input.cursor_position = len(search_input.value)
+        await pilot.pause()
+        await pilot.press("left", "backspace", "a")
+        await pilot.pause()
+        assert search_input.value == "nmap"
+        assert app.screen is screen
+
+        visited_ids = set()
+        for _ in range(10):
+            await pilot.press("tab")
+            await pilot.pause()
+            if screen.focused and screen.focused.id:
+                visited_ids.add(screen.focused.id)
+        assert "inspector_desc_scroll" in visited_ids
+        assert "open-courses" not in visited_ids
+
+        preview.focus()
+        await pilot.press("up", "right", "enter", "space")
+        await pilot.pause()
+        assert app.screen is screen
+        assert preview.has_focus
+
+        # 5. Clear search, arrow down to whois, and right arrow launches learning mode
+        search_input.value = ""
+        await pilot.pause()
+        tool_list.focus()
+        await pilot.pause()
+        await pilot.press("down")
+        await pilot.pause()
+        assert tool_list.has_focus
+        assert inspector_pane.active_tool == "whois"
+        assert len(inspector_pane.query(".inspector_recipe_row")) == 3
+        assert "Updated lesson" not in str(desc_text.content)
+
+        await pilot.press("right")
+        await pilot.pause()
+        assert app.learning_mode_tool == "whois"
+        assert app.screen.__class__.__name__ in ("LearningModeScreen", "LearningScreen")
+
 
 @pytest.mark.asyncio
-async def test_tool_browser_launch_actions():
-    """Verify tool selection via Enter, click, and Start Lesson button."""
+async def test_tool_browser_launch_type_to_search_and_stale_guard():
+    """Verify stale search guard, Start Lesson button, and type-to-search Enter launch."""
     app = CyGuideApp(db_path=":memory:")
     async with app.run_test(size=(140, 35)) as pilot:
         await app.push_screen("tool_browser")
         await pilot.pause()
 
         screen = app.screen
+        assert isinstance(screen, ToolBrowserScreen)
+        search_input = screen.query_one("#search_input", Input)
+        tool_list = screen.query_one("#tool_list", ListView)
         inspector_pane = screen.query_one(ToolInspectorPane)
         assert inspector_pane.active_tool == "nmap"
 
-        # 1. Click Start Lesson button
-        start_btn = inspector_pane.query_one("#start_lesson_btn", Button)
-        start_btn.press()
+        # 1. Zero-match query and empty list Enter/Right must not launch stale tool
+        search_input.focus()
+        search_input.value = "nonexistent_query_xyz"
+        await pilot.press("enter")
         await pilot.pause()
+        assert app.screen is screen
+        assert inspector_pane.active_tool is None
+        assert str(screen.query_one("#browser_stats_badge").render()) == "0 tools"
 
+        tool_list.focus()
+        await pilot.press("enter")
+        await pilot.press("right")
+        await pilot.pause()
+        assert app.screen is screen
+
+        # 2. Rapid query change followed by Enter launches the new match (whois)
+        search_input.focus()
+        search_input.value = "gobuster"
+        search_input.value = "whois"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.learning_mode_tool == "whois"
+        assert app.screen.__class__.__name__ in ("LearningModeScreen", "LearningScreen")
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is screen
+
+        # 3. Click Start Lesson button on nmap
+        search_input.value = "nmap"
+        await pilot.pause()
+        assert inspector_pane.active_tool == "nmap"
+        inspector_pane.query_one("#start_lesson_btn", Button).press()
+        await pilot.pause()
         assert app.learning_mode_tool == "nmap"
         assert (
             app.screen.name == "learning_mode"
             or app.screen.__class__.__name__ == "LearningModeScreen"
         )
 
-
-@pytest.mark.asyncio
-async def test_tool_browser_type_to_search_and_enter_launch():
-    """Verify auto-typing into search from list and pressing Enter launches closest match."""
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=(140, 35)) as pilot:
-        await app.push_screen("tool_browser")
+        await pilot.press("escape")
         await pilot.pause()
+        assert app.screen is screen
 
-        screen = app.screen
-        search_input = screen.query_one("#search_input", Input)
-        tool_list = screen.query_one("#tool_list", ListView)
-        inspector_pane = screen.query_one(ToolInspectorPane)
-
-        # 1. Move focus down to tool list
+        # 4. Type-to-search from list ("/" literal, then "who" + Enter)
+        search_input.value = ""
+        await pilot.pause()
+        tool_list.focus()
         await pilot.press("down")
         await pilot.pause()
         assert tool_list.has_focus
 
-        # 2. Typing "/" from the list enters "/" literally into search_input
         await pilot.press("slash")
         await pilot.pause()
         assert search_input.has_focus and search_input.value == "/"
 
-        # Clear and return to the list, then type "w", "h", "o" while list is focused
         await pilot.press("ctrl+u", "down", "w", "h", "o")
         await pilot.pause()
-
-        # Search bar should receive the typed characters automatically
         assert search_input.value == "who"
         assert inspector_pane.active_tool == "whois"
 
-        # 3. Pressing Enter should immediately launch the highlighted tool (whois)
         await pilot.press("enter")
         await pilot.pause()
-
         assert app.learning_mode_tool == "whois"
         assert (
             app.screen.name == "learning_mode"
@@ -217,35 +236,71 @@ async def test_tool_browser_type_to_search_and_enter_launch():
 
 
 @pytest.mark.asyncio
-async def test_tool_browser_single_escape_and_fresh_resume():
-    """Verify single escape exits directly to dashboard and fresh resume with no duplication."""
+async def test_tool_browser_escape_resume_and_category_filtering():
+    """Verify category filtering, Help roundtrip, single Esc exit, and fresh resume."""
     app = CyGuideApp(db_path=":memory:")
     async with app.run_test(size=(140, 35)) as pilot:
-        await app.push_screen("tool_browser")
         await pilot.pause()
 
+        # 1. Open category from Home (before tool_browser is mounted)
+        app.open_recipe_category("Web Enumeration")
+        await pilot.pause()
         screen = app.screen
-        search_input = screen.query_one("#search_input", Input)
-        inspector_pane = screen.query_one(ToolInspectorPane)
+        assert isinstance(screen, ToolBrowserScreen)
+        assert screen.query_one("#search_input", Input).value == "Web Enumeration"
+        assert [item.tool_name for item in screen.query(ToolListItem)] == [
+            "gobuster",
+            "ffuf",
+            "http_probe",
+        ]
+        assert str(screen.query_one("#browser_stats_badge").render()) == "3 tools"
 
-        # 1. Type filter
-        search_input.value = "nuclei"
+        await pilot.press("down")
         await pilot.pause()
-        assert inspector_pane.active_tool == "nuclei"
+        assert screen.query_one(ToolInspectorPane).active_tool == "ffuf"
 
-        # 2. Single escape immediately exits to dashboard
+        # 2. Help roundtrip (F1 -> Esc) preserves query and selected tool
+        await pilot.press("f1")
+        await pilot.pause()
+        assert app.screen is not screen
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is screen
+        assert screen.query_one("#search_input", Input).value == "Web Enumeration"
+        assert screen.query_one(ToolInspectorPane).active_tool == "ffuf"
+
+        # 3. Exit to Home resets query, then another category filter works on already-mounted screen
         await pilot.press("escape")
         await pilot.pause()
         assert app.screen.__class__.__name__ in ("DashboardScreen", "HomeScreen")
 
-        # 3. Resuming tool_browser returns to fresh search bar but preserves active tool highlighter
+        app.open_recipe_category("Vulnerability Assessment")
+        await pilot.pause()
+        assert app.screen is screen
+        assert screen.query_one("#search_input", Input).value == "Vulnerability Assessment"
+        assert [item.tool_name for item in screen.query(ToolListItem)] == [
+            "nikto",
+            "searchsploit",
+            "nuclei",
+            "sqlmap",
+        ]
+
+        # 4. Single escape exits directly to dashboard and fresh resume preserves highlight
+        search_input = screen.query_one("#search_input", Input)
+        inspector_pane = screen.query_one(ToolInspectorPane)
+        search_input.value = "nuclei"
+        await pilot.pause()
+        assert inspector_pane.active_tool == "nuclei"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen.__class__.__name__ in ("DashboardScreen", "HomeScreen")
+
         await app.switch_screen("tool_browser")
         await pilot.pause()
         screen = app.screen
         assert isinstance(screen, ToolBrowserScreen)
-        # Search input is completely fresh and clean
         assert screen.query_one("#search_input", Input).value == ""
-        # Highlighter stays on the same tool option as before entering (nuclei)
         assert screen.query_one(ToolInspectorPane).active_tool == "nuclei"
         assert len(screen.query_one(ToolInspectorPane).query(".inspector_recipe_row")) == 5
 
@@ -275,10 +330,6 @@ async def test_tool_sidebar_completion_checkmarks_and_alignment(monkeypatch):
     )
 
     async with app.run_test(size=(80, 24)) as pilot:
-        # Pre-mark:
-        # - ffuf has a stale mark but 0 current recipes/cards -> must stay unmarked
-        # - gobuster has 1 of 2 cards (partial) -> must stay unmarked
-        # - whois has 0 marks (undone) -> must stay unmarked
         app.dashboard_service.toggle_recipe_complete("ffuf", "Ghost Recipe")
         app.dashboard_service.toggle_recipe_complete("gobuster", "Gobuster A")
 
@@ -294,13 +345,11 @@ async def test_tool_sidebar_completion_checkmarks_and_alignment(monkeypatch):
         assert not items["gobuster"].query(".catalogue_done_mark")
         assert not items["whois"].query(".catalogue_done_mark")
 
-        # Complete all current recipes for nmap and all bundled cards for gobuster.
         nmap_recipes = app.registry.get_tool("nmap")["manifest"].learning.recipes
         for recipe in nmap_recipes:
             app.dashboard_service.toggle_recipe_complete("nmap", recipe.name)
         app.dashboard_service.toggle_recipe_complete("gobuster", "Gobuster B")
 
-        # Refresh and verify only nmap and gobuster show green ✓.
         await screen.refresh_catalogue("")
         await pilot.pause()
 
@@ -313,11 +362,9 @@ async def test_tool_sidebar_completion_checkmarks_and_alignment(monkeypatch):
         assert not items["ffuf"].query(".catalogue_done_mark")
         assert not items["whois"].query(".catalogue_done_mark")
 
-        # Labels stay left-aligned at the exact same x whether marked or unmarked.
         label_xs = {item.query_one(".tool_name_label").region.x for item in items.values()}
         assert len(label_xs) == 1
 
-        # Scrollbar remains flush right.
         listing = screen.query_one("#tool_list", ListView)
         scrollbar = listing.vertical_scrollbar
         assert scrollbar.display
@@ -327,7 +374,6 @@ async def test_tool_sidebar_completion_checkmarks_and_alignment(monkeypatch):
             == screen.query_one("#tool_catalog_pane").region.right
         )
 
-        # Verify manifest recipes take precedence over bundled cards if both exist.
         from cyguide.ui.widgets.tool_inspector import is_tool_complete
 
         nmap_manifest = app.registry.get_tool("nmap")["manifest"]
@@ -348,11 +394,9 @@ async def test_tool_sidebar_completion_checkmarks_and_alignment(monkeypatch):
             frozenset({"Stale"}),
         )
 
-        # Verify no duplicated items in tool list or recipes in inspector
         tool_items = [item.tool_name for item in screen.query(ToolListItem)]
         assert len(tool_items) == len(set(tool_items))
 
-        # 4. Enter learning mode for nuclei, press Esc to return, verify query & tool are preserved
         search_input = screen.query_one("#search_input", Input)
         search_input.value = "nuclei"
         await pilot.pause()
@@ -369,140 +413,8 @@ async def test_tool_sidebar_completion_checkmarks_and_alignment(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_tool_browser_opens_only_the_current_search_result():
-    """Verify Enter/Right never launch a stale tool during rapid edits or on zero matches."""
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=(140, 35)) as pilot:
-        await app.push_screen("tool_browser")
-        await pilot.pause()
-
-        screen = app.screen
-        assert isinstance(screen, ToolBrowserScreen)
-        search_input = screen.query_one("#search_input", Input)
-        tool_list = screen.query_one("#tool_list", ListView)
-        inspector_pane = screen.query_one(ToolInspectorPane)
-        assert inspector_pane.active_tool == "nmap"
-
-        # 1. Immediate Enter after typing a zero-match query
-        search_input.focus()
-        search_input.value = "nonexistent_query_xyz"
-        await pilot.press("enter")
-        await pilot.pause()
-        assert app.screen is screen
-        assert inspector_pane.active_tool is None
-        assert str(screen.query_one("#browser_stats_badge").render()) == "0 tools"
-
-        # 2. Moving focus to empty list and pressing Enter or Right must not launch stale tool
-        tool_list.focus()
-        await pilot.press("enter")
-        await pilot.press("right")
-        await pilot.pause()
-        assert app.screen is screen
-
-        # 3. Rapid query change followed by immediate Enter launches the new match, not stale one
-        search_input.focus()
-        search_input.value = "gobuster"
-        search_input.value = "whois"
-        await pilot.press("enter")
-        await pilot.pause()
-        assert app.learning_mode_tool == "whois"
-        assert app.screen.__class__.__name__ in ("LearningModeScreen", "LearningScreen")
-
-
-@pytest.mark.asyncio
-async def test_tool_browser_category_filtering_and_help_roundtrip():
-    """Verify Home category filtering and Help roundtrip preserve query and selection."""
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=(140, 35)) as pilot:
-        await pilot.pause()
-
-        # 1. Open category from Home (before tool_browser is mounted)
-        app.open_recipe_category("Web Enumeration")
-        await pilot.pause()
-        screen = app.screen
-        assert isinstance(screen, ToolBrowserScreen)
-        assert screen.query_one("#search_input", Input).value == "Web Enumeration"
-        tool_names = [item.tool_name for item in screen.query(ToolListItem)]
-        assert tool_names == ["gobuster", "ffuf", "http_probe"]
-        assert str(screen.query_one("#browser_stats_badge").render()) == "3 tools"
-
-        # Move to second tool in filtered list (ffuf)
-        await pilot.press("down")
-        await pilot.pause()
-        assert screen.query_one(ToolInspectorPane).active_tool == "ffuf"
-
-        # 2. Help roundtrip (F1 -> Esc) preserves query and selected tool
-        await pilot.press("f1")
-        await pilot.pause()
-        assert app.screen is not screen
-        await pilot.press("escape")
-        await pilot.pause()
-        assert app.screen is screen
-        assert screen.query_one("#search_input", Input).value == "Web Enumeration"
-        assert screen.query_one(ToolInspectorPane).active_tool == "ffuf"
-
-        # 3. Exit to Home resets query, then another category filter works on already-mounted screen
-        await pilot.press("escape")
-        await pilot.pause()
-        assert app.screen.__class__.__name__ in ("DashboardScreen", "HomeScreen")
-
-        app.open_recipe_category("Vulnerability Assessment")
-        await pilot.pause()
-        assert app.screen is screen
-        assert screen.query_one("#search_input", Input).value == "Vulnerability Assessment"
-        tool_names = [item.tool_name for item in screen.query(ToolListItem)]
-        assert tool_names == ["nikto", "searchsploit", "nuclei", "sqlmap"]
-
-
-@pytest.mark.asyncio
-async def test_tool_browser_focus_keys_tab_and_no_unintended_launch():
-    """Verify input editing keys, Tab to inspector/action, and no launches when focus elsewhere."""
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=(140, 35)) as pilot:
-        await app.push_screen("tool_browser")
-        await pilot.pause()
-
-        screen = app.screen
-        assert isinstance(screen, ToolBrowserScreen)
-        assert not screen.query("#open-courses")
-        search_input = screen.query_one("#search_input", Input)
-        desc_scroll = screen.query_one("#inspector_desc_scroll", VerticalScroll)
-
-        # 1. Right/Left in empty or populated search_input must not launch
-        search_input.focus()
-        await pilot.press("right")
-        await pilot.pause()
-        assert app.screen is screen
-
-        search_input.value = "nmap"
-        await pilot.pause()
-        await pilot.press("left", "backspace", "a")
-        await pilot.pause()
-        assert search_input.value == "nmap"
-        assert app.screen is screen
-
-        # 2. Tab reaches inspector scroll; keys there don't launch
-        visited_ids = set()
-        for _ in range(10):
-            await pilot.press("tab")
-            await pilot.pause()
-            if screen.focused and screen.focused.id:
-                visited_ids.add(screen.focused.id)
-        assert "inspector_desc_scroll" in visited_ids
-        assert "open-courses" not in visited_ids
-
-        desc_scroll.focus()
-        await pilot.press("up", "right", "enter", "space")
-        await pilot.pause()
-        assert app.screen is screen
-        assert desc_scroll.has_focus
-
-
-@pytest.mark.asyncio
 async def test_tool_browser_search_bar_flat_layout_and_alignment():
     """Verify single-line full-width search field layout, focus rails, and alignment at 80x24 and 160x42."""
-    from textual.widgets import Label
-
     app = CyGuideApp(db_path=":memory:")
     async with app.run_test(size=(80, 24)) as pilot:
         await app.push_screen("tool_browser")
@@ -557,23 +469,10 @@ async def test_tool_browser_search_bar_flat_layout_and_alignment():
         assert tool_list.has_focus
         assert not search_bar.has_focus_within
 
-    app_wide = CyGuideApp(db_path=":memory:")
-    async with app_wide.run_test(size=(160, 42)) as pilot:
-        await app_wide.push_screen("tool_browser")
+        # Resize to 160x42: wide layout keeps search in the sidebar
+        await pilot.resize_terminal(160, 42)
         await pilot.pause()
-
-        screen = app_wide.screen
-        assert isinstance(screen, ToolBrowserScreen)
         assert screen.has_class("wide")
-
-        search_bar = screen.query_one("#search_bar", Horizontal)
-        search_input = screen.query_one("#search_input", Input)
-        workspace = screen.query_one("#browser_workspace", Horizontal)
-        catalog_pane = screen.query_one("#tool_catalog_pane")
-        resizer = screen.query_one("#browser_sidebar_resizer")
-        inspector_pane = screen.query_one(ToolInspectorPane)
-
-        # 160x42: search stays in the sidebar
         assert search_bar.region.height == 3
         assert search_input.region.height == 1
         assert catalog_pane.region.contains_region(search_bar.region)

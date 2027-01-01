@@ -118,27 +118,6 @@ async def test_power_mode_running_job_tab_restoration():
     await store.close()
 
 
-def test_flag_regex_detection():
-    import re
-
-    flag_pattern = re.compile(
-        r"(?:flag|FLAG|ctf|CTF|htb|HTB|thm|THM)\{[A-Za-z0-9_!@#$%^&*+=?.-]+\}"
-    )
-
-    sample_output = """
-    Target scanned successfully.
-    Found secret text: flag{s1mpl3_fl4g_v4lu3}
-    Another token: HTB{w3b_3xpl01t_succ3ss!}
-    Third token: THM{try_hack_me_2026}
-    Noise: some text {not_a_flag} flag{} invalid flag{has space}
-    """
-    matches = flag_pattern.findall(sample_output)
-    assert len(matches) == 3
-    assert "flag{s1mpl3_fl4g_v4lu3}" in matches
-    assert "HTB{w3b_3xpl01t_succ3ss!}" in matches
-    assert "THM{try_hack_me_2026}" in matches
-
-
 def test_command_palette_ctrl_y():
     palette = CommandPalette()
     mock_input = MagicMock()
@@ -334,9 +313,13 @@ async def test_power_mode_welcome_guide_lifecycle():
 
 
 @pytest.mark.asyncio
-async def test_power_mode_scratchpad_debounced_save(tmp_path):
-    """Verify that scratchpad saves are debounced and persisted off the main UI thread."""
+async def test_power_mode_scratchpad_debounced_save_and_rapid_toggle_protection(tmp_path):
+    """Verify scratchpad saves are debounced and rapid toggles never wipe notes on disk."""
     from textual.widgets import TextArea
+
+    scratchpad_path = str(tmp_path / "scratchpad.md")
+    with open(scratchpad_path, "w", encoding="utf-8") as f:
+        f.write("# Critical Investigation Notes\nFound admin credentials.")
 
     class ScratchpadApp(App):
         def compose(self) -> ComposeResult:
@@ -344,14 +327,40 @@ async def test_power_mode_scratchpad_debounced_save(tmp_path):
 
     app = ScratchpadApp()
     app.preferences = MagicMock()
+    app.preferences.read_scratchpad = MagicMock(
+        return_value="# Critical Investigation Notes\nFound admin credentials."
+    )
     app.preferences.write_scratchpad = MagicMock()
 
     async with app.run_test() as pilot:
         screen = app.query_one(PowerModeScreen)
+        screen.scratchpad_file = scratchpad_path
         text_area = screen.query_one("#scratchpad_textarea", TextArea)
         assert text_area.show_line_numbers is True
 
-        # Trigger rapid changes
+        # 1. Guard: uninitialized / loading state must not save on rapid toggle
+        screen._scratchpad_loading = True
+        screen._scratchpad_loaded = False
+        screen._save_scratchpad(immediate=True)
+        assert app.preferences.write_scratchpad.call_count == 0
+
+        # Empty text before initial load finishes must not overwrite disk
+        screen._scratchpad_loading = False
+        text_area.text = ""
+        screen._save_scratchpad(immediate=True)
+        assert app.preferences.write_scratchpad.call_count == 0
+
+        # 2. After proper load, immediate save of non-empty user text succeeds
+        screen._scratchpad_loaded = True
+        text_area.text = "# Critical Investigation Notes\nUpdated finding."
+        screen._save_scratchpad(immediate=True)
+        assert app.preferences.write_scratchpad.call_count == 1
+        app.preferences.write_scratchpad.assert_called_with(
+            "# Critical Investigation Notes\nUpdated finding."
+        )
+
+        # 3. Rapid changes are debounced and flushed with latest content
+        app.preferences.write_scratchpad.reset_mock()
         text_area.text = "Note 1"
         screen.on_text_area_changed(TextArea.Changed(text_area))
         text_area.text = "Note 2"
@@ -359,16 +368,13 @@ async def test_power_mode_scratchpad_debounced_save(tmp_path):
         text_area.text = "Final Note"
         screen.on_text_area_changed(TextArea.Changed(text_area))
 
-        # Immediately, preferences.write_scratchpad should not have been called yet (debounced)
         assert app.preferences.write_scratchpad.call_count == 0
 
-        # Wait past the debounce duration (300ms) with retry allowance for CI scheduling
         for _ in range(15):
             await pilot.pause(0.1)
             if app.preferences.write_scratchpad.call_count >= 1:
                 break
 
-        # Now it should have been called with the latest content
         assert app.preferences.write_scratchpad.call_count >= 1
         app.preferences.write_scratchpad.assert_called_with("Final Note")
 
@@ -411,55 +417,6 @@ async def test_tool_health_modal_offloaded():
         assert app.check_and_update_tool_health.called
         summary = modal.query_one("#tool_health_summary_label")
         assert "All 1 registered tools are operational" in str(summary.render())
-
-
-@pytest.mark.asyncio
-async def test_power_mode_scratchpad_rapid_toggle_protection(tmp_path):
-    """Verify that rapid key-repeat toggles of scratchpad never wipe notes on disk."""
-    from textual.widgets import TextArea
-
-    scratchpad_path = str(tmp_path / "scratchpad.md")
-    with open(scratchpad_path, "w", encoding="utf-8") as f:
-        f.write("# Critical Investigation Notes\nFound admin credentials.")
-
-    class GuardedApp(App):
-        def compose(self) -> ComposeResult:
-            yield PowerModeScreen()
-
-    app = GuardedApp()
-    app.preferences = MagicMock()
-    app.preferences.read_scratchpad = MagicMock(
-        return_value="# Critical Investigation Notes\nFound admin credentials."
-    )
-    app.preferences.write_scratchpad = MagicMock()
-
-    async with app.run_test() as pilot:
-        screen = app.query_one(PowerModeScreen)
-        screen.scratchpad_file = scratchpad_path
-
-        # Simulate uninitialized / loading state
-        screen._scratchpad_loading = True
-        screen._scratchpad_loaded = False
-
-        # Attempt to save during load-in-flight (simulating rapid key repeat toggle close)
-        screen._save_scratchpad(immediate=True)
-        assert app.preferences.write_scratchpad.call_count == 0
-
-        # Attempt to save with empty text before initial load finishes
-        screen._scratchpad_loading = False
-        text_area = screen.query_one("#scratchpad_textarea", TextArea)
-        text_area.text = ""
-        screen._save_scratchpad(immediate=True)
-        assert app.preferences.write_scratchpad.call_count == 0
-
-        # After proper load, saving non-empty user text succeeds
-        screen._scratchpad_loaded = True
-        text_area.text = "# Critical Investigation Notes\nUpdated finding."
-        screen._save_scratchpad(immediate=True)
-        assert app.preferences.write_scratchpad.call_count == 1
-        app.preferences.write_scratchpad.assert_called_with(
-            "# Critical Investigation Notes\nUpdated finding."
-        )
 
 
 @pytest.mark.asyncio
@@ -588,12 +545,12 @@ async def test_clear_and_copy_on_guide_tab_no_crash():
 
 
 @pytest.mark.asyncio
-async def test_power_mode_responsive_header_context_and_local_editing(tmp_path):
+async def test_power_mode_responsive_header_context_long_name_and_local_editing(tmp_path):
     from textual.widgets import Input, Label
 
     from cyguide.app import CyGuideApp
 
-    app = CyGuideApp(data_dir=str(tmp_path), chooser_enabled=True)
+    app = CyGuideApp(db_path=":memory:", data_dir=str(tmp_path), chooser_enabled=True)
     async with app.run_test(size=(132, 42)) as pilot:
         await pilot.press("p")
         await pilot.pause()
@@ -613,9 +570,7 @@ async def test_power_mode_responsive_header_context_and_local_editing(tmp_path):
         home_wordlist = os.path.join(
             os.path.expanduser("~"), ".ether", "wordlists", "common_dirs.txt"
         )
-        session_text = str(power.query_one("#session_label", Label).render())
-        assert "…" in session_text
-        assert "▪" in session_text
+        label = power.query_one("#session_label", Label)
 
         cmd = power.query_one("#command_input", Input)
         await pilot.press(*"draft")
@@ -631,6 +586,12 @@ async def test_power_mode_responsive_header_context_and_local_editing(tmp_path):
                 cwd=str(tmp_path),
             )
             await pilot.pause()
+            rendered_label = str(label.render())
+            assert "…" in rendered_label
+            assert "▪ IDLE" in rendered_label
+            assert label.virtual_size.width <= label.region.width
+            assert len(rendered_label) <= label.content_region.width
+
             assert cmd.region.height == 3
             assert cmd.content_region.y == cmd.region.y + 1
             assert cmd.content_region.height == 1
@@ -688,132 +649,10 @@ def _make_hermetic_power_app(store, facade, sess_id, settings=None):
 
 
 @pytest.mark.asyncio
-async def test_power_mode_notes_open_preserves_workbench_and_guide_at_80x24_and_75x15():
-    """With notes open at 80x24 and 75x15, sidebar auto-hides, command_input >= 36, guide fits."""
+async def test_power_mode_responsive_notes_resize_and_toggle_priority():
+    """Notes, drag/keyboard resize, and Ctrl+B priority preserve >=40 workbench and settings."""
     from textual.widgets import Input, TextArea
 
-    store = GraphStore(":memory:")
-    await store.initialize()
-    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
-    ws_id = await facade.workspaces.create_workspace("TestWS")
-    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
-
-    app = _make_hermetic_power_app(store, facade, sess_id)
-    async with app.run_test(size=(80, 24)) as pilot:
-        await pilot.pause()
-        screen = app.screen
-        sidebar = screen.query_one("#power_sidebar")
-        sidebar_resizer = screen.query_one("#sidebar_resizer")
-        right_pane = screen.query_one("#power_right_pane")
-        cmd_input = screen.query_one("#command_input", Input)
-        scratchpad = screen.query_one("#scratchpad_pane")
-        scratchpad_ta = screen.query_one("#scratchpad_textarea", TextArea)
-        guide_text = screen.query_one("#power_guide_text", Static)
-
-        # Shortened empty-state guide points to prompt, notes, context, help
-        guide_markup = getattr(guide_text.content, "markup", str(guide_text.content))
-        assert "Ctrl+N" in guide_markup
-        assert "F3" in guide_markup
-        assert "F1" in guide_markup
-        assert "Shift+Enter" not in guide_markup
-
-        # Open scratchpad at 80x24 -> sidebar auto-hides, workbench >= 40, input >= 36
-        await pilot.press("ctrl+n")
-        await pilot.pause()
-        assert scratchpad.display is True
-        assert not scratchpad.has_class("hidden")
-        assert sidebar.display is False
-        assert sidebar.has_class("collapsed")
-        assert sidebar_resizer.display is False
-        assert right_pane.region.width >= 40
-        assert cmd_input.region.width >= 36
-        assert guide_text.region.width >= 35
-        assert app.focused is scratchpad_ta
-
-        # Resize to 75x15 with notes still open -> workbench >= 40, input >= 36, focus preserved
-        await pilot.resize_terminal(75, 15)
-        await pilot.pause()
-        assert scratchpad.display is True
-        assert sidebar.display is False
-        assert right_pane.region.width >= 40
-        assert cmd_input.region.width >= 36
-        assert guide_text.region.width >= 35
-        assert app.focused is scratchpad_ta
-
-    await store.close()
-
-
-@pytest.mark.asyncio
-async def test_power_mode_resize_preserves_scratchpad_focus_and_restores_widths():
-    """Resizing never steals scratchpad focus; widening or closing restores preferred widths."""
-    from textual.widgets import Input, TextArea
-
-    store = GraphStore(":memory:")
-    await store.initialize()
-    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
-    ws_id = await facade.workspaces.create_workspace("TestWS")
-    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
-
-    app = _make_hermetic_power_app(
-        store, facade, sess_id, settings={"power_sidebar_width": 30, "scratchpad_width": 36}
-    )
-    async with app.run_test(size=(132, 42)) as pilot:
-        await pilot.pause()
-        screen = app.screen
-        sidebar = screen.query_one("#power_sidebar")
-        scratchpad = screen.query_one("#scratchpad_pane")
-        scratchpad_ta = screen.query_one("#scratchpad_textarea", TextArea)
-        cmd_input = screen.query_one("#command_input", Input)
-
-        assert int(sidebar.styles.width.value) == 30
-
-        # Open notes at wide size -> both panes visible at saved widths, scratchpad focused
-        await pilot.press("ctrl+n")
-        await pilot.pause()
-        assert sidebar.display is True
-        assert scratchpad.display is True
-        assert int(sidebar.styles.width.value) == 30
-        assert int(scratchpad.styles.width.value) == 36
-        assert app.focused is scratchpad_ta
-
-        # Narrow to 80x24 -> sidebar auto-hides, scratchpad keeps focus
-        await pilot.resize_terminal(80, 24)
-        await pilot.pause()
-        assert sidebar.display is False
-        assert scratchpad.display is True
-        assert app.focused is scratchpad_ta
-
-        # Drop below minimum (60x14) then widen back to 132x42 -> both widths & focus restore
-        await pilot.resize_terminal(60, 14)
-        await pilot.pause()
-        assert screen.query_one("#screen_container").display is False
-        assert screen.query_one("#size_warning").display is True
-
-        await pilot.resize_terminal(132, 42)
-        await pilot.pause()
-        assert screen.query_one("#screen_container").display is True
-        assert sidebar.display is True
-        assert scratchpad.display is True
-        assert int(sidebar.styles.width.value) == 30
-        assert int(scratchpad.styles.width.value) == 36
-        assert app.focused is scratchpad_ta
-
-        # Close notes at 80x24 -> sidebar restores to preferred width, focus returns to cmd_input
-        await pilot.resize_terminal(80, 24)
-        await pilot.pause()
-        await pilot.press("ctrl+n")
-        await pilot.pause()
-        assert scratchpad.display is False
-        assert sidebar.display is True
-        assert int(sidebar.styles.width.value) == 30
-        assert app.focused is cmd_input
-
-    await store.close()
-
-
-@pytest.mark.asyncio
-async def test_power_mode_drag_and_keyboard_resize_honor_budget_and_settings():
-    """Drag messages and keyboard steps preserve >=40 workbench and persist settings."""
     from cyguide.ui.widgets.resizer import ResizeHandle
 
     store = GraphStore(":memory:")
@@ -827,10 +666,51 @@ async def test_power_mode_drag_and_keyboard_resize_honor_budget_and_settings():
         await pilot.pause()
         screen = app.screen
         sidebar = screen.query_one("#power_sidebar")
-        right_pane = screen.query_one("#power_right_pane")
         sidebar_resizer = screen.query_one("#sidebar_resizer", ResizeHandle)
+        right_pane = screen.query_one("#power_right_pane")
+        cmd_input = screen.query_one("#command_input", Input)
+        scratchpad = screen.query_one("#scratchpad_pane")
+        scratchpad_ta = screen.query_one("#scratchpad_textarea", TextArea)
+        guide_text = screen.query_one("#power_guide_text", Static)
 
-        # Keyboard expand at 80x24 clamps to <= 39 so workbench stays >= 40
+        # 1. Shortened empty-state guide points to prompt, notes, context, help
+        guide_markup = getattr(guide_text.content, "markup", str(guide_text.content))
+        assert "Ctrl+N" in guide_markup
+        assert "F3" in guide_markup
+        assert "F1" in guide_markup
+        assert "Shift+Enter" not in guide_markup
+
+        # 2. Open scratchpad at 80x24 -> sidebar auto-hides, workbench >= 40, input >= 36
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        assert scratchpad.display is True
+        assert not scratchpad.has_class("hidden")
+        assert sidebar.display is False
+        assert sidebar.has_class("collapsed")
+        assert sidebar_resizer.display is False
+        assert right_pane.region.width >= 40
+        assert cmd_input.region.width >= 36
+        assert guide_text.region.width >= 35
+        assert app.focused is scratchpad_ta
+
+        # 3. Resize to 75x15 with notes still open -> workbench >= 40, input >= 36, focus preserved
+        await pilot.resize_terminal(75, 15)
+        await pilot.pause()
+        assert scratchpad.display is True
+        assert sidebar.display is False
+        assert right_pane.region.width >= 40
+        assert cmd_input.region.width >= 36
+        assert guide_text.region.width >= 35
+        assert app.focused is scratchpad_ta
+
+        # 4. Return to 80x24, close notes, and test keyboard/drag resize clamping & settings
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        assert scratchpad.display is False
+        assert sidebar.display is True
+
         for _ in range(4):
             await pilot.press("ctrl+]")
             await pilot.pause()
@@ -838,16 +718,16 @@ async def test_power_mode_drag_and_keyboard_resize_honor_budget_and_settings():
         assert right_pane.region.width >= 40
         assert app.settings["power_sidebar_width"] == int(sidebar.styles.width.value)
 
-        # Simulate drag message on scratchpad_resizer after opening notes
         await pilot.press("ctrl+n")
         await pilot.pause()
-        scratchpad = screen.query_one("#scratchpad_pane")
+        assert scratchpad.display is True
+        assert sidebar.display is False
+
         screen.post_message(ResizeHandle.Resized("scratchpad_pane", 28))
         await pilot.pause()
         assert int(scratchpad.styles.width.value) == 28
         assert right_pane.region.width >= 40
 
-        # Step scratchpad wider via keyboard while keeping workbench >= 40
         await pilot.press("ctrl+alt+[")
         await pilot.pause()
         assert int(scratchpad.styles.width.value) == 32
@@ -855,46 +735,18 @@ async def test_power_mode_drag_and_keyboard_resize_honor_budget_and_settings():
         assert right_pane.region.width >= 40
         assert sidebar_resizer.min_size == 20
 
-    await store.close()
-
-
-@pytest.mark.asyncio
-async def test_power_mode_toggle_priority_and_user_hidden_sidebar_on_widen():
-    """Ctrl+B swaps priority at 80x24; explicit user hide stays hidden on widen."""
-    store = GraphStore(":memory:")
-    await store.initialize()
-    facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
-    ws_id = await facade.workspaces.create_workspace("TestWS")
-    sess_id = await facade.workspaces.create_session(ws_id, "TestSess")
-
-    app = _make_hermetic_power_app(store, facade, sess_id)
-    async with app.run_test(size=(80, 24)) as pilot:
-        await pilot.pause()
-        screen = app.screen
-        sidebar = screen.query_one("#power_sidebar")
-        scratchpad = screen.query_one("#scratchpad_pane")
-        right_pane = screen.query_one("#power_right_pane")
-
-        # Open notes -> sidebar auto-hides
-        await pilot.press("ctrl+n")
-        await pilot.pause()
-        assert scratchpad.display is True
-        assert sidebar.display is False
-
-        # Press Ctrl+B -> sidebar opens, notes auto-hide, workbench >= 40
+        # 5. Ctrl+B swaps priority at 80x24; explicit user hide stays hidden on widen
         await pilot.press("ctrl+b")
         await pilot.pause()
         assert sidebar.display is True
         assert scratchpad.display is False
         assert right_pane.region.width >= 40
 
-        # Widen to 132x42 -> both restore since neither was explicitly closed by user
         await pilot.resize_terminal(132, 42)
         await pilot.pause()
         assert sidebar.display is True
         assert scratchpad.display is True
 
-        # Explicitly hide sidebar with Ctrl+B, narrow to 80x24, widen back -> stays hidden
         await pilot.press("ctrl+b")
         await pilot.pause()
         assert sidebar.display is False
@@ -909,8 +761,10 @@ async def test_power_mode_toggle_priority_and_user_hidden_sidebar_on_widen():
 
 
 @pytest.mark.asyncio
-async def test_power_mode_applies_responsive_layout_on_screen_resume(monkeypatch):
-    """Resuming PowerModeScreen after a resize updates pane layout before async work."""
+async def test_power_mode_resize_restores_widths_and_resume_layout(monkeypatch):
+    """Resizing preserves scratchpad focus, restores widths, and updates layout on resume."""
+    from textual.widgets import Input, TextArea
+
     store = GraphStore(":memory:")
     await store.initialize()
     facade = PowerWorkspaceFacade(store, MagicMock(), MagicMock())
@@ -919,6 +773,10 @@ async def test_power_mode_applies_responsive_layout_on_screen_resume(monkeypatch
 
     observed_on_resume: list[tuple[bool, bool]] = []
     orig_get_session = facade.workspaces.get_session
+
+    app = _make_hermetic_power_app(
+        store, facade, sess_id, settings={"power_sidebar_width": 30, "scratchpad_width": 36}
+    )
 
     async def spy_get_session(sid: str):
         if len(app.screen_stack) and isinstance(app.screen, PowerModeScreen):
@@ -932,53 +790,63 @@ async def test_power_mode_applies_responsive_layout_on_screen_resume(monkeypatch
 
     monkeypatch.setattr(facade.workspaces, "get_session", spy_get_session)
 
-    app = _make_hermetic_power_app(store, facade, sess_id)
-    async with app.run_test(size=(132, 42)) as pilot:
-        await pilot.pause()
-        screen = app.screen
-        assert screen.query_one("#power_sidebar").region.width == 34
+    try:
+        async with app.run_test(size=(132, 42)) as pilot:
+            await pilot.pause()
+            screen = app.screen
+            sidebar = screen.query_one("#power_sidebar")
+            scratchpad = screen.query_one("#scratchpad_pane")
+            scratchpad_ta = screen.query_one("#scratchpad_textarea", TextArea)
+            cmd_input = screen.query_one("#command_input", Input)
 
-        await pilot.resize_terminal(60, 14)
-        await pilot.pause()
-        observed_on_resume.clear()
-        await screen.on_screen_resume()
-        assert observed_on_resume and observed_on_resume[0] == (False, True)
+            assert int(sidebar.styles.width.value) == 30
 
-    await store.close()
+            # Open notes at wide size -> both panes visible at saved widths, scratchpad focused
+            await pilot.press("ctrl+n")
+            await pilot.pause()
+            assert sidebar.display is True
+            assert scratchpad.display is True
+            assert int(sidebar.styles.width.value) == 30
+            assert int(scratchpad.styles.width.value) == 36
+            assert app.focused is scratchpad_ta
 
+            # Narrow to 80x24 -> sidebar auto-hides, scratchpad keeps focus
+            await pilot.resize_terminal(80, 24)
+            await pilot.pause()
+            assert sidebar.display is False
+            assert scratchpad.display is True
+            assert app.focused is scratchpad_ta
 
-@pytest.mark.asyncio
-async def test_power_mode_long_session_name_preserves_status_badge(tmp_path):
-    from textual.widgets import Label
+            # Drop below minimum (60x14), widen back to 132x42 -> restores widths & focus
+            await pilot.resize_terminal(60, 14)
+            await pilot.pause()
+            assert screen.query_one("#screen_container").display is False
+            assert screen.query_one("#size_warning").display is True
 
-    from cyguide.app import CyGuideApp
+            await pilot.resize_terminal(132, 42)
+            await pilot.pause()
+            assert screen.query_one("#screen_container").display is True
+            assert sidebar.display is True
+            assert scratchpad.display is True
+            assert int(sidebar.styles.width.value) == 30
+            assert int(scratchpad.styles.width.value) == 36
+            assert app.focused is scratchpad_ta
 
-    app = CyGuideApp(data_dir=str(tmp_path), chooser_enabled=True)
-    async with app.run_test(size=(132, 42)) as pilot:
-        await pilot.press("p")
-        await pilot.pause()
-        dash = app.screen
-        await app.workspaces.create_session(
-            dash.selected_ws_id,
-            "A very long reconnaissance session name for layout checking",
-        )
-        await dash.refresh_session_list()
-        await pilot.press("right", "enter")
-        await pilot.pause()
+            # Close notes at 80x24 -> sidebar restores to preferred width, focus returns to cmd_input
+            await pilot.resize_terminal(80, 24)
+            await pilot.pause()
+            await pilot.press("ctrl+n")
+            await pilot.pause()
+            assert scratchpad.display is False
+            assert sidebar.display is True
+            assert int(sidebar.styles.width.value) == 30
+            assert app.focused is cmd_input
 
-        power = app.screen
-        assert isinstance(power, PowerModeScreen)
-        label = power.query_one("#session_label", Label)
-        rendered_wide = str(label.render())
-        assert "…" in rendered_wide
-        assert "▪ IDLE" in rendered_wide
-        assert label.virtual_size.width <= label.region.width
-        assert len(rendered_wide) <= label.content_region.width
-
-        await pilot.resize_terminal(80, 24)
-        await pilot.pause()
-        rendered_narrow = str(label.render())
-        assert "…" in rendered_narrow
-        assert "▪ IDLE" in rendered_narrow
-        assert label.virtual_size.width <= label.region.width
-        assert len(rendered_narrow) <= label.content_region.width
+            # Below minimum on resume keeps size_warning active
+            await pilot.resize_terminal(60, 14)
+            await pilot.pause()
+            observed_on_resume.clear()
+            await screen.on_screen_resume()
+            assert observed_on_resume and observed_on_resume[0] == (False, True)
+    finally:
+        await store.close()

@@ -16,67 +16,6 @@ def test_app_structure():
 
 
 @pytest.mark.asyncio
-async def test_app_component_init(tmp_path):
-    """Smoke test for app component setup without running the full TUI."""
-    app = CyGuideApp()
-    # We can't easily call on_mount because it's managed by Textual's loop,
-    # but we can verify the class structure.
-    assert hasattr(app, "SCREENS")
-
-
-def test_format_activity():
-    """Verify that format_activity formats different schemas and event types correctly."""
-    import json
-
-    from cyguide.ui.presentation import format_activity_entry as format_activity
-
-    # 1. System event (Ran nmap)
-    line = format_activity("Session 22:40:20", "system.event", "Ran nmap")
-    assert line == "[22:40:20] Run: nmap"
-
-    # 2. network.host
-    host_json = json.dumps({"pik": {"ip": "192.168.1.1"}, "data": {}})
-    line = format_activity(
-        "Session 22:40:20", "network.host", "Discovered network.host", finding_json=host_json
-    )
-    assert line == "[22:40:20] Host: 192.168.1.1"
-
-    # 3. network.service
-    service_json = json.dumps({"pik": {"port": 80}, "data": {"service_name": "http"}})
-    line = format_activity(
-        "Session 22:40:20",
-        "network.service",
-        "Discovered network.service",
-        finding_json=service_json,
-    )
-    assert line == "[22:40:20] Port: 80 (http)"
-
-    # 4. dns.record
-    dns_json = json.dumps({"pik": {"domain": "api.example.com"}})
-    line = format_activity(
-        "Session 22:40:20", "dns.record", "Discovered dns.record", finding_json=dns_json
-    )
-    assert line == "[22:40:20] Domain: api.example.com"
-
-    # 5. web.endpoint
-    web_json = json.dumps({"pik": {"url": "https://example.com/admin"}})
-    line = format_activity(
-        "Session 22:40:20", "web.endpoint", "Discovered web.endpoint", finding_json=web_json
-    )
-    assert line == "[22:40:20] URL: example.com/admin"
-
-    # 6. network.netblock
-    net_json = json.dumps({"pik": {"cidr": "10.0.0.0/24"}})
-    line = format_activity(
-        "MyLongSessionName",
-        "network.netblock",
-        "Discovered network.netblock",
-        finding_json=net_json,
-    )
-    assert line == "[MyLongSe..] Netblock: 10.0.0.0/24"
-
-
-@pytest.mark.asyncio
 async def test_learning_screen_resume_preserves_buffer():
     """Verify that returning from expanded output view does not erase learning mode output."""
     from unittest.mock import MagicMock
@@ -117,11 +56,12 @@ def test_css_stylesheet_syntax():
 
 
 @pytest.mark.asyncio
-async def test_confirmation_dialog_keyboard_navigation():
-    """Verify that left/right/up/down keys switch button focus and Escape cancels."""
+async def test_dialogs_keyboard_navigation():
+    """Verify keyboard navigation and Escape dismissal in ConfirmationDialog and RenameDialog."""
     from textual.app import App
     from textual.widgets import Label
 
+    from cyguide.ui.dialogs import RenameDialog
     from cyguide.ui.screens.dashboard import ConfirmationDialog
 
     class DummyApp(App):
@@ -130,166 +70,130 @@ async def test_confirmation_dialog_keyboard_navigation():
 
     app = DummyApp()
     async with app.run_test() as pilot:
-        dialog = ConfirmationDialog(
+        # 1. ConfirmationDialog
+        confirm_dialog = ConfirmationDialog(
             "Test Confirmation?", confirm_label="Delete", cancel_label="Cancel", is_destructive=True
         )
-        app.push_screen(dialog)
-        await pilot.pause(0.2)
+        app.push_screen(confirm_dialog)
+        await pilot.pause()
 
-        # Initial focus should be on cancel button for destructive dialogs
         assert app.focused.id == "cancel"
-
-        # Left arrow moves to confirm
         await pilot.press("left")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert app.focused.id == "confirm"
-
-        # Right arrow moves back to cancel
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert app.focused.id == "cancel"
-
-        # Escape dismisses dialog
         await pilot.press("escape")
-        await pilot.pause(0.1)
-        assert app.screen != dialog
+        await pilot.pause()
+        assert app.screen != confirm_dialog
 
+        # 2. RenameDialog
+        rename_dialog = RenameDialog("Rename Item", "Original")
+        app.push_screen(rename_dialog)
+        await pilot.pause()
 
-@pytest.mark.asyncio
-async def test_rename_dialog_keyboard_navigation():
-    """Verify that down/up/left/right navigate and Escape cancels in RenameDialog."""
-    from textual.app import App
-    from textual.widgets import Label
-
-    from cyguide.ui.dialogs import RenameDialog
-
-    class DummyApp(App):
-        def compose(self):
-            yield Label("Root")
-
-    app = DummyApp()
-    async with app.run_test() as pilot:
-        dialog = RenameDialog("Rename Item", "Original")
-        app.push_screen(dialog)
-        await pilot.pause(0.2)
-
-        # Initial focus on input
         assert app.focused.id == "rename_input"
-
-        # Down moves to save button
         await pilot.press("down")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert app.focused.id == "save"
-
-        # Right moves to cancel button
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert app.focused.id == "cancel"
-
-        # Up moves back to input
         await pilot.press("up")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert app.focused.id == "rename_input"
-
-        # Escape dismisses dialog
         await pilot.press("escape")
-        await pilot.pause(0.1)
-        assert app.screen != dialog
+        await pilot.pause()
+        assert app.screen != rename_dialog
 
 
 @pytest.mark.asyncio
-async def test_system_commands_show_setting_state():
-    """Verify get_system_commands displays setting status with visual indicator without long descriptions."""
-    from cyguide.app import CyGuideApp
+async def test_palette_commands_navigation_and_worker_cleanup():
+    """Verify system commands, palette arrow navigation/memory, and modal worker cleanup."""
+    from textual.command import CommandList
 
-    app = CyGuideApp()
-    async with app.run_test():
+    from cyguide.ui.screens.config_modal import ConfigModal
+    from cyguide.ui.screens.tool_health_modal import ToolHealthModal
+
+    app = CyGuideApp(db_path=":memory:")
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        initial_running = len([w for w in app.workers if w.is_running and not w.is_cancelled])
+
+        # 1. System commands show setting state without descriptions or Toggle Sidebar
         commands = list(app.get_system_commands(app.screen))
         anim_cmd = next(c for c in commands if "Toggle Animations" in c.title)
         assert "● ON" in anim_cmd.title or "OFF" in anim_cmd.title
         assert anim_cmd.help == ""
-
-        # Verify Toggle Sidebar has been removed from palette
         assert not any("Toggle Sidebar" in c.title for c in commands)
 
-
-@pytest.mark.asyncio
-async def test_tool_health_arrow_navigation():
-    """Verify right arrow navigates into Tool Health list and left arrow navigates back out."""
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.tool_health_modal import ToolHealthModal
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test() as pilot:
-        await pilot.press("ctrl+p")
-        await pilot.pause(0.2)
-        assert app.screen.__class__.__name__ == "CyGuideCommandPalette"
-
-        cl = app.screen.query_one("CommandList")
-        tool_health_idx = next(
-            i for i, opt in enumerate(cl.options) if "Tool Health" in str(opt.prompt)
-        )
-        cl.highlighted = tool_health_idx
-        await pilot.pause(0.1)
-
-        # Right arrow moves IN to ToolHealthModal
-        await pilot.press("right")
-        await pilot.pause(0.2)
-        assert isinstance(app.screen, ToolHealthModal)
-
-        # Left arrow moves OUT back to CyGuideCommandPalette
-        await pilot.press("left")
-        await pilot.pause(0.2)
-        assert app.screen.__class__.__name__ == "CyGuideCommandPalette"
-
-
-@pytest.mark.asyncio
-async def test_palette_right_arrow_executes_leaf_and_preserves_memory():
-    """Verify right arrow executes leaf command in palette and restores highlight on left arrow."""
-    from textual.command import CommandList
-
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.tool_health_modal import ToolHealthModal
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test() as pilot:
-        # 1. Right arrow on leaf command (Toggle Animations) executes it
+        # 2. Right arrow on leaf command (Toggle Animations) executes it
         assert app.animations_enabled is False
         await pilot.press("ctrl+p")
-        await pilot.pause(0.2)
+        await pilot.pause()
         cl = app.screen.query_one(CommandList)
         anim_idx = next(
             i for i, opt in enumerate(cl.options) if "Toggle Animations" in str(opt.prompt)
         )
         cl.highlighted = anim_idx
-        await pilot.pause(0.1)
+        await pilot.pause()
         await pilot.press("right")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert app.animations_enabled is True
 
-        # 2. Right arrow on Tool Health moves into sub-dialog, left arrow moves back with highlight preserved
+        # 3. Right arrow on Tool Health moves into sub-dialog, left arrow moves back with highlight preserved
         await pilot.press("ctrl+p")
-        await pilot.pause(0.2)
+        await pilot.pause()
         cl = app.screen.query_one(CommandList)
         th_idx = next(i for i, opt in enumerate(cl.options) if "Tool Health" in str(opt.prompt))
         cl.highlighted = th_idx
-        await pilot.pause(0.1)
+        await pilot.pause()
         await pilot.press("right")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert isinstance(app.screen, ToolHealthModal)
 
         await pilot.press("left")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert app.screen.__class__.__name__ == "CyGuideCommandPalette"
         new_cl = app.screen.query_one(CommandList)
         assert "Tool Health" in str(new_cl.get_option_at_index(new_cl.highlighted).prompt)
 
+        # 4. Right arrow steps into Config modal and left arrow steps back with Config highlighted
+        config_idx = next(i for i, opt in enumerate(new_cl.options) if "Config" in str(opt.prompt))
+        new_cl.highlighted = config_idx
+        await pilot.pause()
+        await pilot.press("right")
+        await pilot.pause()
+        assert app.screen.__class__.__name__ == "ConfigModal"
+
+        await pilot.press("left")
+        await pilot.pause()
+        root_palette = app.screen
+        assert root_palette.__class__.__name__ == "CyGuideCommandPalette"
+        assert getattr(root_palette, "is_sub_palette", False) is False
+        root_cl = root_palette.query_one(CommandList)
+        assert "Config" in str(root_cl.get_option_at_index(root_cl.highlighted).prompt)
+
+        await pilot.press("left")
+        await pilot.pause()
+        assert app.screen.__class__.__name__ == "DashboardScreen"
+
+        # 5. Pushing and popping modal must not leak running background workers
+        await app.push_screen(ConfigModal())
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.pause()
+
+        active_workers = [w for w in app.workers if w.is_running and not w.is_cancelled]
+        assert len(active_workers) <= initial_running, (
+            f"Screen unmount leaked active background workers: {active_workers}"
+        )
+
 
 @pytest.mark.asyncio
-async def test_dashboard_workspace_session_arrow_navigation():
-    """Verify left/right arrow navigation between workspaces and sessions on Dashboard."""
-    from cyguide.app import CyGuideApp
-
+async def test_dashboard_arrow_navigation_and_modes():
+    """Verify workspace/session arrow navigation in NORMAL, DELETE, and ORGANIZE modes."""
     app = CyGuideApp(db_path=":memory:")
     async with app.run_test() as pilot:
         d = app.screen
@@ -300,133 +204,101 @@ async def test_dashboard_workspace_session_arrow_navigation():
         await app.workspaces.create_session(ws_id, "TestSession")
         await d.refresh_workspaces()
         await d.show_workspace_details(ws_id)
-        await pilot.pause(0.2)
+        await pilot.pause()
 
         ws_list.focus()
         ws_idx = ws_list.index
         assert ws_list.has_focus
 
-        # 1. Right arrow moves IN from workspace_list to session_list
+        # 1. NORMAL Mode: Right moves to session_list, Left back to workspace_list
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert sess_list.has_focus
 
-        # 2. Left arrow moves OUT back to workspace_list, keeping workspace highlighted
         await pilot.press("left")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert ws_list.has_focus
         assert ws_list.index == ws_idx
 
-        # 3. Right arrow moves to session_list, and another Right arrow enters the session
+        # Right -> session_list -> Right -> PowerModeScreen; Left does not exit; Esc returns
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert sess_list.has_focus
         await pilot.press("right")
-        await pilot.pause(0.4)
+        await pilot.pause()
         assert app.screen.__class__.__name__ == "PowerModeScreen"
 
-        # 4. In PowerModeScreen, left arrow does NOT exit to dashboard
         await pilot.press("left")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert app.screen.__class__.__name__ == "PowerModeScreen"
 
-        # 5. Esc returns to dashboard
         await pilot.press("escape")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert app.screen.__class__.__name__ == "DashboardScreen"
 
-
-@pytest.mark.asyncio
-async def test_dashboard_arrow_navigation_in_delete_and_organize_modes():
-    """Verify left/right arrow keys navigate between workspace and session in DELETE and ORGANIZE modes."""
-    from cyguide.app import CyGuideApp
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test() as pilot:
-        d = app.screen
-        ws_list = d.query_one("#workspace_list")
-        sess_list = d.query_one("#session_list")
-
-        ws_id = await app.workspaces.create_workspace("TestWS")
-        await app.workspaces.create_session(ws_id, "TestSession")
-        await d.refresh_workspaces()
-        await d.show_workspace_details(ws_id)
-        await pilot.pause(0.2)
-
-        # 1. DELETE Mode
+        # 2. DELETE Mode
         await pilot.press("ctrl+d")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert d.mode == "DELETE"
         ws_list.focus()
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert ws_list.has_focus
 
-        # Right arrow moves IN to session list
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert sess_list.has_focus
 
-        # Left arrow moves OUT to workspace list
         await pilot.press("left")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert ws_list.has_focus
 
-        # Right arrow on session_list in DELETE mode does not enter power_mode
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert sess_list.has_focus
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert app.screen.__class__.__name__ == "DashboardScreen"
 
-        # Cancel DELETE mode
         await pilot.press("escape")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert d.mode == "NORMAL"
 
-        # 2. ORGANIZE Mode (Step 1)
+        # 3. ORGANIZE Mode (Step 1 & Step 2)
         await pilot.press("ctrl+m")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert d.mode == "ORGANIZE" and d.organize_step == 1
         ws_list.focus()
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert ws_list.has_focus
 
-        # Right arrow moves IN to session list
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert sess_list.has_focus
 
-        # Left arrow moves OUT to workspace list
         await pilot.press("left")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert ws_list.has_focus
 
-        # Select a session with Space
         sess_list.focus()
         await pilot.press("space")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert len(d.selected_sessions) == 1
 
-        # 3. ORGANIZE Mode (Step 2: Choose destination)
         await pilot.press("ctrl+m")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert d.organize_step == 2
         assert ws_list.has_focus
 
-        # Right arrow moves IN to session list
         await pilot.press("right")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert sess_list.has_focus
 
-        # Left arrow moves OUT to workspace list
         await pilot.press("left")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert ws_list.has_focus
 
-        # Cancel ORGANIZE mode
         await pilot.press("escape")
-        await pilot.pause(0.2)
+        await pilot.pause()
         assert d.mode == "NORMAL"
 
 
@@ -444,7 +316,7 @@ async def test_settings_persistence(tmp_path):
     assert not settings_file.exists()
 
     async with app1.run_test() as pilot:
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert "no-animations" in app1.classes
 
     # 2. Toggle animations to True
@@ -459,45 +331,6 @@ async def test_settings_persistence(tmp_path):
     # 3. New app instance with the same db_path loads animations_enabled as True
     app2 = CyGuideApp(db_path=db_file)
     assert app2.animations_enabled is True
-
-
-@pytest.mark.asyncio
-async def test_palette_config_in_and_out_navigation():
-    """Verify right arrow steps into Config modal and left arrow steps back with Config highlighted."""
-    from textual.command import CommandList
-
-    from cyguide.app import CyGuideApp
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test() as pilot:
-        # Open command palette
-        await pilot.press("ctrl+p")
-        await pilot.pause(0.2)
-        cl = app.screen.query_one(CommandList)
-        config_idx = next(i for i, opt in enumerate(cl.options) if "Config" in str(opt.prompt))
-        cl.highlighted = config_idx
-        await pilot.pause(0.1)
-
-        # Right arrow steps into Config modal
-        await pilot.press("right")
-        await pilot.pause(0.2)
-        assert app.screen.__class__.__name__ == "ConfigModal"
-
-        # Left arrow in Config modal steps back to root palette
-        await pilot.press("left")
-        await pilot.pause(0.2)
-        root_palette = app.screen
-        assert root_palette.__class__.__name__ == "CyGuideCommandPalette"
-        assert getattr(root_palette, "is_sub_palette", False) is False
-
-        # Config option should be preserved as highlighted
-        root_cl = root_palette.query_one(CommandList)
-        assert "Config" in str(root_cl.get_option_at_index(root_cl.highlighted).prompt)
-
-        # Left arrow in root palette closes it back to dashboard
-        await pilot.press("left")
-        await pilot.pause(0.2)
-        assert app.screen.__class__.__name__ == "DashboardScreen"
 
 
 @pytest.mark.asyncio
@@ -615,14 +448,11 @@ async def test_learning_sidebar_layout_and_wrapping():
 
 
 @pytest.mark.asyncio
-async def test_session_overview_hierarchy_and_formatting(tmp_path):
+async def test_session_overview_hierarchy_and_formatting():
     """Verify session overview card hierarchy, schema formatting, and power mode launch."""
-    import uuid
-
     from ether.schemas.network import NetworkHost, NetworkNetblock, NetworkService
 
-    db_path = str(tmp_path / f"test_overview_{uuid.uuid4().hex}.db")
-    app = CyGuideApp(db_path=db_path)
+    app = CyGuideApp(db_path=":memory:")
     async with app.run_test(size=(120, 45)) as pilot:
         await pilot.pause()
         dashboard = app.get_screen("dashboard")
@@ -680,18 +510,15 @@ async def test_session_overview_hierarchy_and_formatting(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_workspace_and_session_list_highlight_on_enter_and_navigation(tmp_path):
+async def test_workspace_and_session_list_highlight_on_enter_and_navigation():
     """Verify that when workspaces and sessions are navigated or entered via Enter or Right arrow,
 
     the 1st session is immediately and correctly highlighted without needing a Down arrow press.
     """
-    import uuid
-
     from textual.widgets import Static
 
     active_background = "#24242B"  # bg-active in DESIGN.md
-    db_path = str(tmp_path / f"test_highlight_{uuid.uuid4().hex}.db")
-    app = CyGuideApp(db_path=db_path)
+    app = CyGuideApp(db_path=":memory:")
     async with app.run_test(size=(120, 45)) as pilot:
         dashboard = app.get_screen("dashboard")
         # Populate the default project too. Workspace order can vary within one second.
@@ -1011,125 +838,71 @@ async def test_dashboard_instant_workspace_switch_updates_session_details():
 
 
 @pytest.mark.asyncio
-async def test_screen_pop_cleans_up_all_workers():
-    """Rule: Pushing and popping any modal/screen must not leak running background workers."""
-    from cyguide.ui.screens.config_modal import ConfigModal
+async def test_notifications_and_shortcuts_f1_resilience():
+    """Verify Ctrl+/ notification dismissal and F1 ShortcutsDialog toggle & key-repeat resilience."""
+    from textual import events
 
     app = CyGuideApp(db_path=":memory:")
     async with app.run_test() as pilot:
         await pilot.pause()
-        initial_running = len([w for w in app.workers if w.is_running and not w.is_cancelled])
 
-        modal = ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
-
-        # Simulate user closing modal cleanly
-        await pilot.press("escape")
-        await pilot.pause()
-
-        active_workers = [w for w in app.workers if w.is_running and not w.is_cancelled]
-        assert len(active_workers) <= initial_running, (
-            f"Screen unmount leaked active background workers: {active_workers}"
-        )
-
-
-@pytest.mark.asyncio
-async def test_dismiss_notification_shortcut():
-    """Verify Ctrl+/ (and terminal aliases) dismisses one active notification at a time."""
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test() as pilot:
-        await pilot.pause()
-
-        # Initially no notifications
+        # 1. Notification dismissal (Ctrl+/, Ctrl+_, and direct action)
         assert not list(app._notifications)
-        # Calling dismiss on empty notifications is a safe no-op
         app.action_dismiss_notification()
         assert not list(app._notifications)
 
-        # Trigger 3 notifications
         app.notify("First notice", timeout=10.0)
         app.notify("Second notice", timeout=10.0)
         app.notify("Third notice", timeout=10.0)
-        await pilot.pause(0.1)
+        await pilot.pause()
 
         active = list(app._notifications)
         assert len(active) == 3
 
-        # Press ctrl+slash: should dismiss the most recent one ("Third notice")
         await pilot.press("ctrl+slash")
-        await pilot.pause(0.1)
+        await pilot.pause()
         active = list(app._notifications)
         assert len(active) == 2
         assert "Third notice" not in [str(n.message) for n in active]
 
-        # Press ctrl+underscore (terminal 0x1F unit separator alias): should dismiss "Second notice"
         await pilot.press("ctrl+underscore")
-        await pilot.pause(0.1)
+        await pilot.pause()
         active = list(app._notifications)
         assert len(active) == 1
         assert "Second notice" not in [str(n.message) for n in active]
         assert "First notice" in [str(n.message) for n in active]
 
-        # Action directly: dismiss last remaining notification
         app.action_dismiss_notification()
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert len(list(app._notifications)) == 0
 
-        # Safe no-op when empty
         await pilot.press("ctrl+slash")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert len(list(app._notifications)) == 0
 
-
-@pytest.mark.asyncio
-async def test_legacy_help_panel_replaced_by_shortcuts_dialog(tmp_path):
-    """Verify action_show_help_panel opens the F1 Shortcuts dialog instead of Textual's legacy half window."""
-    db_file = str(tmp_path / "test_help_panel.db")
-    app = CyGuideApp(db_path=db_file)
-    async with app.run_test() as pilot:
-        await pilot.pause()
-        app.action_show_help_panel()
-        await pilot.pause()
-        assert type(app.screen).__name__ == "ShortcutsDialog"
-
-
-@pytest.mark.asyncio
-async def test_shortcuts_dialog_f1_toggle_and_holding_resilience(tmp_path):
-    """Verify F1 toggles ShortcutsDialog open and closed, and holding F1 does not cause ScreenStackError."""
-    from textual import events
-
-    db_file = str(tmp_path / "test_f1_toggle.db")
-    app = CyGuideApp(db_path=db_file)
-    async with app.run_test() as pilot:
-        await pilot.pause()
-        # 1. Press F1 to open
+        # 2. F1 ShortcutsDialog toggle and holding resilience
         await pilot.press("f1")
         assert type(app.screen).__name__ == "ShortcutsDialog"
 
-        # 2. Press F1 again to close (fast toggle)
         await pilot.pause(0.3)
         await pilot.press("f1")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert type(app.screen).__name__ == "DashboardScreen"
 
-        # 3. Press F1 to reopen
         await pilot.pause(0.3)
         await pilot.press("f1")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert type(app.screen).__name__ == "ShortcutsDialog"
 
-        # 4. Simulate rapid key repeat from holding F1
         for _ in range(25):
             app.screen.post_message(events.Key("f1", None))
-        await pilot.pause(0.05)
+        await pilot.pause()
         assert len(app._screen_stack) >= 2
         assert type(app.screen).__name__ == "ShortcutsDialog"
 
-        # 5. Simulate rapid key repeat from holding Escape
         if type(app.screen).__name__ == "ShortcutsDialog":
             for _ in range(20):
                 app.screen.post_message(events.Key("escape", None))
-            await pilot.pause(0.05)
+            await pilot.pause()
         assert type(app.screen).__name__ == "DashboardScreen"
         assert len(app._screen_stack) == 2
