@@ -11,12 +11,14 @@ from typing import Any, Dict, List, Optional, Tuple
 from rich.text import Text
 
 __all__ = [
+    "SCHEMA_CANONICAL_ORDER",
     "SCHEMA_DISPLAY_MAP",
     "build_h45_watermark",
     "build_hero_emblem",
     "build_sidebar_brand",
     "build_wordmark",
     "get_schema_display_meta",
+    "get_schema_sort_key",
     "format_activity_detail",
     "format_activity_entry",
     "format_node_label",
@@ -123,6 +125,38 @@ SCHEMA_DISPLAY_MAP: Dict[str, Tuple[str, str, str]] = {
     "software.package": ("●", "#818cf8", "Packages"),
     "entity.alias": ("●", "#c084fc", "Aliases"),
 }
+
+
+SCHEMA_CANONICAL_ORDER: List[str] = [
+    # Infrastructure: Device -> Netblock -> Services
+    "network.host",  # Hosts / Devices / IPs
+    "network.netblock",  # Netblocks / CIDRs
+    "network.service",  # Services / Ports
+    # Web & Application Layer
+    "web.endpoint",  # Web Endpoints
+    "web.resource",  # Web Resources
+    # Domains & DNS Layer
+    "domain.info",  # Domains
+    "dns.record",  # DNS Records
+    "tls.certificate",  # TLS Certificates
+    # Security Findings & Credentials
+    "vulnerability.found",  # Vulnerabilities
+    "web.vulnerability",  # Web Vulnerabilities
+    "credential.found",  # Credentials
+    # Internal Host & Processes
+    "process.running",  # Processes
+    "software.package",  # Packages
+    "file.system_object",  # Files
+    "entity.alias",  # Aliases
+]
+
+
+def get_schema_sort_key(schema_type: str) -> Tuple[int, str]:
+    """Sort key for canonical entity ordering across sessions (device -> netblock -> service -> etc.)."""
+    try:
+        return (SCHEMA_CANONICAL_ORDER.index(schema_type), schema_type)
+    except ValueError:
+        return (len(SCHEMA_CANONICAL_ORDER), schema_type)
 
 
 def get_schema_display_meta(schema_type: str) -> Tuple[str, str, str]:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -10,6 +9,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import Button, Label
 
+from cyguide.ui.styles import STYLESHEET_PATHS
 from cyguide.ui.widgets.tool_inspector import ToolInspectorPane
 
 pytestmark = [pytest.mark.fast, pytest.mark.asyncio]
@@ -50,7 +50,7 @@ def _make_manifest(
 
 
 class _InspectorHostApp(App[None]):
-    CSS_PATH = Path(__file__).resolve().parents[3] / "cyguide/ui/style.css"
+    CSS_PATH = STYLESHEET_PATHS
 
     def __init__(
         self,

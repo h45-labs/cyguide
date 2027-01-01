@@ -1,0 +1,373 @@
+/* CyGuide design tokens (canonical definitions in base.tcss). */
+$bg-base: #0b0b0e;
+$bg-surface: #131317;
+$bg-elevated: #1a1a20;
+$bg-active: #24242b;
+$bg-hover: #303038;
+$bg-inset: #0f0f13;
+$border-subtle: #222229;
+$border-default: #303038;
+$border-focus: #38bdf8;
+$text-primary: #ececf0;
+$text-body: #c8c9d0;
+$text-secondary: #8e929d;
+$accent-primary: #38bdf8;
+$accent-cyan: #7dd3fc;
+$semantic-green: #34d399;
+$semantic-red: #f87171;
+$semantic-amber: #f59e0b;
+$semantic-gold: #c5a059;
+
+/* ==========================================================================
+   TOOL BROWSER / LEARNING MODE SELECTION
+   ========================================================================== */
+
+#browser_container {
+    height: 1fr;
+    background: $bg-base;
+}
+
+#catalogue_minimum {
+    display: none;
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
+}
+
+CatalogueScreen.too-small #catalogue_minimum {
+    display: block;
+}
+
+CatalogueScreen.too-small #browser_container {
+    display: none;
+}
+
+#browser_header_bar {
+    padding: 0 2;
+    height: 2;
+    border-bottom: hkey $border-default;
+}
+
+#browser_header_bar:focus-within {
+    border-bottom: hkey $border-focus;
+}
+
+#browser_title {
+    width: 1fr;
+    color: $text-primary;
+    text-style: bold;
+}
+
+#browser_stats_badge {
+    color: $text-secondary;
+    width: auto;
+}
+
+#browser_workspace {
+    height: 1fr;
+    margin: 0;
+}
+
+#tool_catalog_pane {
+    width: 32%;
+    min-width: 22;
+    max-width: 60;
+    overflow-x: hidden;
+}
+
+#search_bar {
+    width: 100%;
+    height: 3;
+    padding: 1;
+    margin: 0;
+    background: $bg-elevated;
+}
+
+#search_bar #search_label {
+    display: none;
+}
+
+#search_bar #search_input {
+    padding: 0;
+}
+
+#browser_sidebar_resizer {
+    color: $border-default;
+}
+
+#browser_sidebar_resizer:hover {
+    color: $accent-primary;
+}
+
+#browser_sidebar_resizer.-dragging {
+    color: $bg-base;
+    background: $accent-primary;
+}
+
+#tool_list, #syllabus {
+    padding: 0;
+    scrollbar-size: 1 1;
+}
+
+#tool_list {
+    width: 100%;
+    height: 1fr;
+    scrollbar-size-vertical: 1;
+}
+
+.category_header_item {
+    height: auto;
+    padding: 1 2 0 2;
+}
+
+#tool_list > .tool_list_item, #tool_list > CourseRow, #tool_list > .catalogue_item {
+    padding: 0 2;
+}
+
+.category_header_item:hover {
+    background: transparent;
+}
+
+.category_header_item .category_header_title {
+    text-wrap: wrap;
+    color: $text-secondary;
+    text-style: bold;
+    width: 100%;
+}
+
+#tool_list:focus > ListItem.-highlight Label, #syllabus:focus > ListItem.-highlight Label {
+    text-style: bold underline;
+}
+
+#tool_list > ListItem.-highlight {
+    background: $bg-active !important;
+    border-left: wide $accent-primary;
+    padding: 0 2 0 1;
+}
+
+#tool_list > ListItem.-highlight Label {
+    color: $text-primary;
+    text-style: bold;
+}
+
+#tool_list > ListItem:disabled {
+    height: auto;
+}
+
+#tool_list .catalogue_item_row {
+    width: 100%;
+    height: 1;
+}
+
+#tool_list .tool_name_label {
+    width: 1fr;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#tool_list .catalogue_done_mark {
+    width: auto;
+    padding-left: 1;
+    color: #34d399;
+    text-style: none;
+}
+
+#tool_list > ListItem.-highlight .catalogue_done_mark,
+#tool_list:focus > ListItem.-highlight .catalogue_done_mark {
+    color: #34d399;
+    text-style: bold;
+}
+
+#tool_list .no_tools_found {
+    width: 1fr;
+    height: auto;
+    color: $text-secondary;
+    text-wrap: wrap;
+}
+
+#tool_inspector_pane, #course_preview {
+    width: 1fr;
+    height: 100%;
+    padding: 1 0 0 0;
+    background: $bg-base;
+}
+
+#inspector_title_row, #inspector_desc_text, #inspector_guidance,
+#inspector_recipes_card, #inspector_action_bar, #course_title,
+#course_description, #syllabus_heading {
+    padding: 0 2;
+}
+
+RecipeRowItem {
+    width: 100%;
+    height: auto;
+}
+
+RecipeRowItem .inspector_recipe_row_num {
+    width: auto;
+    min-width: 3;
+    margin-right: 1;
+    color: $text-secondary;
+}
+
+RecipeRowItem .inspector_recipe_row_name {
+    width: 1fr;
+    color: $text-body;
+}
+
+ToolInspectorPane #inspector_title_row {
+    width: 100%;
+    height: auto;
+    margin-bottom: 1;
+}
+
+ToolInspectorPane #inspector_title {
+    width: 1fr;
+    color: $text-primary;
+    text-style: bold;
+}
+
+ToolInspectorPane #meta_status_badge {
+    width: auto;
+    margin-left: 2;
+    text-align: right;
+    text-style: bold;
+}
+
+ToolInspectorPane #meta_status_badge.status_ready {
+    color: $semantic-green;
+}
+
+ToolInspectorPane #meta_status_badge.status_missing {
+    color: $semantic-amber;
+}
+
+ToolInspectorPane #inspector_desc_scroll {
+    width: 100%;
+    height: auto;
+    max-height: 1fr;
+}
+
+ToolInspectorPane #inspector_desc_scroll:focus {
+    scrollbar-color: $accent-primary;
+}
+
+ToolInspectorPane #inspector_desc_text {
+    width: 100%;
+    height: auto;
+    color: $text-body;
+}
+
+ToolInspectorPane #inspector_guidance {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+    color: $text-secondary;
+}
+
+ToolInspectorPane #inspector_guidance.guidance_warning {
+    color: $semantic-amber;
+}
+
+ToolInspectorPane #inspector_recipes_card {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+    border-top: solid $border-subtle;
+}
+
+ToolInspectorPane #inspector_recipes_card_title {
+    width: 100%;
+    height: 1;
+    color: $text-secondary;
+    text-style: bold;
+}
+
+ToolInspectorPane #inspector_recipes_container {
+    width: 100%;
+    height: auto;
+}
+
+ToolInspectorPane #inspector_action_bar {
+    width: 100%;
+    height: 1;
+    margin-top: 1;
+}
+
+#course_title {
+    width: 100%;
+    text-wrap: wrap;
+    height: auto;
+    max-height: 2;
+    text-style: bold;
+    color: $text-primary;
+}
+
+#course_description {
+    width: 100%;
+    height: auto;
+    text-wrap: wrap;
+    margin-top: 1;
+    max-height: 3;
+    color: $text-body;
+}
+
+#syllabus_heading {
+    width: 100%;
+    margin-top: 1;
+    height: 2;
+    border-top: solid $border-subtle;
+    color: $text-secondary;
+}
+
+#syllabus {
+    height: auto;
+    max-height: 1fr;
+}
+
+#syllabus > ListItem {
+    padding: 0 2;
+    height: auto;
+}
+
+#syllabus > ListItem Label {
+    text-wrap: wrap;
+    width: 1fr;
+}
+
+#syllabus > ListItem.-highlight Label {
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+#open_lesson, #start_lesson_btn {
+    width: auto;
+    padding: 0 2;
+}
+
+#open_lesson {
+    margin: 1 0 0 2;
+}
+
+CatalogueScreen.too-small #catalogue_footer {
+    display: none;
+}
+
+#catalogue_footer {
+    height: 2;
+    padding: 0 2;
+    border-top: hkey $border-default;
+    color: $text-secondary;
+}
+
+#catalogue_footer Static {
+    width: 1fr;
+    text-wrap: nowrap;
+}
+
+#catalogue_footer #catalogue_back {
+    width: auto;
+}
+

@@ -67,8 +67,16 @@ if not expected_recipes:
     print('[-] Error: No recipe TOML files found under content/recipes/')
     sys.exit(1)
 
+expected_styles = sorted(
+    f'cyguide/ui/styles/{p.name}'
+    for p in Path('cyguide/ui/styles').glob('*.tcss')
+)
+if not expected_styles:
+    print('[-] Error: No TCSS files found under cyguide/ui/styles/')
+    sys.exit(1)
+
 required_assets = [
-    'cyguide/ui/style.css',
+    *expected_styles,
     *expected_recipes,
 ]
 

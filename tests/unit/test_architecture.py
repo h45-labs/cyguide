@@ -373,14 +373,14 @@ def test_ui_palette_visual_ergonomics_safeguard():
     ui_dir = CYGUIDE_DIR / "ui"
     violations: List[Tuple[str, int, str]] = []
 
-    # 1. Audit style.css
-    css_file = ui_dir / "style.css"
-    if css_file.exists():
+    # 1. Audit all TCSS stylesheets
+    styles_dir = ui_dir / "styles"
+    for css_file in sorted(styles_dir.glob("*.tcss")):
         with open(css_file, "r", encoding="utf-8") as f:
             for idx, line in enumerate(f, start=1):
                 m = banned_neon_patterns.search(line)
                 if m:
-                    violations.append(("style.css", idx, m.group(0)))
+                    violations.append((css_file.name, idx, m.group(0)))
 
     # 2. Audit all UI python files
     for py_file in _get_python_files(ui_dir):

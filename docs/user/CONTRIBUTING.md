@@ -33,7 +33,7 @@ To protect architectural boundaries and stability, CyGuide follows a tiered gove
 * `.github/workflows/`, `.github/SECURITY.md`, `.github/CODEOWNERS`, `Dockerfile`, and `pyproject.toml`.
 
 ### Presentation, CLI, Docs & Tooling
-* `cyguide/ui/`: Textual CSS styling (`style.css`), layouts, screens, and widgets.
+* `cyguide/ui/`: Textual CSS styling (`styles/*.tcss`), layouts, screens, and widgets.
 * `cyguide/cli/`: CLI router, context, formatters, and subcommands.
 * `docs/`, `scripts/`, and `tests/`.
 

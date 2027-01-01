@@ -1312,44 +1312,24 @@ class LearningModeScreen(Screen):
                 if hasattr(self.app, "get_exports_dir")
                 else get_default_exports_dir()
             )
-            from cyguide.coordination.config_service import ensure_directory
-
-            ensure_directory(exports_dir, mode=0o700)
-
-            target_slug = ""
-            if hasattr(self, "session") and getattr(self.session, "primary_target", None):
-                target_slug = re.sub(
-                    r"[^a-zA-Z0-9_\-]",
-                    "_",
-                    self.session.primary_target.replace("http://", "")
-                    .replace("https://", "")
-                    .strip("/"),
-                )
-            if not target_slug and hasattr(self, "flag_editor"):
-                try:
-                    _, target_ip = self.flag_editor.get_command_params()
-                    if target_ip:
-                        target_slug = re.sub(
-                            r"[^a-zA-Z0-9_\-]",
-                            "_",
-                            target_ip.replace("http://", "").replace("https://", "").strip("/"),
-                        )
-                except Exception:
-                    pass
-
-            tool_name = self.active_tool or "lab"
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = (
-                f"notes_{target_slug}_{timestamp}.md"
-                if target_slug
-                else f"notes_{tool_name}_{timestamp}.md"
+            target = (
+                getattr(self.session, "primary_target", None) if hasattr(self, "session") else None
             )
-            dest_path = os.path.join(exports_dir, filename)
+            if not target and hasattr(self, "flag_editor"):
+                try:
+                    _, target = self.flag_editor.get_command_params()
+                except Exception:
+                    target = None
 
-            # Secure atomic export via deep SessionReportService
             from cyguide.coordination.reporter import SessionReportService
 
-            SessionReportService.export_text_file(content + "\n", dest_path)
+            dest_path = SessionReportService.export_notes(
+                content,
+                exports_dir,
+                target=target,
+                tool_name=self.active_tool or "lab",
+            )
+            filename = os.path.basename(dest_path)
 
             try:
                 self.app.copy_to_clipboard(content)

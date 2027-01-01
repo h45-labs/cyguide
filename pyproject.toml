@@ -52,7 +52,7 @@ cyguide = "cyguide"
 "cyguide.content.recipes" = "content/recipes"
 
 [tool.setuptools.package-data]
-cyguide = ["ui/style.css"]
+cyguide = ["ui/styles/*.tcss"]
 "cyguide.content.recipes" = ["*.toml", "tools/*.toml"]
 
 [project.scripts]

@@ -1,0 +1,321 @@
+/* CyGuide design tokens (canonical definitions in base.tcss). */
+$bg-base: #0b0b0e;
+$bg-surface: #131317;
+$bg-elevated: #1a1a20;
+$bg-active: #24242b;
+$bg-hover: #303038;
+$bg-inset: #0f0f13;
+$border-subtle: #222229;
+$border-default: #303038;
+$border-focus: #38bdf8;
+$text-primary: #ececf0;
+$text-body: #c8c9d0;
+$text-secondary: #8e929d;
+$accent-primary: #38bdf8;
+$accent-cyan: #7dd3fc;
+$semantic-green: #34d399;
+$semantic-red: #f87171;
+$semantic-amber: #f59e0b;
+$semantic-gold: #c5a059;
+
+/* ==========================================================================
+   TEXTUAL COMMAND PALETTE MODAL (Ctrl+P)
+   ========================================================================== */
+
+CyGuideCommandPalette {
+    background: rgba(0, 0, 0, 0.75);
+    align-horizontal: center;
+}
+
+CyGuideCommandPalette #--container {
+    width: 68;
+    max-width: 85%;
+    height: auto;
+    max-height: 92%;
+    background: $bg-surface !important;
+    border: round $border-default;
+    padding: 1;
+    margin-top: 2;
+    visibility: visible;
+}
+
+CyGuideCommandPalette #--container:focus-within {
+    border: round $border-focus;
+}
+
+#palette_minimum {
+    display: none;
+    width: 100%;
+    height: auto;
+    min-height: 3;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
+    padding: 1 0;
+}
+
+CyGuideCommandPalette.too-small #--container {
+    width: 38;
+    max-width: 95%;
+}
+
+CyGuideCommandPalette.too-small #palette_minimum {
+    display: block;
+}
+
+CyGuideCommandPalette.too-small #palette_header_row,
+CyGuideCommandPalette.too-small #--input,
+CyGuideCommandPalette.too-small #--results {
+    display: none;
+}
+
+#palette_header_row {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#palette_header_title {
+    color: $text-primary;
+    text-style: bold;
+    width: 1fr;
+}
+
+#palette_nav_hint {
+    color: $text-secondary;
+}
+
+CyGuideCommandPalette #--input {
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
+    color: $text-primary;
+    height: 1;
+    padding: 0 1;
+    margin-bottom: 1;
+}
+
+CyGuideCommandPalette #--input:focus-within {
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
+}
+
+CyGuideCommandPalette SearchIcon {
+    color: $text-secondary;
+    height: 1;
+    margin: 0 1 0 0;
+    padding: 0;
+}
+
+CyGuideCommandPalette CommandInput, CyGuideCommandPalette CommandInput:focus {
+    background: transparent;
+    border: none;
+    height: 1;
+    padding: 0;
+    color: $text-primary;
+}
+
+#palette_empty_label {
+    color: $text-secondary;
+    padding: 0 1;
+    height: auto;
+}
+
+#palette_empty_label.hidden {
+    display: none;
+}
+
+CyGuideCommandPalette .command-palette--help-text {
+    display: none;
+    color: #64748b !important;
+    text-style: not bold;
+}
+
+CyGuideCommandPalette .command-palette--highlight {
+    color: $accent-primary !important;
+    text-style: underline;
+}
+
+CyGuideCommandPalette #--results {
+    overlay: none;
+    height: auto;
+    background: transparent;
+}
+
+CyGuideCommandPalette LoadingIndicator {
+    border-bottom: none;
+    color: $accent-primary;
+    height: auto;
+}
+
+CommandList {
+    background: transparent;
+    border: none;
+    border-top: none;
+    border-bottom: none;
+    padding: 0;
+    max-height: 12;
+    scrollbar-size: 1 1;
+}
+
+CommandList:focus {
+    border: none;
+}
+
+CommandList > .option-list--option {
+    padding: 0 1;
+    color: $text-body;
+    background: transparent;
+    text-style: not bold;
+    min-height: 1;
+}
+
+CommandList > .option-list--option:hover {
+    background: #191c24;
+    color: $text-primary;
+}
+
+CommandList > .option-list--option-highlighted {
+    background: $bg-active !important;
+    color: #f8fafc !important;
+    text-style: not bold;
+}
+
+CommandList > .option-list--option-disabled {
+    color: #64748b;
+    background: transparent;
+    text-style: bold;
+}
+
+/* ==========================================================================
+   TOOL HEALTH MODAL DIALOG
+   ========================================================================== */
+
+ToolHealthModal {
+    background: rgba(0, 0, 0, 0.75);
+    align: center middle;
+}
+
+#tool_health_card {
+    width: 68;
+    max-width: 85%;
+    height: 22;
+    max-height: 95%;
+    background: $bg-surface !important;
+    border: round $border-default;
+    padding: 1;
+    visibility: visible;
+}
+
+#tool_health_card:focus-within {
+    border: round $border-focus;
+}
+
+#tool_health_header_row {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#tool_health_header_title {
+    color: $text-primary;
+    text-style: bold;
+    width: 1fr;
+}
+
+#tool_health_nav_hint {
+    color: $text-secondary;
+}
+
+#tool_health_summary_label {
+    margin-bottom: 1;
+    padding: 0 1;
+    text-style: bold;
+}
+
+.summary_green {
+    color: $semantic-green;
+}
+
+.summary_red {
+    color: $semantic-red;
+}
+
+#tool_health_list_container {
+    height: 1fr;
+    min-height: 5;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
+    padding: 0;
+    margin-bottom: 1;
+}
+
+#tool_health_items {
+    background: transparent;
+    height: 1fr;
+    border: none;
+    scrollbar-size: 1 1;
+}
+
+#tool_health_detail {
+    height: 4;
+    background: $bg-inset;
+    border-left: wide $border-default;
+    padding: 0 1;
+    margin-bottom: 1;
+}
+
+#tool_health_detail_title {
+    height: 1;
+    color: $text-primary;
+    text-style: bold;
+    width: 100%;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    overflow-x: hidden;
+}
+
+#tool_health_detail_scroll {
+    height: 3;
+    width: 100%;
+    scrollbar-size-vertical: 1;
+}
+
+#tool_health_recovery_hint {
+    color: $text-secondary;
+    width: 1fr;
+    height: auto;
+    text-wrap: wrap;
+}
+
+#tool_health_items > ListItem {
+    padding: 0 1;
+    height: 1;
+    background: transparent;
+}
+
+#tool_health_items > ListItem:hover {
+    background: #191c24;
+}
+
+.tool_status_row {
+    padding: 0;
+}
+
+.status_ok {
+    color: $semantic-green;
+}
+
+.status_missing {
+    color: $semantic-red;
+}
+
+.status_error {
+    color: $semantic-amber;
+}
+
+#tool_health_card .dialog_buttons {
+    height: 1;
+    align: right middle;
+}
+

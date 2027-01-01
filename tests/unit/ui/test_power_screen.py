@@ -665,10 +665,10 @@ async def test_power_mode_responsive_header_context_and_local_editing(tmp_path):
 
 
 def _make_hermetic_power_app(store, facade, sess_id, settings=None):
-    from pathlib import Path
+    from cyguide.ui.styles import STYLESHEET_PATHS
 
     class HermeticPowerApp(App):
-        CSS_PATH = str(Path(__file__).resolve().parents[3] / "cyguide" / "ui" / "style.css")
+        CSS_PATH = STYLESHEET_PATHS
 
         def __init__(self):
             super().__init__()

@@ -1,0 +1,380 @@
+/* CyGuide design tokens (canonical definitions in base.tcss). */
+$bg-base: #0b0b0e;
+$bg-surface: #131317;
+$bg-elevated: #1a1a20;
+$bg-active: #24242b;
+$bg-hover: #303038;
+$bg-inset: #0f0f13;
+$border-subtle: #222229;
+$border-default: #303038;
+$border-focus: #38bdf8;
+$text-primary: #ececf0;
+$text-body: #c8c9d0;
+$text-secondary: #8e929d;
+$accent-primary: #38bdf8;
+$accent-cyan: #7dd3fc;
+$semantic-green: #34d399;
+$semantic-red: #f87171;
+$semantic-amber: #f59e0b;
+$semantic-gold: #c5a059;
+
+/* ==========================================================================
+   Modern Toast & Notification System
+   Boxless left-accent surfaces aligned with CyGuide Design Tokens
+   ========================================================================== */
+
+ToastRack {
+    layer: _toastrack !important;
+    dock: bottom;
+    align: right bottom;
+    margin-bottom: 1;
+    margin-right: 0;
+    width: 1fr;
+    height: auto;
+    max-height: 70%;
+    background: transparent;
+    overflow-y: hidden;
+    scrollbar-size-vertical: 0;
+}
+
+ToastHolder {
+    layer: _toastrack !important;
+    align-horizontal: right;
+    width: 1fr;
+    height: auto;
+    margin: 0;
+    margin-top: 1;
+    padding-right: 1;
+    background: transparent;
+    visibility: hidden;
+}
+
+Toast {
+    layer: _toastrack !important;
+    visibility: visible;
+    width: 42;
+    max-width: 90%;
+    height: 3;
+    min-height: 3;
+    max-height: 3;
+    padding: 0 1;
+    margin: 0;
+    border: none;
+    border-left: wide $border-default;
+    background: $bg-elevated;
+    color: $text-body;
+    content-align: left middle;
+    text-wrap: wrap;
+    overflow-y: hidden;
+}
+
+Toast:hover {
+    background: $bg-active;
+}
+
+.toast--title {
+    text-style: bold;
+    color: $text-primary;
+}
+
+/* --- Category 1: Information (Cyan Accent) --- */
+Toast.-information {
+    background: $bg-elevated;
+    border-left: wide $accent-primary;
+    color: $text-body;
+}
+
+Toast.-information .toast--title {
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+Toast.-information:hover {
+    background: $bg-active;
+    border-left: wide $accent-cyan;
+}
+
+/* --- Category 2: Warning (Amber Accent) --- */
+Toast.-warning {
+    background: $bg-elevated;
+    border-left: wide $semantic-amber;
+    color: $text-body;
+}
+
+Toast.-warning .toast--title {
+    color: $semantic-amber;
+    text-style: bold;
+}
+
+Toast.-warning:hover {
+    background: $bg-active;
+    border-left: wide $semantic-amber;
+}
+
+/* --- Category 3: Error (Red Accent) --- */
+Toast.-error {
+    background: $bg-elevated;
+    border-left: wide $semantic-red;
+    color: $text-body;
+}
+
+Toast.-error .toast--title {
+    color: $semantic-red;
+    text-style: bold;
+}
+
+Toast.-error:hover {
+    background: $bg-active;
+    border-left: wide $semantic-red;
+}
+
+/* --- Category 4: Success (Green Accent) --- */
+Toast.-success {
+    background: $bg-elevated;
+    border-left: wide $semantic-green;
+    color: $text-body;
+}
+
+Toast.-success .toast--title {
+    color: $semantic-green;
+    text-style: bold;
+}
+
+Toast.-success:hover {
+    background: $bg-active;
+    border-left: wide $semantic-green;
+}
+
+/* ==========================================================================
+   LEARNING MODE CHECKPOINT & LAB ARCHIVE STYLES
+   ========================================================================== */
+
+LearningModeScreen #checkpoint_action_bar {
+    height: 1;
+    width: auto;
+    align: right middle;
+    margin: 0;
+    padding: 0;
+}
+
+LearningModeScreen Button.checkpoint_btn {
+    width: auto;
+    height: 1;
+    min-height: 1;
+    max-height: 1;
+    min-width: 3;
+    background: $bg-elevated;
+    border: none !important;
+    color: $accent-cyan;
+    text-style: bold;
+    margin: 0;
+    padding: 0;
+    content-align: center middle;
+}
+
+LearningModeScreen #save_checkpoint_btn {
+    margin-left: 0;
+}
+
+LearningModeScreen Button.checkpoint_btn:hover,
+LearningModeScreen Button.checkpoint_btn:focus,
+LearningModeScreen #save_checkpoint_btn:hover,
+LearningModeScreen #save_checkpoint_btn:focus,
+LearningModeScreen #load_checkpoint_btn:hover,
+LearningModeScreen #load_checkpoint_btn:focus {
+    background: $bg-hover;
+    color: $text-primary;
+    border: none !important;
+}
+
+LearningModeScreen Button.checkpoint_btn:focus,
+LearningModeScreen #save_checkpoint_btn:focus,
+LearningModeScreen #load_checkpoint_btn:focus {
+    text-style: bold underline;
+}
+
+LearningModeScreen #load_checkpoint_btn {
+    margin-left: 1;
+}
+
+LearningModeScreen #reset_session_btn {
+    margin-left: 1;
+    background: $bg-elevated;
+    color: $semantic-red;
+}
+
+LearningModeScreen #reset_session_btn:hover,
+LearningModeScreen #reset_session_btn:focus {
+    background: $bg-hover !important;
+    color: $semantic-red !important;
+    border: none !important;
+}
+
+SaveCheckpointModal,
+LoadCheckpointModal {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.75);
+}
+
+#checkpoint_modal_card {
+    background: $bg-surface !important;
+    border: round $border-default;
+    padding: 1 2;
+    visibility: visible;
+}
+
+#checkpoint_modal_card:focus-within {
+    border: round $border-focus;
+}
+
+.checkpoint_save_card {
+    width: 74;
+    max-width: 92%;
+    height: auto;
+    max-height: 92%;
+}
+
+#checkpoint_modal_card.checkpoint_load_card {
+    width: 80;
+    max-width: 100%;
+    padding: 0 1;
+    height: auto;
+    max-height: 100%;
+}
+
+#checkpoint_modal_header {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#checkpoint_modal_title {
+    color: $text-primary;
+    text-style: bold;
+    width: 1fr;
+}
+
+#checkpoint_modal_hint {
+    color: $text-secondary;
+}
+
+#checkpoint_modal_meta_row {
+    height: 1;
+    margin-bottom: 1;
+    align: left middle;
+}
+
+#checkpoint_modal_meta_target {
+    color: $text-body;
+    width: 1fr;
+    margin-left: 1;
+}
+
+.checkpoint_sec_badge {
+    color: $semantic-green;
+    text-style: bold;
+}
+
+#checkpoint_modal_desc {
+    color: $text-secondary;
+    width: 100%;
+    height: auto;
+    margin-bottom: 1;
+}
+
+.checkpoint_input_label {
+    color: $accent-primary;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#checkpoint_name_input {
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
+    color: $text-primary;
+    padding: 0 1;
+    margin-bottom: 1;
+    height: 1;
+}
+
+#checkpoint_name_input:focus {
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
+}
+
+#checkpoint_modal_card .dialog_buttons {
+    height: 1;
+    align: right middle;
+}
+
+.checkpoint_load_card #checkpoint_modal_title {
+    width: 100%;
+    height: 1;
+}
+
+#checkpoint_list_view {
+    margin: 1 0;
+    max-height: 44vh;
+    background: $bg-inset;
+}
+
+#checkpoint_list_view > ListItem {
+    padding-left: 2;
+}
+
+#checkpoint_list_view:focus > ListItem.-highlight,
+#checkpoint_list_view:focus > ListItem.--highlight {
+    padding-left: 1;
+    border-left: wide $border-focus;
+}
+
+#checkpoint_list_view .dashboard_meta,
+#checkpoint_notes,
+#checkpoint_keys {
+    color: $text-secondary;
+}
+
+#checkpoint_details, #checkpoint_notes {
+    width: 100%;
+    height: 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#checkpoint_details {
+    color: $text-body;
+}
+
+#checkpoint_details.checkpoint_inline_error {
+    color: $semantic-red;
+    text-style: bold;
+}
+
+#checkpoint_edit_keys, LoadCheckpointModal.renaming .dialog_buttons,
+LoadCheckpointModal.confirming_delete .dialog_buttons {
+    display: none;
+}
+
+LoadCheckpointModal.renaming #checkpoint_edit_keys,
+LoadCheckpointModal.confirming_delete #checkpoint_edit_keys {
+    display: block;
+    height: 1;
+    color: $accent-cyan;
+}
+
+#checkpoint_keys {
+    text-align: left;
+}
+
+.checkpoint_tool_badge {
+    background: #132238;
+    color: $accent-primary;
+    text-style: bold;
+    padding: 0 1;
+    margin-right: 1;
+    height: 1;
+    min-width: 9;
+    content-align: center middle;
+}
+

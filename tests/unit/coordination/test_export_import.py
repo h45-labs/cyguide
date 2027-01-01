@@ -264,3 +264,58 @@ def test_learning_report_retains_target_and_exact_arguments(flags):
     assert "- **Target**: `192.0.2.10`" in report
     expected = "formatter --label 192.0.2.10" if flags else "formatter"
     assert f"- **Command**: `{expected}`" in report
+
+
+def test_slugify_export_label_sanitizes_urls_and_falls_back():
+    from cyguide.coordination.reporter import slugify_export_label
+
+    assert slugify_export_label("https://example.com/api/v1/") == "example_com_api_v1"
+    assert slugify_export_label("http://10.0.0.5:8080/") == "10_0_0_5_8080"
+    assert slugify_export_label("My Session #1") == "My_Session__1"
+    assert slugify_export_label("///", fallback="lab") == "lab"
+    assert slugify_export_label("", fallback="nmap") == "nmap"
+
+
+def test_build_session_export_paths_creates_dirs_and_matches_timestamp(tmp_path):
+    from cyguide.coordination.reporter import build_session_export_paths
+
+    reports_dir = tmp_path / "reports"
+    exports_dir = tmp_path / "exports"
+    report_path, db_path = build_session_export_paths(
+        "Target Session #2",
+        str(reports_dir),
+        str(exports_dir),
+        timestamp="20270101_120000",
+    )
+    assert reports_dir.is_dir()
+    assert exports_dir.is_dir()
+    assert report_path == str(reports_dir / "report_Target_Session__2_20270101_120000.md")
+    assert db_path == str(exports_dir / "archive_Target_Session__2_20270101_120000.db")
+
+
+def test_export_notes_writes_0600_file_with_target_or_tool_slug(tmp_path):
+    from cyguide.coordination.reporter import SessionReportService
+
+    exports_dir = tmp_path / "exports"
+    dest_target = SessionReportService.export_notes(
+        "finding 1",
+        str(exports_dir),
+        target="https://app.example.local/",
+        tool_name="ffuf",
+        timestamp="20270101_120000",
+    )
+    assert dest_target == str(exports_dir / "notes_app_example_local_20270101_120000.md")
+    with open(dest_target, encoding="utf-8") as f:
+        assert f.read() == "finding 1\n"
+    assert (os.stat(dest_target).st_mode & 0o777) == 0o600
+
+    dest_tool = SessionReportService.export_notes(
+        "finding 2\n",
+        str(exports_dir),
+        target="",
+        tool_name="nmap",
+        timestamp="20270101_120001",
+    )
+    assert dest_tool == str(exports_dir / "notes_nmap_20270101_120001.md")
+    with open(dest_tool, encoding="utf-8") as f:
+        assert f.read() == "finding 2\n"

@@ -19,7 +19,7 @@
 
 ## Implementation
 
-**Q16 · Shared ownership.** Look for an existing widget or style before introducing a variant. Put recurring behaviour in [widgets](../../../cyguide/ui/widgets/) or [dialogs](../../../cyguide/ui/dialogs.py), reusable Rich labels in [presentation](../../../cyguide/ui/presentation.py), and shared colours and states in [TCSS](../../../cyguide/ui/style.css). Screens own composition, sizing and routing. Reuse the [resize handle and bindings](../../../cyguide/ui/widgets/resizer.py) for adjustable panes.
+**Q16 · Shared ownership.** Look for an existing widget or style before introducing a variant. Put recurring behaviour in [widgets](../../../cyguide/ui/widgets/) or [dialogs](../../../cyguide/ui/dialogs.py), reusable Rich labels in [presentation](../../../cyguide/ui/presentation.py), and shared colours and states in [TCSS](../../../cyguide/ui/styles/base.tcss). Screens own composition, sizing and routing. Reuse the [resize handle and bindings](../../../cyguide/ui/widgets/resizer.py) for adjustable panes.
 
 - Lists and tables reserve space for status and right-aligned metadata. Truncate long names first and make the full value reachable.
 - Keep form labels visible when fields contain values. Show switch state in words. Keep validation beside the field and focus the first invalid entry on submission.

@@ -1,12 +1,11 @@
 """Unit and headless pilot tests for Phase 2 shared responsive pane primitives."""
 
-from pathlib import Path
-
 import pytest
 from textual.app import App
 
 from cyguide.ui.compat import setup_textual_compat
 from cyguide.ui.screens.learning import DEFAULT_TUTOR_WELCOME_MARKDOWN, LearningModeScreen
+from cyguide.ui.styles import STYLESHEET_PATHS
 from cyguide.ui.widgets.resizer import (
     PaneSpec,
     clamp_pane_width,
@@ -18,7 +17,7 @@ setup_textual_compat()
 
 
 class PaneLayoutTestApp(App):
-    CSS_PATH = str(Path(__file__).resolve().parents[3] / "cyguide" / "ui" / "style.css")
+    CSS_PATH = STYLESHEET_PATHS
 
     def __init__(self, settings: dict | None = None, **kwargs):
         super().__init__(**kwargs)

@@ -1,16 +1,16 @@
-"""WCAG contrast and semantic token usage tests for cyguide/ui/style.css."""
+"""WCAG contrast and semantic token usage tests for cyguide/ui/styles/*.tcss."""
 
 import re
-from pathlib import Path
 
 import pytest
 from textual.color import Color
 
 from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.styles import STYLESHEET_PATHS
 
 pytestmark = pytest.mark.fast
 
-STYLE_CSS = Path(__file__).resolve().parents[3] / "cyguide" / "ui" / "style.css"
+BASE_TCSS = STYLESHEET_PATHS[0]
 
 BACKGROUND_TOKENS = ("bg-base", "bg-inset", "bg-surface", "bg-active")
 FOOTER_SURFACES = ("bg-inset", "bg-surface", "bg-active", "bg-hover")
@@ -26,9 +26,16 @@ FOREGROUND_TOKENS = (
     "semantic-gold",
 )
 # Keep the reference and the shipped Textual palette in sync.
-_CSS = re.sub(r"/\*.*?\*/", "", STYLE_CSS.read_text(encoding="utf-8"), flags=re.DOTALL)
 _DECLARATION = re.compile(r"^\$([\w-]+):\s*(#[\da-fA-F]{6});", re.MULTILINE)
-_TOKENS = dict(_DECLARATION.findall(_CSS))
+
+
+def _strip_comments(text: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+
+
+_BASE_CSS = _strip_comments(BASE_TCSS.read_text(encoding="utf-8"))
+_ALL_CSS = "\n".join(_strip_comments(p.read_text(encoding="utf-8")) for p in STYLESHEET_PATHS)
+_TOKENS = dict(_DECLARATION.findall(_BASE_CSS))
 
 
 def _relative_luminance(color: str) -> float:
@@ -40,12 +47,16 @@ def _relative_luminance(color: str) -> float:
 
 
 def test_design_reference_matches_shipped_palette():
-    doc = (STYLE_CSS.parents[2] / "DESIGN.md").read_text(encoding="utf-8")
+    doc = (BASE_TCSS.parents[3] / "DESIGN.md").read_text(encoding="utf-8")
     frontmatter = doc.split("---", 2)[1]
     documented = dict(re.findall(r'^  ([\w-]+): "(#[\da-fA-F]{6})"$', frontmatter, re.MULTILINE))
     assert documented == _TOKENS
-    used = set(re.findall(r"\$([\w-]+)", _DECLARATION.sub("", _CSS)))
+    used = set(re.findall(r"\$([\w-]+)", _DECLARATION.sub("", _ALL_CSS)))
     assert not _TOKENS.keys() - used
+    for path in STYLESHEET_PATHS[1:]:
+        declared = dict(_DECLARATION.findall(_strip_comments(path.read_text(encoding="utf-8"))))
+        if declared:
+            assert declared == _TOKENS, f"Token mismatch in {path.name}"
 
 
 def test_signature_uses_the_terminal_palette():

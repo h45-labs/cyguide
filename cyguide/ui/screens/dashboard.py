@@ -18,6 +18,7 @@ from cyguide.ui.dialogs import ConfirmationDialog, RenameDialog
 from cyguide.ui.presentation import (
     format_activity_detail,
     get_schema_display_meta,
+    get_schema_sort_key,
 )
 from cyguide.ui.widgets.controls import ActionBar, InlineRename
 from cyguide.ui.widgets.panes import (
@@ -27,37 +28,6 @@ from cyguide.ui.widgets.panes import (
     PaneStatusItem,
 )
 from cyguide.ui.widgets.resizer import SIDEBAR_BINDINGS, ResizeHandle
-
-SCHEMA_CANONICAL_ORDER: list[str] = [
-    # Infrastructure: Device -> Netblock -> Services
-    "network.host",  # Hosts / Devices / IPs
-    "network.netblock",  # Netblocks / CIDRs
-    "network.service",  # Services / Ports
-    # Web & Application Layer
-    "web.endpoint",  # Web Endpoints
-    "web.resource",  # Web Resources
-    # Domains & DNS Layer
-    "domain.info",  # Domains
-    "dns.record",  # DNS Records
-    "tls.certificate",  # TLS Certificates
-    # Security Findings & Credentials
-    "vulnerability.found",  # Vulnerabilities
-    "web.vulnerability",  # Web Vulnerabilities
-    "credential.found",  # Credentials
-    # Internal Host & Processes
-    "process.running",  # Processes
-    "software.package",  # Packages
-    "file.system_object",  # Files
-    "entity.alias",  # Aliases
-]
-
-
-def get_schema_sort_key(schema_type: str) -> tuple[int, str]:
-    """Sort key for canonical entity ordering across sessions (device -> netblock -> service -> etc.)."""
-    try:
-        return (SCHEMA_CANONICAL_ORDER.index(schema_type), schema_type)
-    except ValueError:
-        return (len(SCHEMA_CANONICAL_ORDER), schema_type)
 
 
 class WorkspaceDivider(ResizeHandle):

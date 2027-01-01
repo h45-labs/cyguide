@@ -1,0 +1,1161 @@
+/* CyGuide graphite and cyan. See DESIGN.md for roles and contrast limits. */
+
+$bg-base: #0b0b0e;
+$bg-surface: #131317;
+$bg-elevated: #1a1a20;
+$bg-active: #24242b;
+$bg-hover: #303038;
+$bg-inset: #0f0f13;
+$border-subtle: #222229;
+$border-default: #303038;
+$border-focus: #38bdf8;
+$text-primary: #ececf0;
+$text-body: #c8c9d0;
+$text-secondary: #8e929d;
+$accent-primary: #38bdf8;
+$accent-cyan: #7dd3fc;
+$semantic-green: #34d399;
+$semantic-red: #f87171;
+$semantic-amber: #f59e0b;
+$semantic-gold: #c5a059;
+
+* {
+    scrollbar-size: 1 1;
+    scrollbar-size-vertical: 1;
+    scrollbar-size-horizontal: 1;
+    scrollbar-background: transparent;
+    scrollbar-background-hover: transparent;
+    scrollbar-background-active: transparent;
+    scrollbar-color: $border-default;
+    scrollbar-color-hover: #475569;
+    scrollbar-color-active: $accent-primary;
+    scrollbar-corner-color: transparent;
+}
+
+Input, CommandInput, .input {
+    scrollbar-size: 0 0;
+    scrollbar-size-horizontal: 0;
+    scrollbar-size-vertical: 0;
+}
+
+/* Modern thin underline cursor for input and text areas */
+Input > .input--cursor, CommandInput > .input--cursor {
+    background: transparent !important;
+    color: $accent-primary !important;
+    text-style: underline !important;
+}
+
+TextArea .text-area--cursor {
+    background: transparent !important;
+    color: $accent-primary !important;
+    text-style: underline !important;
+}
+
+Screen {
+    background: $bg-base;
+    color: $text-primary;
+    padding: 0;
+    margin: 0;
+    border: none;
+}
+
+ModalScreen {
+    border: none;
+}
+
+/* Suppress all floating tooltip popups */
+Tooltip {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+}
+
+.hidden {
+    display: none !important;
+}
+
+ScrollBar {
+    background: transparent;
+    scrollbar-size: 1 1;
+    scrollbar-size-vertical: 1;
+    scrollbar-size-horizontal: 1;
+}
+
+ScrollBarCorner {
+    background: transparent;
+    color: transparent;
+}
+
+#practice_minimum {
+    display: none;
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
+}
+
+DashboardScreen.too-small #practice_minimum {
+    display: block;
+}
+
+DashboardScreen.too-small #workspace_manager,
+DashboardScreen.too-small #mode_status_label,
+DashboardScreen.too-small Footer {
+    display: none;
+}
+
+#workspace, #workspace_manager {
+    height: 1fr;
+    width: 1fr;
+    padding: 0;
+    margin: 0;
+}
+
+#sidebar, #learning_sidebar, .dashboard_sidebar {
+    width: 34;
+    min-width: 34;
+    max-width: 34;
+    height: 100%;
+    background: $bg-surface;
+    border: round $border-default;
+    padding: 0;
+    margin-right: 0;
+    transition: width 200ms in_out_cubic;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+#sidebar:focus-within, #learning_sidebar:focus-within, .dashboard_sidebar:focus-within {
+    border: round $border-focus;
+}
+
+#workspace_sidebar.delete-mode-border {
+    border: none !important;
+}
+
+#workspace_manager #workspace_sidebar.delete-mode-border > .pane_header .pane_title {
+    color: $semantic-red;
+}
+
+#workspace_sidebar {
+    width: 33;
+    height: 100%;
+    background: $bg-surface;
+    overflow: hidden hidden;
+}
+
+#workspace_resizer {
+    background: $bg-surface;
+    color: $border-default;
+}
+
+#workspace_resizer:hover, #workspace_resizer.-dragging {
+    color: $accent-cyan;
+    background: $bg-elevated;
+}
+
+#workspace_manager SessionRule {
+    width: 100%;
+    height: 1;
+    color: $border-default;
+}
+
+#workspace_rule {
+    dock: bottom;
+}
+
+#activity_rule {
+    dock: top;
+}
+
+#workspace_details {
+    width: 1fr;
+    height: 100%;
+}
+
+.dashboard_header {
+    height: 3;
+    padding: 0 1;
+    background: $bg-surface;
+    border: round $border-default;
+    margin-bottom: 0;
+    align: left middle;
+}
+
+.dashboard_header:focus-within {
+    border: round $border-focus;
+}
+
+#ws_header {
+    height: 2;
+    padding: 0;
+    background: $bg-surface;
+}
+
+#ws_metrics_inline {
+    margin-right: 1;
+}
+
+#ws_title_group {
+    padding-left: 1;
+    width: 1fr;
+    align: left middle;
+    margin-right: 1;
+}
+
+#ws_brand_icon {
+    color: $accent-cyan;
+    text-style: bold;
+    margin-right: 1;
+}
+
+#ws_title {
+    text-style: bold;
+    color: $text-primary;
+    width: 1fr;
+}
+
+#ws_metrics_inline {
+    height: 1;
+    width: auto;
+    align: right middle;
+}
+
+#ws_metrics_inline > Static {
+    width: auto;
+}
+
+.metric_badge {
+    color: $text-body;
+    margin-right: 1;
+}
+
+#metric_sep, #metric_sep_2, #metric_sep_3 {
+    color: $text-secondary;
+    margin-right: 1;
+}
+
+#metric_active {
+    margin-right: 0;
+}
+
+#ws_status_badge {
+    color: $semantic-green;
+    text-style: bold;
+    dock: right;
+}
+
+#session_container {
+    height: 1fr;
+    width: 1fr;
+    margin-bottom: 0;
+}
+
+.dashboard_pane {
+    background: $bg-surface;
+    border: round $border-default;
+    padding: 0 1;
+    margin-right: 0;
+}
+
+#session_sidebar {
+    width: 40%;
+    height: 100%;
+    background: $bg-surface;
+    border: none;
+    padding: 0 0 0 1;
+    margin-right: 0;
+}
+
+#workspace_manager.compact #workspace_list > .dashboard_row {
+    padding: 0 0 0 1;
+}
+
+#workspace_manager.narrow #metric_sep,
+#workspace_manager.narrow #metric_sep_2,
+#workspace_manager.narrow #metric_sep_3,
+#workspace_manager.narrow #session_meta_id,
+#workspace_manager.compact #ws_metrics_inline > Static {
+    display: none;
+}
+
+#workspace_manager.compact #ws_metrics_inline > #metric_sessions {
+    display: block;
+    width: auto;
+    margin: 0;
+}
+
+#ws_title, #metric_sessions, .session_title_text, .session_meta_text {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#session_sidebar .pane_filter_badge {
+    color: $accent-cyan;
+}
+
+#session_details_area {
+    width: 1fr;
+    height: 100%;
+    background: $bg-surface;
+    border: none;
+    border-left: solid $border-default;
+    padding: 0 0 0 1;
+    margin-right: 0;
+}
+
+.dashboard_pane:focus-within {
+    border: round $border-focus;
+}
+
+#workspace_manager #workspace_sidebar:focus-within > .pane_header .pane_title,
+#workspace_manager #session_sidebar:focus-within > .pane_header .pane_title,
+#workspace_manager #session_details_area:focus-within > .pane_header .pane_title,
+#workspace_manager #activity_container:focus-within > .pane_header .pane_title {
+    color: $accent-cyan;
+    text-style: bold underline;
+}
+
+#session_details_content {
+    background: transparent;
+    border: none;
+    height: 1fr;
+    padding: 0;
+    overflow-y: auto;
+}
+
+.placeholder_text, #session_placeholder {
+    color: $text-secondary;
+    height: auto;
+    padding: 1 1;
+    text-style: italic;
+}
+
+.session_empty_card {
+    height: auto;
+    background: transparent;
+    padding: 1 1;
+}
+
+.session_empty_title {
+    width: 100%;
+    height: auto;
+    color: $text-body;
+    text-style: bold;
+    text-wrap: wrap;
+    margin-bottom: 0;
+}
+
+.session_empty_hint {
+    width: 100%;
+    height: auto;
+    color: $text-secondary;
+    text-wrap: wrap;
+    margin-top: 0;
+}
+
+/* Practice keeps the current session legible when focus moves to another pane. */
+#session_list > .dashboard_row.-highlight > Static,
+#session_list > .dashboard_row.--highlight > Static {
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+#workspace_manager .pane_header {
+    background: $bg-elevated;
+    padding: 0;
+    margin-bottom: 1;
+}
+
+/* Align both workspace headings above the same divider. */
+#workspace_manager #workspace_sidebar > .pane_header {
+    height: 2;
+    padding: 0 1;
+    background: $bg-surface;
+    border-bottom: solid $border-default;
+    margin: 0;
+}
+
+/* Keep one column for the scrollbar, even when the list fits. */
+#workspace_manager #tool_health_container .pane_header,
+.session_graph_header_row {
+    padding-right: 1;
+}
+
+#workspace_manager #session_sidebar > .pane_header,
+#workspace_manager #session_details_area > .pane_header,
+.session_id_card, .session_metrics_grid,
+#session_actions_card {
+    margin-right: 1;
+}
+
+#workspace_manager .pane_title {
+    color: $text-body;
+}
+
+#workspace_manager.short .pane_header,
+#workspace_manager #tool_health_container .pane_header {
+    margin-bottom: 0;
+}
+
+#session_actions_card Button.enter_session_btn.action-primary:hover {
+    text-style: bold underline;
+}
+
+.session_id_card {
+    height: auto;
+    background: transparent;
+    padding: 0;
+    margin-bottom: 1;
+}
+
+.session_title_row {
+    height: 1;
+    width: 100%;
+    margin-top: 0;
+}
+
+.session_title_text {
+    width: 1fr;
+    color: $text-primary;
+    text-style: bold;
+}
+
+.session_status_pill {
+    width: auto;
+    min-width: 10;
+    text-align: right;
+}
+
+.session_meta_row {
+    height: 1;
+    width: 100%;
+    color: $text-secondary;
+    margin-bottom: 0;
+}
+
+.session_meta_text {
+    width: 1fr;
+    color: $text-secondary;
+}
+
+.session_meta_id {
+    width: auto;
+    color: $text-secondary;
+}
+
+/* Group read-only metrics on a single surface. */
+.session_metrics_grid {
+    background: $bg-elevated;
+    padding: 1 0;
+    height: 4;
+    width: 1fr;
+    margin-bottom: 1;
+}
+
+.session_stat_box {
+    width: 1fr;
+    height: 100%;
+    background: transparent;
+    border-right: solid $border-default;
+    padding: 0;
+    content-align: center middle;
+    margin-right: 0;
+}
+
+.session_stat_box:last-of-type {
+    border: none;
+}
+
+.session_stat_box_label {
+    width: 100%;
+    text-align: center;
+    color: $text-secondary;
+    text-style: bold;
+}
+
+.session_stat_box_val {
+    width: 100%;
+    text-align: center;
+    color: $text-body;
+    text-style: bold;
+}
+
+.session_stat_box_val.active-val {
+    color: $semantic-green;
+}
+
+.session_stat_box_val.dim-val {
+    color: $text-secondary;
+}
+
+.session_stat_box_val.discoveries-val {
+    color: $accent-primary;
+}
+
+/* High-contrast terminal text selection */
+Screen > .screen--selection {
+    color: #ffffff;
+    background: #0284c7;
+}
+
+/* Discovered Graph Entities Card */
+.session_graph_card {
+    height: auto;
+    max-height: 12;
+    background: transparent;
+    padding: 0;
+    margin-bottom: 1;
+}
+
+#session_graph_card_body {
+    scrollbar-gutter: stable;
+    height: auto;
+    max-height: 8;
+    overflow-y: auto;
+    scrollbar-size-vertical: 1;
+}
+
+.session_graph_header_row {
+    background: $bg-elevated;
+    height: 1;
+    width: 1fr;
+    margin-bottom: 1;
+    border: none;
+}
+
+.session_graph_header_title {
+    width: 1fr;
+    color: $text-secondary;
+    text-style: bold;
+    text-wrap: nowrap;
+}
+
+.session_graph_header_badge {
+    width: auto;
+    color: $accent-primary;
+    text-style: bold;
+    text-align: right;
+}
+
+.entity_stats_list {
+    height: auto;
+    padding: 0;
+}
+
+.entity_stat_row {
+    height: 1;
+    width: 100%;
+    padding: 0;
+}
+
+.entity_stat_row:hover {
+    background: $bg-hover;
+}
+
+.entity_stat_label {
+    width: 1fr;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    color: $text-primary;
+}
+
+.entity_stat_badge {
+    width: auto;
+    min-width: 4;
+    text-align: right;
+    text-style: bold;
+}
+
+.entity_empty_box {
+    height: auto;
+    padding: 0;
+}
+
+.entity_empty_notice {
+    color: $text-secondary;
+    text-style: italic;
+    padding: 0;
+}
+
+.entity_empty_hint {
+    color: $text-secondary;
+    padding: 0;
+}
+
+/* Action Box & Quick Shortcuts */
+.session_actions_card {
+    height: auto;
+    dock: bottom;
+    padding-top: 1;
+    padding-bottom: 0;
+    background: $bg-surface;
+}
+
+.pane_filter_badge {
+    color: $accent-primary;
+    text-style: bold;
+    dock: right;
+}
+
+.archived_actions_row {
+    height: auto;
+    width: 100%;
+    margin-top: 0;
+}
+
+.archived_actions_row Button {
+    width: 1fr;
+    min-width: 0;
+    padding: 0;
+}
+
+.session_quick_hint {
+    width: 100%;
+    text-align: center;
+    color: $text-secondary;
+    margin-bottom: 1;
+}
+
+#session_list, #diagnostics_list {
+    background: transparent;
+    height: 1fr;
+    border: none;
+    margin: 0;
+}
+
+#tool_health_container {
+    height: auto;
+    max-height: 8;
+    background: $bg-surface;
+    padding: 0;
+}
+
+#tool_health_container.hidden {
+    display: none;
+}
+
+#diagnostics_list {
+    scrollbar-gutter: stable;
+    height: auto;
+    max-height: 6;
+}
+
+#diagnostics_list > ListItem {
+    layout: horizontal;
+    height: auto;
+    padding: 0;
+}
+
+#diagnostics_list .alert_status {
+    width: auto;
+    margin-left: 1;
+    color: $semantic-amber;
+}
+
+#session_list {
+    scrollbar-gutter: stable;
+}
+
+#session_list > ListItem, #activity_list > ListItem {
+    padding: 0;
+}
+
+#empty_sess_placeholder {
+    height: auto;
+}
+
+#empty_sess_placeholder > Static {
+    width: 100%;
+    height: auto;
+    text-wrap: wrap;
+}
+
+#diagnostics_list .diagnostics_error {
+    width: 1fr;
+    height: auto;
+    text-wrap: wrap;
+    color: $semantic-amber;
+}
+
+/* Fit the overview and its actions within the same panes at 24 rows. */
+#workspace_manager.short #diagnostics_list {
+    max-height: 3;
+}
+
+#workspace_manager.short .session_id_card,
+#workspace_manager.short .session_graph_card {
+    border: none;
+    margin-bottom: 0;
+}
+
+#workspace_manager.compact_metrics .session_metrics_grid {
+    padding: 0;
+    height: 2;
+    margin-bottom: 0;
+}
+
+#workspace_manager.compact_metrics .session_stat_box {
+    border: none;
+    padding: 0;
+    margin-right: 0;
+}
+
+#workspace_manager.short .session_graph_header_row,
+#workspace_manager.short .session_quick_hint {
+    margin-bottom: 0;
+}
+
+#workspace_manager.short #session_graph_card_body {
+    max-height: 5;
+}
+
+#workspace_manager.short .session_actions_card {
+    padding-top: 0;
+}
+
+/* Activity drawer spanning bottom */
+#activity_container {
+    height: 8;
+    background: $bg-surface;
+}
+
+#workspace_manager #activity_container > .pane_header {
+    margin: 0 1 1 1;
+}
+
+#workspace_manager.short #activity_container > .pane_header {
+    margin: 0 1;
+}
+
+#activity_list {
+    margin: 0 1;
+    background: transparent;
+    border: none;
+    height: 1fr;
+}
+
+#activity_list Static {
+    text-wrap: nowrap;
+    color: $text-body;
+}
+
+/* Collapse State */
+#sidebar.collapsed, #learning_sidebar.collapsed, #power_sidebar.collapsed {
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding: 0 !important;
+    margin-right: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+}
+
+/* Global Animation Toggle */
+.no-animations #sidebar,
+.no-animations #learning_sidebar,
+.no-animations #power_sidebar,
+.no-animations #lesson_config_pane,
+.no-animations #scratchpad_pane,
+.no-animations * {
+    transition: width 1ms, height 1ms, offset 1ms, opacity 1ms !important;
+}
+
+.section_header {
+    color: $text-secondary;
+    text-style: bold;
+    margin: 1 0 0 0;
+    padding: 0 1;
+}
+
+.pane_header {
+    height: 1;
+    padding: 0 1;
+    margin-top: 0;
+    background: transparent;
+}
+
+.pane_title {
+    color: $text-secondary;
+    text-style: bold;
+}
+
+/* Shared surface, header, sidebar, and search primitives */
+.app-frame {
+    width: 100%;
+    height: 100%;
+    background: $bg-base;
+    border: none;
+}
+
+.surface-pane {
+    background: $bg-surface;
+    border: none;
+    border-left: wide $border-subtle;
+    padding: 1 2;
+}
+
+.surface-pane:focus-within {
+    border: none;
+    border-left: wide $border-focus;
+}
+
+.surface-pane-accent {
+    border-left: wide $accent-primary;
+}
+
+.surface-pane-accent:focus-within {
+    border-left: wide $border-focus;
+}
+
+.screen-header {
+    height: 3;
+    background: $bg-base;
+    border: none;
+    border-bottom: solid $border-subtle;
+    padding: 1 2 0 1;
+    align: left middle;
+}
+
+.screen-header:focus-within {
+    border: none;
+    border-bottom: solid $border-focus;
+}
+
+.sidebar-pane {
+    background: $bg-surface;
+    border: none;
+    padding: 0;
+}
+
+.sidebar-brand {
+    height: 3;
+    padding: 1 1 0 1;
+    border-bottom: solid $border-subtle;
+    color: $text-primary;
+    content-align: left middle;
+    text-wrap: nowrap;
+}
+
+.sidebar-status {
+    height: 2;
+    padding: 0 1 1 1;
+    color: $text-secondary;
+    content-align: left middle;
+    text-wrap: nowrap;
+}
+
+.search-well {
+    height: 1;
+    background: $bg-surface;
+    border: none;
+    border-left: wide $border-default;
+    padding: 0 1;
+    align: left middle;
+}
+
+.search-well:focus-within {
+    background: $bg-elevated;
+    border-left: wide $border-focus;
+}
+
+.search-well-label {
+    width: auto;
+    height: 1;
+    color: $text-secondary;
+    text-style: bold;
+    margin-right: 1;
+}
+
+.search-well:focus-within .search-well-label {
+    color: $accent-cyan;
+}
+
+.search-well-input,
+.search-well-input:focus {
+    width: 1fr;
+    height: 1;
+    padding: 0 1;
+    border: none;
+    background: transparent;
+    color: $text-primary;
+}
+
+.search-well-input > .input--placeholder {
+    color: $text-secondary;
+}
+
+.search-well-hint {
+    width: auto;
+    height: 1;
+    color: $text-secondary;
+    margin-left: 1;
+}
+
+/* --- Global Lists & Highlights (Eliminating the solid blue slab) --- */
+ListView {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+ListView:focus {
+    background-tint: transparent;
+}
+
+ListItem {
+    padding: 0 1;
+    height: 1;
+    background: transparent;
+    color: $text-body;
+}
+
+ListItem > Static {
+    color: $text-body;
+    text-wrap: nowrap;
+}
+
+ListItem:hover {
+    background: $bg-elevated;
+    color: $text-primary;
+}
+
+ListItem:hover > Static {
+    color: $text-primary;
+}
+
+/* A list remembers its index when focus leaves, without a second selection. */
+ListView > ListItem.-highlight,
+ListView > ListItem.--highlight {
+    background: transparent !important;
+}
+
+ListView:focus > ListItem.-highlight,
+ListView:focus > ListItem.--highlight {
+    background: $bg-active !important;
+    color: $text-primary;
+}
+
+ListView:focus > ListItem.-highlight .tool_name_label,
+ListView:focus > ListItem.-highlight .recipe_name {
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+/* Rounded glyphs sit inside rectangular terminal cells. Use the outline and
+   label for feedback, leaving the parent surface visible around the glyph. */
+Button {
+    height: 3;
+    background: transparent;
+    border: round $border-default;
+    color: $text-body;
+    content-align: center middle;
+    padding: 0 2;
+    text-style: none;
+}
+
+Button.action-primary, Button.-primary {
+    border: round $accent-primary;
+    color: $accent-cyan;
+    text-style: bold;
+}
+
+Button:hover {
+    border: round $text-secondary;
+    color: $text-primary;
+    background: transparent;
+}
+
+Button:focus {
+    background-tint: transparent;
+    border: round $border-focus;
+    color: $accent-cyan;
+    text-style: bold underline !important;
+}
+
+Button.-active {
+    tint: transparent;
+    text-style: bold underline;
+}
+
+Button.action-danger, Button.-error {
+    border: round $semantic-red;
+    color: $semantic-red;
+}
+
+Button.action-danger:hover, Button.-error:hover {
+    border: round $text-primary;
+    color: $semantic-red;
+}
+
+Button.action-danger:focus, Button.-error:focus {
+    border: round $border-focus;
+    color: $semantic-red;
+}
+
+Button.action-compact, #config_card Button, #tool_health_card Button,
+CyGuideCommandPalette Button {
+    height: 1;
+    min-height: 1;
+    min-width: 0;
+    padding: 0 1;
+    border: none;
+    background: $bg-active;
+    color: $text-body;
+}
+
+Button.action-compact:hover, #config_card Button:hover, #tool_health_card Button:hover,
+CyGuideCommandPalette Button:hover {
+    background: $bg-hover;
+    color: $text-primary;
+}
+
+Button.action-compact:focus, #config_card Button:focus, #tool_health_card Button:focus,
+CyGuideCommandPalette Button:focus {
+    background: $bg-hover;
+    color: $text-primary;
+    border: none;
+    text-style: bold underline !important;
+}
+
+Button.action-compact.action-primary, #config_card Button.action-primary {
+    background: $accent-primary;
+    color: $bg-base;
+    text-style: bold;
+}
+
+Button.action-compact.action-primary:hover,
+#config_card Button.action-primary:hover {
+    background: $accent-cyan;
+    color: $bg-base;
+}
+
+Button.action-compact.action-primary:focus {
+    background: $accent-primary;
+    color: $bg-base;
+    text-style: bold !important;
+}
+
+#config_card Button.action-primary:focus {
+    background: $accent-cyan;
+    color: $bg-base;
+    text-style: bold underline !important;
+}
+
+Button.action-compact.action-danger, #config_card Button.action-danger {
+    color: $semantic-red;
+}
+
+Button:disabled {
+    color: $text-secondary;
+    text-opacity: 100%;
+    text-style: none;
+}
+
+.enter_session_btn {
+    width: 100%;
+    margin-top: 0;
+}
+
+ShortcutHints {
+    height: 1;
+    width: 1fr;
+    text-align: right;
+    text-wrap: nowrap;
+    color: $text-secondary;
+}
+
+.field-error {
+    color: $semantic-red;
+    width: 100%;
+    height: auto;
+}
+
+Input.field-invalid {
+    border: round $semantic-red !important;
+}
+
+Input.field-invalid:focus {
+    border: round $border-focus !important;
+}
+
+#mode_list, .tool_list {
+    background: transparent;
+    margin: 0;
+    padding: 0;
+}
+
+#mode_status_label {
+    width: 100%;
+    height: 1;
+    content-align: center middle;
+    text-style: bold;
+    background: transparent;
+}
+
+.delete-status {
+    color: #ef4444;
+    background: #231215;
+}
+
+.organize-status {
+    color: $semantic-gold;
+    background: #1e1b14;
+}
+
+.delete-mode-border {
+    border: round #ef4444 !important;
+}
+
+ConfirmationDialog {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.75);
+}
+
+#confirm_dialog_card {
+    width: 54;
+    max-width: 100%;
+    height: auto;
+    padding: 1 2;
+    border: round $border-focus;
+    background: $bg-surface;
+}
+
+#dialog_message {
+    width: 100%;
+    margin-bottom: 1;
+    content-align: center middle;
+    text-align: center;
+    color: $text-primary;
+    text-style: bold;
+}
+
+.dialog_buttons {
+    width: 100%;
+    height: auto;
+    align: center middle;
+}
+
+#confirm_dialog_card .dialog_buttons {
+    height: 1;
+    align: center middle;
+}
+
+.dialog_buttons Button {
+    margin: 0 1;
+    min-width: 14;
+    height: 3;
+}
+
+.dialog_buttons Button.action-compact {
+    height: 1;
+    min-height: 1;
+    min-width: 0;
+    margin: 0 0 0 1;
+}
+

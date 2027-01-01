@@ -8,6 +8,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Vertical
 from textual.widgets import Button, Input, Label, ListView, Static
 
+from cyguide.ui.styles import STYLESHEET_PATHS
 from cyguide.ui.widgets.panes import (
     DashboardRow,
     PaneEmptyState,
@@ -22,7 +23,7 @@ pytestmark = [pytest.mark.fast, pytest.mark.asyncio]
 
 
 class _PaneHostApp(App[None]):
-    CSS_PATH = "../../../cyguide/ui/style.css"
+    CSS_PATH = STYLESHEET_PATHS
     CSS = "#narrow_box { width: 28; height: 16; }"
 
     def compose(self) -> ComposeResult:
@@ -106,7 +107,7 @@ async def test_pane_status_and_empty_state_render_meaningful_feedback():
 
 
 class _PrimitivesHostApp(App[None]):
-    CSS_PATH = "../../../cyguide/ui/style.css"
+    CSS_PATH = STYLESHEET_PATHS
 
     def compose(self) -> ComposeResult:
         yield ScreenHeader(
@@ -123,7 +124,7 @@ class _PrimitivesHostApp(App[None]):
 
 
 class _SearchWellNoHintApp(App[None]):
-    CSS_PATH = "../../../cyguide/ui/style.css"
+    CSS_PATH = STYLESHEET_PATHS
 
     def compose(self) -> ComposeResult:
         yield SearchWell(

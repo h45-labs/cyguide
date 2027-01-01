@@ -655,8 +655,10 @@ def test_scrollbar_renderer_registered():
 async def test_richlog_thin_scrollbar_scrolling():
     """Verify RichLog renders thin scrollbars and scrolls without error."""
 
+    from cyguide.ui.styles import STYLESHEET_PATHS
+
     class ScrollApp(App):
-        CSS_PATH = "../../../cyguide/ui/style.css"
+        CSS_PATH = STYLESHEET_PATHS
 
         def compose(self) -> ComposeResult:
             yield RichLog(id="test_log")
@@ -684,8 +686,10 @@ async def test_richlog_thin_scrollbar_scrolling():
 async def test_entity_browser_scrollbar_preservation():
     """Verify EntityBrowser preserves scrollbars and renders thin scrollbar on overflow."""
 
+    from cyguide.ui.styles import STYLESHEET_PATHS
+
     class BrowserApp(App):
-        CSS_PATH = "../../../cyguide/ui/style.css"
+        CSS_PATH = STYLESHEET_PATHS
 
         def compose(self) -> ComposeResult:
             yield EntityBrowser(id="entity_browser")

@@ -24,6 +24,7 @@ from textual.widgets import Button, Label, LoadingIndicator
 
 from cyguide.common import is_placeholder_key
 from cyguide.ui.presentation import build_wordmark
+from cyguide.ui.styles import STYLESHEET_PATHS
 from cyguide.ui.widgets.controls import ShortcutHints
 
 if TYPE_CHECKING:
@@ -322,7 +323,7 @@ _UNSET = object()
 class CyGuideApp(App):
     """The central orchestrator for the CyGuide TUI."""
 
-    CSS_PATH = "ui/style.css"
+    CSS_PATH = STYLESHEET_PATHS
     TITLE = "CyGuide"
     COMMANDS = {CyGuideSystemCommandsProvider}
     ToolHealthChanged = ToolHealthChanged

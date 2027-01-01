@@ -39,7 +39,7 @@ The [implementation standards](docs/developer/ui/README.md) define behaviour and
 
 ## Colors
 
-The [Textual stylesheet](cyguide/ui/style.css) implements the roles above. Use a dollar prefix in TCSS. For example, `border: round $border-focus;` gives the keyboard destination a cyan edge. [Rich text helpers](cyguide/ui/presentation.py) handle styled content such as the signature.
+The [Textual stylesheets](cyguide/ui/styles/base.tcss) implement the roles above. Use a dollar prefix in TCSS. For example, `border: round $border-focus;` gives the keyboard destination a cyan edge. [Rich text helpers](cyguide/ui/presentation.py) handle styled content such as the signature.
 
 | Role | Use |
 | --- | --- |
@@ -76,7 +76,7 @@ Home shows its sidebar from 110 columns and keeps 80 columns for content. Respec
 
 Use a change in surface tone or a single quiet divider to group related information. Outline the focused pane and dialogs. Keep inactive sections quiet. Avoid drawing a separate box around each label or read-only value.
 
-For new screens and panels, reuse the shared left-rail primitives in [cyguide/ui/style.css](cyguide/ui/style.css) (`.surface-pane`, `.surface-pane-accent`, `.screen-header`, `.sidebar-pane`, `.search-well`) and their widget wrappers in [cyguide/ui/widgets/panes.py](cyguide/ui/widgets/panes.py) (`ScreenHeader`, `SidebarBrand`, `SearchWell`, `PaneHeader`, `DashboardRow`, `PaneStatusItem`, `PaneEmptyState`) instead of per-screen border overrides.
+For new screens and panels, reuse the shared left-rail primitives in [cyguide/ui/styles/base.tcss](cyguide/ui/styles/base.tcss) (`.surface-pane`, `.surface-pane-accent`, `.screen-header`, `.sidebar-pane`, `.search-well`) and their widget wrappers in [cyguide/ui/widgets/panes.py](cyguide/ui/widgets/panes.py) (`ScreenHeader`, `SidebarBrand`, `SearchWell`, `PaneHeader`, `DashboardRow`, `PaneStatusItem`, `PaneEmptyState`) instead of per-screen border overrides.
 
 ## Shapes
 

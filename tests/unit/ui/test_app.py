@@ -104,11 +104,14 @@ async def test_learning_screen_resume_preserves_buffer():
 
 
 def test_css_stylesheet_syntax():
-    """Verify that the Textual CSS stylesheet contains zero parsing or property errors."""
+    """Verify that all Textual CSS stylesheets contain zero parsing or property errors."""
     from textual.css.stylesheet import Stylesheet
 
+    from cyguide.ui.styles import STYLESHEET_PATHS
+
     ss = Stylesheet()
-    ss.read("cyguide/ui/style.css")
+    for path in STYLESHEET_PATHS:
+        ss.read(path)
     ss.parse()
     assert len(ss.rules) > 0
 

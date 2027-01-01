@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from ether import GraphStore
 
+from cyguide.coordination.config_service import ensure_directory
 from cyguide.coordination.session import display_command
 
 
@@ -18,6 +19,54 @@ def _inline_code(value: str) -> str:
     fence = "`" * (ticks + 1)
     padding = " " if ticks else ""
     return f"{fence}{padding}{value}{padding}{fence}"
+
+
+def slugify_export_label(raw: str, fallback: str = "export") -> str:
+    """Normalize a target URL, session name, or tool label into a filesystem-safe slug."""
+    cleaned = raw.replace("http://", "").replace("https://", "").strip("/")
+    slug = re.sub(r"[^a-zA-Z0-9_-]", "_", cleaned)
+    if slug:
+        return slug
+    fallback_slug = re.sub(r"[^a-zA-Z0-9_-]", "_", fallback.strip("/"))
+    return fallback_slug or "export"
+
+
+def build_export_path(
+    directory: str,
+    prefix: str,
+    label: str,
+    extension: str,
+    *,
+    timestamp: Optional[str] = None,
+    fallback: str = "export",
+    ensure_dir: bool = True,
+    dir_mode: int = 0o700,
+) -> str:
+    """Ensure the export directory exists and return a timestamped export file path."""
+    if ensure_dir:
+        ensure_directory(directory, mode=dir_mode)
+    slug = slugify_export_label(label, fallback=fallback)
+    ts = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+    ext = extension.lstrip(".")
+    return os.path.join(directory, f"{prefix}_{slug}_{ts}.{ext}")
+
+
+def build_session_export_paths(
+    session_name: str,
+    reports_dir: str,
+    exports_dir: str,
+    *,
+    timestamp: Optional[str] = None,
+) -> tuple[str, str]:
+    """Ensure report and archive directories exist and return matching (report_path, db_path)."""
+    ts = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+    report_path = build_export_path(
+        reports_dir, "report", session_name, "md", timestamp=ts, fallback="session"
+    )
+    db_path = build_export_path(
+        exports_dir, "archive", session_name, "db", timestamp=ts, fallback="session"
+    )
+    return report_path, db_path
 
 
 class SessionReportService:
@@ -314,6 +363,29 @@ class SessionReportService:
             os.chmod(output_path, 0o600)
         except OSError:
             pass
+
+    @staticmethod
+    def export_notes(
+        content: str,
+        exports_dir: str,
+        *,
+        target: Optional[str] = None,
+        tool_name: str = "lab",
+        timestamp: Optional[str] = None,
+    ) -> str:
+        """Write lab notes atomically (0o600) to a slugged markdown file and return its path."""
+        fallback = tool_name or "lab"
+        dest_path = build_export_path(
+            exports_dir,
+            "notes",
+            target or fallback,
+            "md",
+            timestamp=timestamp,
+            fallback=fallback,
+        )
+        normalized = content if content.endswith("\n") else f"{content}\n"
+        SessionReportService.export_text_file(normalized, dest_path)
+        return dest_path
 
     async def export_markdown_report(self, session_id: str, output_path: str) -> None:
         """Generate and write a structured Markdown report to a destination file with atomic 0o600 permissions."""

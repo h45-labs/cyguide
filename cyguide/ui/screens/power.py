@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 from uuid import UUID
@@ -1759,24 +1758,19 @@ class PowerModeScreen(Screen):
                 if hasattr(self.app, "get_reports_dir")
                 else get_default_reports_dir()
             )
-            from cyguide.coordination.config_service import ensure_directory
-
-            await asyncio.to_thread(ensure_directory, reports_dir)
-            await asyncio.to_thread(ensure_directory, exports_dir)
+            from cyguide.coordination.reporter import build_session_export_paths
 
             session = await self.app.workspaces.get_session(self.active_session_id)
             if not session:
                 self.notify("Session not found.", severity="error")
                 return
 
-            session_name = session["name"]
-            import re
-
-            slug = re.sub(r"[^a-zA-Z0-9_-]", "_", session_name)
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
-            report_path = os.path.join(reports_dir, f"report_{slug}_{timestamp}.md")
-            db_path = os.path.join(exports_dir, f"archive_{slug}_{timestamp}.db")
+            report_path, db_path = await asyncio.to_thread(
+                build_session_export_paths,
+                session["name"],
+                reports_dir,
+                exports_dir,
+            )
 
             # Generate Report
             await self.app.workspaces.export_markdown_report(self.active_session_id, report_path)

@@ -1,0 +1,162 @@
+/* CyGuide design tokens (canonical definitions in base.tcss). */
+$bg-base: #0b0b0e;
+$bg-surface: #131317;
+$bg-elevated: #1a1a20;
+$bg-active: #24242b;
+$bg-hover: #303038;
+$bg-inset: #0f0f13;
+$border-subtle: #222229;
+$border-default: #303038;
+$border-focus: #38bdf8;
+$text-primary: #ececf0;
+$text-body: #c8c9d0;
+$text-secondary: #8e929d;
+$accent-primary: #38bdf8;
+$accent-cyan: #7dd3fc;
+$semantic-green: #34d399;
+$semantic-red: #f87171;
+$semantic-amber: #f59e0b;
+$semantic-gold: #c5a059;
+
+/* ==========================================================================
+   MODAL DIALOGS (Rounded Cards with Backdrop Overlay)
+   ========================================================================== */
+
+RenameDialog {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.75);
+}
+
+#rename_dialog {
+    width: 55;
+    max-width: 92%;
+    height: auto;
+    padding: 1 2;
+    border: round $border-default;
+    background: $bg-surface;
+}
+
+#rename_dialog:focus-within {
+    border: round $border-focus;
+}
+
+#rename_prompt {
+    margin-bottom: 1;
+    text-align: center;
+    width: 100%;
+    color: $text-primary;
+    text-style: bold;
+}
+
+#rename_dialog Input {
+    width: 100%;
+    height: 1;
+    margin-bottom: 1;
+    padding: 0 1;
+    background: $bg-inset;
+    border: none;
+    border-left: wide $border-subtle;
+    color: $text-primary;
+}
+
+#rename_dialog Input:focus {
+    border: none;
+    border-left: wide $border-focus;
+    background: $bg-elevated;
+}
+
+#rename_dialog Input.field-invalid {
+    border: none !important;
+    border-left: wide $semantic-red !important;
+}
+
+#rename_dialog Input.field-invalid:focus {
+    border: none !important;
+    border-left: wide $border-focus !important;
+}
+
+#rename_dialog .dialog_buttons {
+    align: center middle;
+    height: 1;
+    width: 100%;
+    margin-top: 1;
+}
+
+#rename_dialog Button {
+    margin: 0 1;
+}
+
+ShortcutsDialog {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.8);
+}
+
+#shortcuts_dialog {
+    width: 80;
+    max-width: 92%;
+    height: 84%;
+    max-height: 95%;
+    padding: 1 2;
+    border: round $border-default;
+    background: $bg-surface;
+}
+
+#shortcuts_dialog:focus-within {
+    border: round $border-focus;
+}
+
+#shortcuts_header_row {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#shortcuts_header_title {
+    color: $text-primary;
+    text-style: bold;
+    width: 1fr;
+}
+
+#shortcuts_nav_hint {
+    color: $text-secondary;
+}
+
+#shortcuts_dialog #shortcuts_scroll {
+    height: 1fr;
+    width: 1fr;
+    scrollbar-size-vertical: 1;
+}
+
+#shortcuts_dialog #shortcuts_scroll:focus {
+    border: none;
+}
+
+#shortcuts_dialog #shortcuts_content {
+    width: 1fr;
+    height: auto;
+}
+
+#shortcuts_dialog .dialog_buttons {
+    align: right middle;
+    height: 1;
+    margin-top: 1;
+}
+
+#shortcuts_minimum {
+    display: none;
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $text-body;
+}
+
+ShortcutsDialog.too-small #shortcuts_minimum {
+    display: block;
+}
+
+ShortcutsDialog.too-small #shortcuts_header_row,
+ShortcutsDialog.too-small #shortcuts_scroll,
+ShortcutsDialog.too-small .dialog_buttons {
+    display: none;
+}
+
