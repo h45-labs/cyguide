@@ -196,3 +196,142 @@ async def test_switch_database_rejects_active_jobs_without_leaking_store(tmp_pat
         assert runtime.store is original_store
     finally:
         await runtime.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_runtime_apply_normalized_config_updates_persists_and_skips_unchanged(tmp_path):
+    """apply_normalized_config persists settings, reloads explainer, and skips unchanged DB/registry."""
+    from cyguide.common.preferences import PreferencesStore
+    from cyguide.coordination.config_service import ConfigDraft, ConfigService
+
+    db1 = str(tmp_path / "one.db")
+    settings_path = tmp_path / "settings.json"
+    prefs = PreferencesStore(data_dir=str(tmp_path), settings_path=str(settings_path))
+    svc = ConfigService(prefs, data_dir=str(tmp_path))
+
+    runtime = RuntimeCoordinator(data_dir=str(tmp_path), db_path=db1, capture_shell_env=False)
+    await runtime.initialize(settings={})
+    try:
+        draft = ConfigDraft(
+            use_ollama=True,
+            use_cloud_api=False,
+            ollama_model="llama3.2",
+            ollama_base_url="http://localhost:11434",
+            cloud_keys=[],
+            active_key_id=None,
+            db_path=db1,
+            tools_dir="",
+        )
+        normalized, issues = svc.validate_and_normalize(draft)
+        assert issues == []
+        assert normalized is not None
+
+        with (
+            patch.object(runtime, "switch_database", wraps=runtime.switch_database) as sw_spy,
+            patch.object(runtime, "reload_registry", wraps=runtime.reload_registry) as reg_spy,
+            patch.object(runtime, "reload_explainer", wraps=runtime.reload_explainer) as exp_spy,
+        ):
+            result = await runtime.apply_normalized_config(normalized, config_service=svc)
+
+        assert result.db_changed is False
+        assert result.tools_changed is False
+        assert result.tool_load_errors == 0
+        assert sw_spy.call_count == 0
+        assert reg_spy.call_count == 0
+        assert exp_spy.call_count == 1
+        assert runtime.use_ollama is True
+        assert runtime.ollama_model == "llama3.2"
+        assert runtime.use_cloud_api is False
+        assert prefs.get("ollama_model") == "llama3.2"
+    finally:
+        await runtime.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_runtime_apply_normalized_config_swaps_db_and_reloads_registry(tmp_path):
+    """apply_normalized_config hot-swaps DB and reloads registry when paths change."""
+    from cyguide.common.preferences import PreferencesStore
+    from cyguide.coordination.config_service import ConfigDraft, ConfigService
+
+    db1 = str(tmp_path / "one.db")
+    db2 = str(tmp_path / "two.db")
+    custom_tools = tmp_path / "custom_tools"
+    custom_tools.mkdir()
+
+    prefs = PreferencesStore(data_dir=str(tmp_path), settings_path=str(tmp_path / "settings.json"))
+    svc = ConfigService(prefs, data_dir=str(tmp_path))
+
+    runtime = RuntimeCoordinator(data_dir=str(tmp_path), db_path=db1, capture_shell_env=False)
+    await runtime.initialize(settings={})
+    try:
+        old_store = runtime.store
+        draft = ConfigDraft(
+            use_ollama=False,
+            use_cloud_api=True,
+            ollama_model="gemma",
+            ollama_base_url="http://localhost:11434",
+            cloud_keys=[],
+            active_key_id=None,
+            db_path=db2,
+            tools_dir=str(custom_tools),
+        )
+        normalized, issues = svc.validate_and_normalize(draft)
+        assert issues == []
+        assert normalized is not None
+
+        result = await runtime.apply_normalized_config(normalized, config_service=svc)
+        assert result.db_changed is True
+        assert result.tools_changed is True
+        assert runtime.db_path == db2
+        assert runtime.tools_dir == str(custom_tools)
+        assert runtime.store is not old_store
+        assert prefs.get("db_path") == db2
+        assert prefs.get("tools_dir") == str(custom_tools)
+    finally:
+        await runtime.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_runtime_apply_normalized_config_aborts_atomically_on_db_error(tmp_path):
+    """If DB hot-swap fails, apply_normalized_config does not persist settings or mutate state."""
+    from cyguide.common.preferences import PreferencesStore
+    from cyguide.coordination.config_service import ConfigDraft, ConfigService
+
+    db1 = str(tmp_path / "one.db")
+    db2 = str(tmp_path / "two.db")
+    prefs = PreferencesStore(
+        data_dir=str(tmp_path),
+        settings_path=str(tmp_path / "settings.json"),
+        initial_settings={"ollama_model": "gemma", "db_path": db1},
+    )
+    svc = ConfigService(prefs, data_dir=str(tmp_path))
+
+    runtime = RuntimeCoordinator(
+        data_dir=str(tmp_path), db_path=db1, ollama_model="gemma", capture_shell_env=False
+    )
+    await runtime.initialize(settings={})
+    try:
+        draft = ConfigDraft(
+            use_ollama=True,
+            use_cloud_api=False,
+            ollama_model="mistral",
+            ollama_base_url="http://localhost:11434",
+            cloud_keys=[],
+            active_key_id=None,
+            db_path=db2,
+            tools_dir="",
+        )
+        normalized, issues = svc.validate_and_normalize(draft)
+        assert issues == []
+        assert normalized is not None
+
+        with patch.object(runtime.power_facade, "get_active_jobs_count", return_value=1):
+            with pytest.raises(RuntimeError, match="Finish active jobs"):
+                await runtime.apply_normalized_config(normalized, config_service=svc)
+
+        assert runtime.db_path == db1
+        assert runtime.ollama_model == "gemma"
+        assert prefs.get("ollama_model") == "gemma"
+        assert prefs.get("db_path") == db1
+    finally:
+        await runtime.shutdown()

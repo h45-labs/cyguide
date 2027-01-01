@@ -16,17 +16,17 @@ from cyguide.coordination.config_service import (
     ConfigDraft,
     ConfigService,
     KeyProfileManager,
+    check_db_writable,
     check_ollama_status,
     describe_db_path_status,
     describe_tools_dir_status,
     inspect_tools_directory,
-    normalize_and_validate_db_path,
-    normalize_and_validate_export_dir,
-    normalize_and_validate_report_dir,
-    normalize_and_validate_tools_dir,
+    normalize_and_validate_db_path,  # noqa: F401
+    normalize_and_validate_tools_dir,  # noqa: F401
     normalize_ollama_url,
     probe_cloud_api,
     resolve_provider_preset,
+    run_tab_diagnostics,
 )
 from cyguide.coordination.ether.discovery import load_error_count, tool_names
 from cyguide.paths import get_default_db_path, get_default_exports_dir, get_default_reports_dir
@@ -852,41 +852,35 @@ class ConfigModal(ModalScreen[None]):
         try:
             if not target_tab:
                 try:
-                    tabs = self.query_one("#config_tabs", TabbedContent)
-                    target_tab = tabs.active
+                    target_tab = self.query_one("#config_tabs", TabbedContent).active
                 except Exception:
                     target_tab = "tab_ollama"
 
-            if target_tab == "tab_ollama":
-                self._set_feedback("Testing Ollama connectivity and model...", "info")
-                url = self.query_one("#cfg_ollama_base_url", Input).value
-                model = self.query_one("#cfg_ollama_model", Input).value
-                online, msg = await check_ollama_status(url, model)
-                self._ollama_reachable = online
-                clean_msg = _strip_leading_glyph(msg)
-                lbl = self.query_one("#cfg_ollama_status_msg", Label)
-                lbl.update(msg)
-                if online and "ready" in msg:
-                    lbl.remove_class("status_error", "status_warn")
-                    lbl.add_class("status_ok")
-                    self._set_feedback(f"● {clean_msg}", "ok")
-                elif online:
-                    lbl.remove_class("status_error", "status_ok")
-                    lbl.add_class("status_warn")
-                    self._set_feedback(f"▲ Ready with notice: {clean_msg}", "warn")
-                else:
-                    lbl.remove_class("status_ok", "status_warn")
-                    lbl.add_class("status_error")
-                    self._set_feedback(f"▲ Issues detected: {clean_msg}", "error")
-                try:
-                    self.query_one("#config_status_label", Label).update(
-                        self._get_active_status_text()
-                    )
-                except Exception:
-                    pass
+            tab_prompts = {
+                "tab_ollama": (
+                    "Testing Ollama connectivity and model...",
+                    "#cfg_ollama_status_msg",
+                ),
+                "tab_cloud": (
+                    "Testing Cloud AI credentials and endpoint...",
+                    "#cfg_cloud_status_msg",
+                ),
+                "tab_db": ("Testing Database, exports, and reports paths...", "#cfg_db_status_msg"),
+                "tab_tools": ("Testing Custom Tools directory...", "#cfg_tools_status_msg"),
+            }
+            prompt, label_selector = tab_prompts.get(
+                target_tab, ("Testing configuration...", "#cfg_ollama_status_msg")
+            )
+            self._set_feedback(prompt, "info")
 
+            kwargs: Dict[str, Any] = {}
+            if target_tab == "tab_ollama":
+                kwargs = {
+                    "ollama_base_url": self.query_one("#cfg_ollama_base_url", Input).value,
+                    "ollama_model": self.query_one("#cfg_ollama_model", Input).value,
+                    "ollama_checker": check_ollama_status,
+                }
             elif target_tab == "tab_cloud":
-                self._set_feedback("Testing Cloud AI credentials and endpoint...", "info")
                 active_prof = next(
                     (k for k in self.cloud_keys if k.get("id") == self.active_key_id), None
                 )
@@ -895,98 +889,54 @@ class ConfigModal(ModalScreen[None]):
                     is_editor_hidden = self.query_one("#cfg_key_editor").has_class("hidden")
                 except Exception:
                     pass
-
                 if is_editor_hidden and active_prof:
-                    api_key = active_prof.get("api_key", "")
-                    api_type = active_prof.get("provider", "")
-                    api_model = active_prof.get("model", "")
-                    api_base = active_prof.get("base_url", "")
+                    kwargs = {
+                        "api_key": active_prof.get("api_key", ""),
+                        "api_type": active_prof.get("provider", ""),
+                        "api_model": active_prof.get("model", ""),
+                        "api_base": active_prof.get("base_url", ""),
+                    }
                 else:
-                    api_key = self.query_one("#cfg_api_key", Input).value
-                    api_type = self.query_one("#cfg_api_type", Input).value
-                    api_model = self.query_one("#cfg_api_model", Input).value
-                    api_base = self.query_one("#cfg_api_base", Input).value
-                lbl = self.query_one("#cfg_cloud_status_msg", Label)
-
-                if not api_key:
-                    err_msg = "No API key entered. Cloud AI requires an API key or CYGUIDE_API_KEY environment variable."
-                    lbl.update(f"▲ {err_msg}")
-                    lbl.remove_class("status_ok")
-                    lbl.add_class("status_warn")
-                    self._set_feedback(f"▲ Ready with notice: {err_msg}", "warn")
-                else:
-                    ok, msg = await self._test_cloud_api(api_key, api_type, api_model, api_base)
-                    msg = sanitize_feedback_message(msg, self._collect_secrets())
-                    clean_msg = _strip_leading_glyph(msg)
-                    lbl.update(msg)
-                    if ok:
-                        lbl.remove_class("status_error", "status_warn")
-                        lbl.add_class("status_ok")
-                        self._set_feedback(f"● {clean_msg}", "ok")
-                    else:
-                        lbl.remove_class("status_ok", "status_warn")
-                        lbl.add_class("status_error")
-                        self._set_feedback(f"▲ Issues detected: {clean_msg}", "error")
-
+                    kwargs = {
+                        "api_key": self.query_one("#cfg_api_key", Input).value,
+                        "api_type": self.query_one("#cfg_api_type", Input).value,
+                        "api_model": self.query_one("#cfg_api_model", Input).value,
+                        "api_base": self.query_one("#cfg_api_base", Input).value,
+                    }
+                kwargs["secrets"] = self._collect_secrets()
+                kwargs["cloud_prober"] = self._test_cloud_api
             elif target_tab == "tab_db":
-                self._set_feedback("Testing Database, exports, and reports paths...", "info")
-                raw_db = self.query_one("#cfg_db_path", Input).value
-                norm_db, db_err = normalize_and_validate_db_path(
-                    raw_db, getattr(self.app, "data_dir", None)
-                )
-                raw_exports = self.query_one("#cfg_exports_dir", Input).value
-                norm_exports, exp_err = normalize_and_validate_export_dir(raw_exports)
-                raw_reports = self.query_one("#cfg_reports_dir", Input).value
-                norm_reports, rep_err = normalize_and_validate_report_dir(raw_reports)
-                lbl = self.query_one("#cfg_db_status_msg", Label)
-                errs = [e for e in (db_err, exp_err, rep_err) if e]
-                if errs:
-                    msg = "; ".join(errs)
-                    lbl.update(f"▲ {msg}")
-                    lbl.remove_class("status_ok", "status_warn")
-                    lbl.add_class("status_error")
-                    self._set_feedback(f"▲ Issues detected (Database): {msg}", "error")
-                else:
-                    ok, msg = await asyncio.to_thread(self._test_db_writable, norm_db)
-                    clean_msg = _strip_leading_glyph(msg)
-                    if ok:
-                        lbl.update(msg)
-                        lbl.remove_class("status_error", "status_warn")
-                        lbl.add_class("status_ok")
-                        self._set_feedback(f"● {clean_msg}", "ok")
-                    else:
-                        lbl.update(f"▲ {msg}")
-                        lbl.remove_class("status_ok", "status_warn")
-                        lbl.add_class("status_error")
-                        self._set_feedback(f"▲ Issues detected (Database): {clean_msg}", "error")
-
+                kwargs = {
+                    "db_path": self.query_one("#cfg_db_path", Input).value,
+                    "exports_dir": self.query_one("#cfg_exports_dir", Input).value,
+                    "reports_dir": self.query_one("#cfg_reports_dir", Input).value,
+                    "data_dir": getattr(self.app, "data_dir", None),
+                    "db_checker": self._test_db_writable,
+                }
             elif target_tab == "tab_tools":
-                self._set_feedback("Testing Custom Tools directory...", "info")
-                raw_tools = self.query_one("#cfg_tools_dir", Input).value
-                norm_tools, tools_err = normalize_and_validate_tools_dir(raw_tools)
-                lbl = self.query_one("#cfg_tools_status_msg", Label)
-                if tools_err:
-                    lbl.update(f"▲ {tools_err}")
-                    lbl.remove_class("status_ok", "status_warn")
-                    lbl.add_class("status_error")
-                    self._set_feedback(f"▲ Issues detected (Tools): {tools_err}", "error")
-                else:
-                    ok, msg = await asyncio.to_thread(self._test_tools_directory, norm_tools or "")
-                    clean_msg = _strip_leading_glyph(msg)
-                    if ok:
-                        lbl.update(msg)
-                        lbl.remove_class("status_error", "status_warn", "status_ok")
-                        if "missing on PATH" in msg:
-                            lbl.add_class("status_warn")
-                            self._set_feedback(f"▲ {clean_msg}", "warn")
-                        else:
-                            lbl.add_class("status_ok")
-                            self._set_feedback(f"● {clean_msg}", "ok")
-                    else:
-                        lbl.update(f"▲ {msg}")
-                        lbl.remove_class("status_ok", "status_warn")
-                        lbl.add_class("status_error")
-                        self._set_feedback(f"▲ Issues detected (Tools): {clean_msg}", "error")
+                kwargs = {
+                    "tools_dir": self.query_one("#cfg_tools_dir", Input).value,
+                    "tool_counts": self._get_tool_health_counts(),
+                    "tools_checker": self._test_tools_directory,
+                }
+
+            result = await run_tab_diagnostics(target_tab, **kwargs)
+            if result.ollama_reachable is not None:
+                self._ollama_reachable = result.ollama_reachable
+                try:
+                    self.query_one("#config_status_label", Label).update(
+                        self._get_active_status_text()
+                    )
+                except Exception:
+                    pass
+
+            lbl = self.query_one(label_selector, Label)
+            lbl.update(result.tab_message)
+            lbl.remove_class("status_ok", "status_warn", "status_error")
+            lbl.add_class(result.tab_banner_class)
+
+            feedback = sanitize_feedback_message(result.feedback_message, self._collect_secrets())
+            self._set_feedback(feedback, result.level)
         finally:
             if test_btn is not None:
                 try:
@@ -996,11 +946,7 @@ class ConfigModal(ModalScreen[None]):
                     pass
 
     def _test_db_writable(self, path: str) -> Tuple[bool, str]:
-        if path == ":memory:":
-            return True, "In-memory database (:memory:) is valid and ready."
-        from cyguide.coordination.diagnostics import DiagnosticEngine
-
-        return DiagnosticEngine.validate_db_path(path)
+        return check_db_writable(path)
 
     def _test_tools_directory(self, path: str) -> Tuple[bool, str]:
         count, ready, missing = self._get_tool_health_counts()
@@ -1602,56 +1548,85 @@ class ConfigModal(ModalScreen[None]):
             self.active_key_id = normalized.active_key_id
             active_prof = self._profiles.get_active_profile()
             api_key = normalized.api_key
-            norm_db = normalized.db_path
             norm_tools = normalized.tools_dir
-            norm_exports = normalized.exports_dir
-            norm_reports = normalized.reports_dir
 
             app = self.app
-            old_tools_dir = getattr(app, "tools_dir", None)
-            old_db_path = getattr(app, "db_path", None)
 
-            # 2. Switch Database if changed
-            if norm_db != old_db_path:
+            def _sync_app_state(_settings: Dict[str, Any]) -> None:
+                app.db_path = normalized.db_path
+                app.use_ollama = normalized.use_ollama
+                app.use_cloud_api = normalized.use_cloud_api
+                app.ollama_model = normalized.ollama_model
+                app.tools_dir = normalized.tools_dir
+                app.exports_dir = normalized.exports_dir
+                app.reports_dir = normalized.reports_dir
+                app.cloud_keys = list(normalized.cloud_keys)
+                app.active_key_id = normalized.active_key_id
+                if hasattr(app, "preferences"):
+                    app.settings = app.preferences.all()
+                else:
+                    app.settings = dict(_settings)
+
+            class _DatabaseSwapError(RuntimeError):
+                pass
+
+            async def _switch_db_guarded(new_db: str) -> None:
                 try:
-                    await app.switch_database(norm_db)
-                except Exception as e:
-                    safe_error = sanitize_feedback_message(str(e), secrets)
-                    self._set_feedback(f"▲ Failed to connect to database: {safe_error}", "error")
-                    app.notify(f"Database error: {safe_error}", title="Error", severity="error")
-                    return
-            else:
-                app.db_path = norm_db
+                    await app.switch_database(new_db)
+                except Exception as exc:
+                    raise _DatabaseSwapError(str(exc)) from exc
 
-            # 3. Apply App runtime properties (without mutating global os.environ)
-            app.use_ollama = normalized.use_ollama
-            app.use_cloud_api = normalized.use_cloud_api
-            app.ollama_model = normalized.ollama_model
-            app.tools_dir = norm_tools
-            app.exports_dir = norm_exports
-            app.reports_dir = norm_reports
-            app.cloud_keys = list(normalized.cloud_keys)
-            app.active_key_id = normalized.active_key_id
+            runtime = getattr(app, "runtime", None)
+            try:
+                if runtime is not None:
+                    apply_result = await runtime.apply_normalized_config(
+                        normalized,
+                        config_service=svc,
+                        switch_database_fn=(
+                            _switch_db_guarded if hasattr(app, "switch_database") else None
+                        ),
+                        reload_explainer_fn=(
+                            app.reload_explainer if hasattr(app, "reload_explainer") else None
+                        ),
+                        reload_registry_fn=(
+                            app.reload_registry if hasattr(app, "reload_registry") else None
+                        ),
+                        on_state_updated=_sync_app_state,
+                    )
+                    db_changed = apply_result.db_changed
+                    tools_changed = apply_result.tools_changed
+                    err_count = apply_result.tool_load_errors
+                else:
+                    old_tools_dir = getattr(app, "tools_dir", None)
+                    old_db_path = getattr(app, "db_path", None)
+                    db_changed = normalized.db_path != old_db_path
+                    tools_changed = normalized.tools_dir != old_tools_dir
+                    if db_changed and hasattr(app, "switch_database"):
+                        await _switch_db_guarded(normalized.db_path)
+                    persisted = await asyncio.to_thread(svc.apply_config, normalized)
+                    _sync_app_state(persisted)
+                    if hasattr(app, "reload_explainer"):
+                        await asyncio.to_thread(app.reload_explainer)
+                    if tools_changed and hasattr(app, "reload_registry"):
+                        await asyncio.to_thread(app.reload_registry)
+                    err_count = (
+                        load_error_count(app.registry)
+                        if (tools_changed and getattr(app, "registry", None) is not None)
+                        else 0
+                    )
+            except _DatabaseSwapError as e:
+                safe_error = sanitize_feedback_message(str(e), secrets)
+                self._set_feedback(f"▲ Failed to connect to database: {safe_error}", "error")
+                app.notify(f"Database error: {safe_error}", title="Error", severity="error")
+                return
 
-            # 4. Persist settings atomically through ConfigService
-            await asyncio.to_thread(svc.apply_config, normalized)
-            if hasattr(app, "preferences"):
-                app.settings = app.preferences.all()
+            tool_issues = (
+                f" ({err_count} tool loading error{'s' if err_count > 1 else ''})"
+                if err_count
+                else ""
+            )
 
-            # 5. Reload Explainer
-            if hasattr(app, "reload_explainer"):
-                await asyncio.to_thread(app.reload_explainer)
-
-            # 6. Reload Tool Registry & check for errors
-            tool_issues = ""
-            if norm_tools != old_tools_dir and hasattr(app, "reload_registry"):
-                await asyncio.to_thread(app.reload_registry)
-                if count := load_error_count(app.registry):
-                    tool_issues = f" ({count} tool loading error{'s' if count > 1 else ''})"
-
-            if (norm_tools != old_tools_dir or norm_db != old_db_path) and hasattr(
-                app, "mark_home_refresh_needed"
-            ):
+            if (tools_changed or db_changed) and hasattr(app, "mark_home_refresh_needed"):
                 app.mark_home_refresh_needed()
 
             # 7. Update UI state in-place (DO NOT DISMISS!)

@@ -16,23 +16,15 @@ if TYPE_CHECKING:
 
 from ether import GraphStore
 
-from cyguide.common import is_placeholder_key
 from cyguide.common.preferences import PreferencesStore
+from cyguide.coordination.config_service import (
+    detect_cloud_env_credentials,
+    probe_ollama_tags,
+    resolve_saved_cloud_profile,
+)
 from cyguide.coordination.ether.discovery import load_registry, lookup_tool
 from cyguide.coordination.ether.discovery import tool_names as registered_names
 from cyguide.paths import get_default_db_path
-
-
-def _normalize_ollama_url(raw_url: Optional[str]) -> str:
-    """Normalize Ollama base URL with scheme fallback and stripped trailing slashes."""
-    url = (raw_url or "").strip().rstrip("/")
-    if not url:
-        return "http://localhost:11434"
-    lower = url.lower()
-    if not (lower.startswith("http://") or lower.startswith("https://")):
-        url = f"http://{url}"
-    return url
-
 
 INSTALLATION_HINTS: Dict[str, str] = {
     "nmap": "sudo apt install nmap  (or: brew install nmap)",
@@ -339,96 +331,54 @@ class DiagnosticEngine:
 
     def _resolve_saved_cloud_profile(self, settings: Dict[str, Any]) -> Optional[Dict[str, str]]:
         """Resolve active or enabled non-placeholder cloud credential metadata from settings."""
-        raw_cloud_keys = settings.get("cloud_keys")
-        active_key_id = settings.get("active_key_id")
-
-        if isinstance(raw_cloud_keys, list) and raw_cloud_keys:
-            valid_profiles: List[Dict[str, Any]] = []
-            for entry in raw_cloud_keys:
-                if not isinstance(entry, dict):
-                    continue
-                if not entry.get("enabled", True):
-                    continue
-                api_key = str(entry.get("api_key") or "").strip()
-                if api_key and not is_placeholder_key(api_key):
-                    valid_profiles.append(entry)
-
-            if valid_profiles:
-                selected = next(
-                    (p for p in valid_profiles if p.get("id") == active_key_id),
-                    valid_profiles[0],
-                )
-                provider = str(
-                    selected.get("provider") or settings.get("api_type") or "openai"
-                ).strip()
-                model = str(selected.get("model") or settings.get("api_model") or "gpt-4o").strip()
-                profile_label = str(selected.get("name") or selected.get("id") or "primary").strip()
-                return {
-                    "source": "cloud_keys",
-                    "profile": profile_label,
-                    "provider": provider,
-                    "model": model,
-                }
-
-        saved_api_key = str(settings.get("api_key") or "").strip()
-        if saved_api_key and not is_placeholder_key(saved_api_key):
-            provider = str(settings.get("api_type") or "openai").strip()
-            model = str(settings.get("api_model") or "gpt-4o").strip()
-            return {
-                "source": "settings",
-                "profile": "saved_settings",
-                "provider": provider,
-                "model": model,
-            }
-
-        return None
+        return resolve_saved_cloud_profile(settings)
 
     async def _check_explainer(self, report: DiagnosticReport) -> None:
         """Verify local Ollama service connectivity and configured Cloud API credentials."""
         prefs = PreferencesStore(data_dir=self.data_dir, db_path=self.db_path)
         settings = prefs.all()
-        ollama_url = _normalize_ollama_url(settings.get("ollama_base_url"))
 
-        # Ollama check
-        try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(0.25, connect=0.1)) as client:
-                resp = await client.get(f"{ollama_url}/api/tags")
-                if resp.status_code == 200:
-                    models = [m.get("name") for m in resp.json().get("models", []) if m.get("name")]
-                    model_preview = f": {', '.join(models[:3])}" if models else ""
-                    report.checks.append(
-                        DiagnosticCheck(
-                            name="Ollama Local LLM",
-                            category="Explainer",
-                            status="ok",
-                            message=(
-                                f"Connected to Ollama at {ollama_url} "
-                                f"({len(models)} models available{model_preview})"
-                            ),
-                            details={"models": models, "base_url": ollama_url},
-                        )
-                    )
-                else:
-                    report.checks.append(
-                        DiagnosticCheck(
-                            name="Ollama Local LLM",
-                            category="Explainer",
-                            status="info",
-                            message=(
-                                f"Ollama at {ollama_url} returned HTTP {resp.status_code} "
-                                "(optional backend)"
-                            ),
-                            details={"base_url": ollama_url, "status_code": resp.status_code},
-                        )
-                    )
-        except Exception:
+        # Ollama check via unified config_service probe
+        probe = await probe_ollama_tags(
+            settings.get("ollama_base_url"),
+            request_timeout=httpx.Timeout(0.25, connect=0.1),
+            client_factory=httpx.AsyncClient,
+        )
+        if probe.reachable:
+            model_preview = f": {', '.join(probe.models[:3])}" if probe.models else ""
+            report.checks.append(
+                DiagnosticCheck(
+                    name="Ollama Local LLM",
+                    category="Explainer",
+                    status="ok",
+                    message=(
+                        f"Connected to Ollama at {probe.base_url} "
+                        f"({len(probe.models)} models available{model_preview})"
+                    ),
+                    details={"models": probe.models, "base_url": probe.base_url},
+                )
+            )
+        elif probe.status_code is not None:
             report.checks.append(
                 DiagnosticCheck(
                     name="Ollama Local LLM",
                     category="Explainer",
                     status="info",
-                    message=f"Ollama service is not running on {ollama_url} (optional backend)",
-                    details={"base_url": ollama_url},
+                    message=(
+                        f"Ollama at {probe.base_url} returned HTTP {probe.status_code} "
+                        "(optional backend)"
+                    ),
+                    details={"base_url": probe.base_url, "status_code": probe.status_code},
+                )
+            )
+        else:
+            report.checks.append(
+                DiagnosticCheck(
+                    name="Ollama Local LLM",
+                    category="Explainer",
+                    status="info",
+                    message=f"Ollama service is not running on {probe.base_url} (optional backend)",
+                    details={"base_url": probe.base_url},
                 )
             )
 
@@ -456,58 +406,43 @@ class DiagnosticEngine:
             )
             return
 
-        env_cyguide_key = (os.getenv("CYGUIDE_API_KEY") or "").strip()
-        if env_cyguide_key and not is_placeholder_key(env_cyguide_key):
-            provider = os.getenv("CYGUIDE_API_TYPE") or settings.get("api_type") or "openai"
-            model = os.getenv("CYGUIDE_API_MODEL") or settings.get("api_model") or "gpt-4o"
+        env_creds = detect_cloud_env_credentials(settings)
+        if env_creds and env_creds.get("env_var") == "CYGUIDE_API_KEY":
             report.checks.append(
                 DiagnosticCheck(
                     name="Cloud LLM Keys",
                     category="Explainer",
                     status="ok",
-                    message=f"CYGUIDE_API_KEY set (provider={provider}, model={model})",
-                    details={
-                        "source": "env",
-                        "env_var": "CYGUIDE_API_KEY",
-                        "provider": provider,
-                        "model": model,
-                    },
+                    message=(
+                        f"CYGUIDE_API_KEY set (provider={env_creds['provider']}, "
+                        f"model={env_creds['model']})"
+                    ),
+                    details=env_creds,
+                )
+            )
+        elif env_creds and env_creds.get("env_vars"):
+            configured_keys = env_creds["env_vars"]
+            report.checks.append(
+                DiagnosticCheck(
+                    name="Cloud LLM Keys",
+                    category="Explainer",
+                    status="ok",
+                    message=f"Configured API keys: {', '.join(configured_keys)}",
+                    details=env_creds,
                 )
             )
         else:
-            cloud_keys = [
-                "GROQ_API_KEY",
-                "OPENAI_API_KEY",
-                "ANTHROPIC_API_KEY",
-                "OPENROUTER_API_KEY",
-                "GROK_API_KEY",
-                "GEMINI_API_KEY",
-            ]
-            configured_keys = [
-                k for k in cloud_keys if (v := os.getenv(k)) and not is_placeholder_key(v)
-            ]
-            if configured_keys:
-                report.checks.append(
-                    DiagnosticCheck(
-                        name="Cloud LLM Keys",
-                        category="Explainer",
-                        status="ok",
-                        message=f"Configured API keys: {', '.join(configured_keys)}",
-                        details={"source": "env", "env_vars": configured_keys},
-                    )
+            report.checks.append(
+                DiagnosticCheck(
+                    name="Cloud LLM Keys",
+                    category="Explainer",
+                    status="info",
+                    message=(
+                        "No cloud LLM credentials configured in settings or environment "
+                        "(optional backend)"
+                    ),
                 )
-            else:
-                report.checks.append(
-                    DiagnosticCheck(
-                        name="Cloud LLM Keys",
-                        category="Explainer",
-                        status="info",
-                        message=(
-                            "No cloud LLM credentials configured in settings or environment "
-                            "(optional backend)"
-                        ),
-                    )
-                )
+            )
 
     @staticmethod
     def format_terminal_report(report: DiagnosticReport) -> str:

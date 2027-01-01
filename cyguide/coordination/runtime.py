@@ -2,24 +2,37 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Dict, List, Optional
 from uuid import UUID
 
 from cyguide.common import is_placeholder_key
 from cyguide.coordination.diagnostics import DiagnosticEngine
-from cyguide.coordination.ether.discovery import load_registry
+from cyguide.coordination.ether.discovery import load_error_count, load_registry
 from cyguide.coordination.ether.execution import local_caller, sanitize_subprocess_env
 from cyguide.coordination.ether.persistence import initialized_store, learning_sandbox
 from cyguide.coordination.power_facade import PowerWorkspaceFacade
 
 if TYPE_CHECKING:
+    from cyguide.coordination.config_service import ConfigService, NormalizedConfig
     from cyguide.pedagogy.courses import CourseSource
     from cyguide.pedagogy.explainer import ExplanationTutor
     from cyguide.pedagogy.learning import LearningSession
 
 _UNSET = object()
+
+
+@dataclass(frozen=True)
+class ConfigApplyResult:
+    """Outcome of applying a NormalizedConfig to RuntimeCoordinator."""
+
+    db_changed: bool
+    tools_changed: bool
+    tool_load_errors: int
+    settings: Dict[str, Any]
 
 
 class RuntimeCoordinator:
@@ -311,6 +324,63 @@ class RuntimeCoordinator:
             await old_store.close()
 
         return True
+
+    async def apply_normalized_config(
+        self,
+        normalized: "NormalizedConfig",
+        *,
+        config_service: Optional["ConfigService"] = None,
+        switch_database_fn: Optional[Callable[[str], Awaitable[Any]]] = None,
+        reload_explainer_fn: Optional[Callable[[], Any]] = None,
+        reload_registry_fn: Optional[Callable[[], Any]] = None,
+        on_state_updated: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> ConfigApplyResult:
+        """Apply a validated NormalizedConfig across DB, preferences, explainer, and registry."""
+        db_changed = normalized.db_path != self.db_path
+        tools_changed = normalized.tools_dir != self.tools_dir
+
+        if db_changed:
+            if switch_database_fn is not None:
+                await switch_database_fn(normalized.db_path)
+            else:
+                await self.switch_database(normalized.db_path)
+
+        self.db_path = normalized.db_path
+        self.use_ollama = normalized.use_ollama
+        self.use_cloud_api = normalized.use_cloud_api
+        self.ollama_model = normalized.ollama_model
+        self.tools_dir = normalized.tools_dir
+        self.cloud_keys = list(normalized.cloud_keys)
+        self.active_key_id = normalized.active_key_id
+
+        if config_service is not None:
+            settings = await asyncio.to_thread(config_service.apply_config, normalized)
+        else:
+            settings = normalized.to_settings_dict()
+
+        if on_state_updated is not None:
+            on_state_updated(settings)
+
+        if reload_explainer_fn is not None:
+            await asyncio.to_thread(reload_explainer_fn)
+        else:
+            await asyncio.to_thread(self.reload_explainer, settings=settings)
+
+        if tools_changed:
+            if reload_registry_fn is not None:
+                await asyncio.to_thread(reload_registry_fn)
+            else:
+                await asyncio.to_thread(self.reload_registry, tools_dir=normalized.tools_dir)
+
+        tool_errors = (
+            load_error_count(self.registry) if (tools_changed and self.registry is not None) else 0
+        )
+        return ConfigApplyResult(
+            db_changed=db_changed,
+            tools_changed=tools_changed,
+            tool_load_errors=tool_errors,
+            settings=settings,
+        )
 
     async def shutdown(self) -> None:
         """Close active facades, executors, and graph store."""

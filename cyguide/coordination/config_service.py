@@ -1,9 +1,10 @@
 """Coordination service for configuration paths, key profiles, presets, and connectivity probes."""
 
+import asyncio
 import os
 import time
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import httpx
@@ -659,37 +660,164 @@ def inspect_tools_directory(path: str, count: int, ready: int, missing: int) -> 
         return False, f"Cannot read tools directory: {e}"
 
 
-def normalize_ollama_url(raw_url: str) -> str:
+CLOUD_ENV_KEY_VARS: Tuple[str, ...] = (
+    "GROQ_API_KEY",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENROUTER_API_KEY",
+    "GROK_API_KEY",
+    "GEMINI_API_KEY",
+)
+
+
+def resolve_saved_cloud_profile(settings: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """Resolve active or enabled non-placeholder cloud credential metadata from settings."""
+    raw_cloud_keys = settings.get("cloud_keys")
+    active_key_id = settings.get("active_key_id")
+
+    if isinstance(raw_cloud_keys, list) and raw_cloud_keys:
+        valid_profiles: List[Dict[str, Any]] = []
+        for entry in raw_cloud_keys:
+            if not isinstance(entry, dict):
+                continue
+            if not entry.get("enabled", True):
+                continue
+            api_key = str(entry.get("api_key") or "").strip()
+            if api_key and not is_placeholder_key(api_key):
+                valid_profiles.append(entry)
+
+        if valid_profiles:
+            selected = next(
+                (p for p in valid_profiles if p.get("id") == active_key_id),
+                valid_profiles[0],
+            )
+            provider = str(selected.get("provider") or settings.get("api_type") or "openai").strip()
+            model = str(selected.get("model") or settings.get("api_model") or "gpt-4o").strip()
+            profile_label = str(selected.get("name") or selected.get("id") or "primary").strip()
+            return {
+                "source": "cloud_keys",
+                "profile": profile_label,
+                "provider": provider,
+                "model": model,
+            }
+
+    saved_api_key = str(settings.get("api_key") or "").strip()
+    if saved_api_key and not is_placeholder_key(saved_api_key):
+        provider = str(settings.get("api_type") or "openai").strip()
+        model = str(settings.get("api_model") or "gpt-4o").strip()
+        return {
+            "source": "settings",
+            "profile": "saved_settings",
+            "provider": provider,
+            "model": model,
+        }
+
+    return None
+
+
+def detect_cloud_env_credentials(
+    settings: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Detect non-placeholder cloud API credentials from environment variables without exposing secrets."""
+    cfg = settings or {}
+    env_cyguide_key = (os.getenv("CYGUIDE_API_KEY") or "").strip()
+    if env_cyguide_key and not is_placeholder_key(env_cyguide_key):
+        provider = os.getenv("CYGUIDE_API_TYPE") or cfg.get("api_type") or "openai"
+        model = os.getenv("CYGUIDE_API_MODEL") or cfg.get("api_model") or "gpt-4o"
+        return {
+            "source": "env",
+            "env_var": "CYGUIDE_API_KEY",
+            "provider": provider,
+            "model": model,
+        }
+
+    configured_keys = [
+        k for k in CLOUD_ENV_KEY_VARS if (v := os.getenv(k)) and not is_placeholder_key(v)
+    ]
+    if configured_keys:
+        return {"source": "env", "env_vars": configured_keys}
+
+    return None
+
+
+def normalize_ollama_url(raw_url: Optional[str]) -> str:
     """Normalize Ollama base URL ensuring protocol and stripped trailing slashes."""
-    url = (raw_url or "http://localhost:11434").strip().rstrip("/")
-    if not url.startswith("http://") and not url.startswith("https://"):
+    url = (raw_url or "").strip().rstrip("/")
+    if not url:
+        return "http://localhost:11434"
+    lower = url.lower()
+    if not (lower.startswith("http://") or lower.startswith("https://")):
         url = f"http://{url}"
     return url
 
 
-async def check_ollama_status(base_url: str, model: str) -> Tuple[bool, str]:
-    """Probe Ollama server tags endpoint to verify connectivity and model readiness."""
+@dataclass(frozen=True)
+class OllamaProbeResult:
+    """Structured result from probing an Ollama server's /api/tags endpoint."""
+
+    reachable: bool
+    base_url: str
+    models: List[str] = field(default_factory=list)
+    status_code: Optional[int] = None
+    error: Optional[str] = None
+
+
+async def probe_ollama_tags(
+    base_url: Optional[str],
+    *,
+    request_timeout: Any = 1.5,
+    client_factory: Any = httpx.AsyncClient,
+) -> OllamaProbeResult:
+    """Probe Ollama /api/tags endpoint and return structured connectivity and model metadata."""
     clean_url = normalize_ollama_url(base_url)
     try:
-        async with httpx.AsyncClient(timeout=1.5) as client:
+        async with client_factory(timeout=request_timeout) as client:
             resp = await client.get(f"{clean_url}/api/tags")
             if resp.status_code == 200:
-                data = resp.json()
-                models = [m.get("name", "").split(":")[0].lower() for m in data.get("models", [])]
-                installed_full = [m.get("name", "").lower() for m in data.get("models", [])]
-                target = (model or "gemma").strip().lower()
-                target_base = target.split(":")[0]
-                if (
-                    target in installed_full
-                    or target_base in models
-                    or any(target_base in m for m in models)
-                ):
-                    return True, f"● Ollama Online · Model '{model}' ready"
-                available = ", ".join(models[:4]) if models else "none"
-                return True, f"▲ Ollama Online · '{model}' not found (Installed: {available})"
-            return False, f"▲ Ollama returned HTTP {resp.status_code}"
-    except Exception:
-        return False, f"▲ Ollama Offline (Cannot connect to {clean_url})"
+                models = [m.get("name") for m in resp.json().get("models", []) if m.get("name")]
+                return OllamaProbeResult(
+                    reachable=True,
+                    base_url=clean_url,
+                    models=models,
+                    status_code=200,
+                )
+            return OllamaProbeResult(
+                reachable=False,
+                base_url=clean_url,
+                status_code=resp.status_code,
+            )
+    except Exception as exc:
+        return OllamaProbeResult(
+            reachable=False,
+            base_url=clean_url,
+            error=str(exc),
+        )
+
+
+async def check_ollama_status(
+    base_url: Optional[str],
+    model: str,
+    *,
+    client_factory: Any = httpx.AsyncClient,
+) -> Tuple[bool, str]:
+    """Probe Ollama server tags endpoint to verify connectivity and model readiness."""
+    probe = await probe_ollama_tags(base_url, request_timeout=1.5, client_factory=client_factory)
+    if probe.reachable:
+        installed_full = [m.lower() for m in probe.models]
+        models = [m.split(":")[0].lower() for m in probe.models]
+        target = (model or "gemma").strip().lower()
+        target_base = target.split(":")[0]
+        if (
+            target in installed_full
+            or target_base in models
+            or any(target_base in m for m in models)
+        ):
+            return True, f"● Ollama Online · Model '{model}' ready"
+        available = ", ".join(models[:4]) if models else "none"
+        return True, f"▲ Ollama Online · '{model}' not found (Installed: {available})"
+    if probe.status_code is not None:
+        return False, f"▲ Ollama returned HTTP {probe.status_code}"
+    return False, f"▲ Ollama Offline (Cannot connect to {probe.base_url})"
 
 
 async def probe_cloud_api(
@@ -746,3 +874,208 @@ async def probe_cloud_api(
         return False, f"Cloud endpoint {base_url} timed out (3s limit)"
     except Exception as e:
         return False, f"Cloud test failed: {e}"
+
+
+def _strip_leading_status_glyph(text: str) -> str:
+    """Strip repeated leading status glyphs ('▲ ', '● ') from diagnostic messages."""
+    clean = (text or "").strip()
+    while clean.startswith(("▲ ", "● ")):
+        clean = clean[2:].lstrip()
+    return clean
+
+
+def _redact_secrets(text: str, secrets: Optional[List[str]]) -> str:
+    """Redact any secret substrings from diagnostic feedback text."""
+    result = text
+    for secret in secrets or ():
+        if secret:
+            result = result.replace(secret, "***")
+    return result
+
+
+def check_db_writable(path: str) -> Tuple[bool, str]:
+    """Validate database path writability and SQLite integrity, handling :memory:."""
+    if path == ":memory:":
+        return True, "In-memory database (:memory:) is valid and ready."
+    from cyguide.coordination.diagnostics import DiagnosticEngine
+
+    return DiagnosticEngine.validate_db_path(path)
+
+
+@dataclass(frozen=True)
+class TabDiagnosticResult:
+    """Structured result for a Settings tab diagnostic check."""
+
+    tab_id: str
+    ok: bool
+    level: str
+    tab_banner_class: str
+    tab_message: str
+    feedback_message: str
+    ollama_reachable: Optional[bool] = None
+
+
+async def run_tab_diagnostics(
+    tab_id: str,
+    *,
+    ollama_base_url: str = "",
+    ollama_model: str = "",
+    api_key: str = "",
+    api_type: str = "",
+    api_model: str = "",
+    api_base: str = "",
+    db_path: str = "",
+    exports_dir: str = "",
+    reports_dir: str = "",
+    tools_dir: str = "",
+    data_dir: Optional[str] = None,
+    tool_counts: Tuple[int, int, int] = (0, 0, 0),
+    secrets: Optional[List[str]] = None,
+    ollama_checker: Optional[Callable[[str, str], Awaitable[Tuple[bool, str]]]] = None,
+    cloud_prober: Optional[Callable[[str, str, str, str], Awaitable[Tuple[bool, str]]]] = None,
+    db_checker: Optional[Callable[[str], Tuple[bool, str]]] = None,
+    tools_checker: Optional[Callable[[str], Tuple[bool, str]]] = None,
+) -> TabDiagnosticResult:
+    """Run diagnostic probe and path validation for a single Settings tab."""
+    if tab_id == "tab_ollama":
+        checker = ollama_checker or check_ollama_status
+        online, msg = await checker(ollama_base_url, ollama_model)
+        clean_msg = _strip_leading_status_glyph(msg)
+        if online and "ready" in msg:
+            return TabDiagnosticResult(
+                tab_id=tab_id,
+                ok=True,
+                level="ok",
+                tab_banner_class="status_ok",
+                tab_message=msg,
+                feedback_message=f"● {clean_msg}",
+                ollama_reachable=True,
+            )
+        if online:
+            return TabDiagnosticResult(
+                tab_id=tab_id,
+                ok=True,
+                level="warn",
+                tab_banner_class="status_warn",
+                tab_message=msg,
+                feedback_message=f"▲ Ready with notice: {clean_msg}",
+                ollama_reachable=True,
+            )
+        return TabDiagnosticResult(
+            tab_id=tab_id,
+            ok=False,
+            level="error",
+            tab_banner_class="status_error",
+            tab_message=msg,
+            feedback_message=f"▲ Issues detected: {clean_msg}",
+            ollama_reachable=False,
+        )
+
+    if tab_id == "tab_cloud":
+        if not api_key:
+            err_msg = (
+                "No API key entered. Cloud AI requires an API key or "
+                "CYGUIDE_API_KEY environment variable."
+            )
+            return TabDiagnosticResult(
+                tab_id=tab_id,
+                ok=False,
+                level="warn",
+                tab_banner_class="status_warn",
+                tab_message=f"▲ {err_msg}",
+                feedback_message=f"▲ Ready with notice: {err_msg}",
+            )
+        prober = cloud_prober or probe_cloud_api
+        ok, msg = await prober(api_key, api_type, api_model, api_base)
+        secret_list = list(secrets or ())
+        if api_key and api_key not in secret_list:
+            secret_list.append(api_key)
+        msg = _redact_secrets(msg, secret_list)
+        clean_msg = _strip_leading_status_glyph(msg)
+        if ok:
+            return TabDiagnosticResult(
+                tab_id=tab_id,
+                ok=True,
+                level="ok",
+                tab_banner_class="status_ok",
+                tab_message=msg,
+                feedback_message=f"● {clean_msg}",
+            )
+        return TabDiagnosticResult(
+            tab_id=tab_id,
+            ok=False,
+            level="error",
+            tab_banner_class="status_error",
+            tab_message=msg,
+            feedback_message=f"▲ Issues detected: {clean_msg}",
+        )
+
+    if tab_id == "tab_db":
+        norm_db, db_err = normalize_and_validate_db_path(db_path, data_dir)
+        _, exp_err = normalize_and_validate_export_dir(exports_dir)
+        _, rep_err = normalize_and_validate_report_dir(reports_dir)
+        errs = [e for e in (db_err, exp_err, rep_err) if e]
+        if errs:
+            msg = "; ".join(errs)
+            return TabDiagnosticResult(
+                tab_id=tab_id,
+                ok=False,
+                level="error",
+                tab_banner_class="status_error",
+                tab_message=f"▲ {msg}",
+                feedback_message=f"▲ Issues detected (Database): {msg}",
+            )
+        checker = db_checker or check_db_writable
+        ok, msg = await asyncio.to_thread(checker, norm_db)
+        clean_msg = _strip_leading_status_glyph(msg)
+        if ok:
+            return TabDiagnosticResult(
+                tab_id=tab_id,
+                ok=True,
+                level="ok",
+                tab_banner_class="status_ok",
+                tab_message=msg,
+                feedback_message=f"● {clean_msg}",
+            )
+        return TabDiagnosticResult(
+            tab_id=tab_id,
+            ok=False,
+            level="error",
+            tab_banner_class="status_error",
+            tab_message=f"▲ {msg}",
+            feedback_message=f"▲ Issues detected (Database): {clean_msg}",
+        )
+
+    # tab_tools
+    norm_tools, tools_err = normalize_and_validate_tools_dir(tools_dir)
+    if tools_err:
+        return TabDiagnosticResult(
+            tab_id=tab_id,
+            ok=False,
+            level="error",
+            tab_banner_class="status_error",
+            tab_message=f"▲ {tools_err}",
+            feedback_message=f"▲ Issues detected (Tools): {tools_err}",
+        )
+    count, ready, missing = tool_counts
+    checker = tools_checker or (lambda p: inspect_tools_directory(p, count, ready, missing))
+    ok, msg = await asyncio.to_thread(checker, norm_tools or "")
+    clean_msg = _strip_leading_status_glyph(msg)
+    if ok:
+        is_warn = "missing on PATH" in msg
+        return TabDiagnosticResult(
+            tab_id=tab_id,
+            ok=True,
+            level="warn" if is_warn else "ok",
+            tab_banner_class="status_warn" if is_warn else "status_ok",
+            tab_message=msg,
+            feedback_message=f"▲ {clean_msg}" if is_warn else f"● {clean_msg}",
+        )
+    return TabDiagnosticResult(
+        tab_id=tab_id,
+        ok=False,
+        level="error",
+        tab_banner_class="status_error",
+        tab_message=f"▲ {msg}",
+        feedback_message=f"▲ Issues detected (Tools): {clean_msg}",
+    )
