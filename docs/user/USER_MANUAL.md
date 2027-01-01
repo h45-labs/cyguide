@@ -250,7 +250,9 @@ Learning Mode operates as a unified investigation across multiple security tools
   * **Lab Notes & Markdown Export**: Student notes in the right Copilot `Notes` tab (`Ctrl+N` to focus) persist across all tool switches. Press `Ctrl+Alt+E` or click **`EXPORT`** (`⤓` in compact width) in the Notes toolbar to export notes into a standalone Markdown report (`exports/notes_*.md`).
 * **Lab Checkpoints (`Ctrl+S` / `Ctrl+O`)**:
   * **Save Lab Checkpoint (`Ctrl+S` / `SAVE`)**: Serializes terminal stdout, all multi-tool graph entities, AI tutor dialogue, student notes, and per-tool configurations into a private `0o600` SQLite `.cyglab` archive (defaults to `lab_{target}_{timestamp}.cyglab`). Badged with `◆ LAB SESSION` or `◆ MULTI-TOOL (N TOOLS)`.
-  * **Load Lab Checkpoint (`Ctrl+O` / `LOAD`)**: Opens the checkpoint browser showing target, tools used (`nmap, gobuster`), discovered findings count, log entries count, and notes preview. Restores the entire multi-tool environment seamlessly.
+  * **Load a checkpoint** with `Ctrl+O` or `LOAD`. Use ↑ and ↓ to preview the selected save, then press Enter to restore it.
+  * **Rename a checkpoint** with `F2`. Edit the name in the selected row and press Enter to save or Esc to cancel. CyGuide keeps the `.cyglab` extension.
+  * **Delete a checkpoint** with `Delete`. Check the name in the list and press `Y` to permanently remove the saved file or Esc to cancel. Your current lesson and unsaved notes stay open.
   * **Reset Lab Session (`Ctrl+Alt+R` / `RESET`)**: Resets all terminal output, entity graphs, AI discussions, and notes back to pristine lab state after a confirmation dialog.
 
 ---

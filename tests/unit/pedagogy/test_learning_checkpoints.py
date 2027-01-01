@@ -621,3 +621,401 @@ async def test_active_attempt_cannot_select_another_workspace(in_memory_store):
     foreign = await store.create_session(other, "Other session")
     await store.save_notes("cyguide.learning.active", workspace, foreign)
     assert await learning_sandbox(store) == (workspace, original)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("count", [7, 14])
+async def test_checkpoint_picker(monkeypatch, tmp_path, count):
+    from textual.widgets import ListView
+
+    from cyguide.app import CyGuideApp
+
+    saves = [
+        dict(
+            filename=f"lesson-{i}.cyglab",
+            path=str(tmp_path / f"lesson-{i}.cyglab"),
+            target=f"host-{i}",
+            tools_used=["formatter"],
+            saved_at="2026-12-31T12:34:56",
+            notes_preview=f"[draft] note {i}",
+        )
+        for i in range(count)
+    ]
+    saves[-1]["filename"] = "long-" + "name" * 28 + ".cyglab"
+    monkeypatch.setattr(LearningSession, "list_checkpoints", lambda _: saves)
+    app = CyGuideApp(db_path=":memory:")
+    results = []
+    async with app.run_test(size=(132, 42)) as pilot:
+        opener = app.focused
+        modal = LoadCheckpointModal(str(tmp_path))
+        await app.push_screen(modal, results.append)
+        await pilot.pause()
+
+        def rendered():
+            region = modal.query_one("#checkpoint_modal_card").region
+            return "\n".join(
+                line.text[region.x : region.right]
+                for line in modal._compositor.render_strips()[region.y : region.bottom]
+            )
+
+        listing = modal.query_one(ListView)
+        assert listing.has_focus
+        assert rendered().count("2026-12-31 12:34") == min(count, 10)
+        await pilot.press(*(["down"] * (count - 1)))
+        for size in [(80, 24), (40, 16), (132, 42)]:
+            await pilot.resize_terminal(*size)
+            await pilot.pause()
+            assert "▎ long-" in rendered()
+            if count == 7:
+                assert rendered().count("2026-12-31 12:34") == 7
+            assert f"host-{count - 1}" in rendered()
+            assert f"[draft] note {count - 1}" in rendered()
+            assert "Cancel" in rendered()
+            assert listing.has_focus
+        if count == 14:
+            await pilot.press("f2", "backspace")
+            editor = modal.query_one("#inline_rename")
+            draft = editor.value
+            await pilot.resize_terminal(40, 16)
+            await pilot.pause()
+            assert editor.has_focus and editor.value == draft
+            assert editor.region.y == listing.highlighted_child.region.y
+            assert "Enter Save" in rendered()
+            await pilot.press("escape")
+            assert "F2 Rename" in rendered()
+        button = modal.query_one("#checkpoint_load_confirm_btn")
+        bounds = button.region
+        await pilot.hover(button)
+        assert button.region == bounds
+        await pilot.press("tab", "right")
+        assert button.has_focus
+        assert button.region == bounds
+        await pilot.press("shift+tab", "shift+tab", "enter")
+        assert results == [saves[-1]["path"]]
+        assert app.focused is opener
+        await app.push_screen(LoadCheckpointModal(str(tmp_path)), results.append)
+        await pilot.pause()
+        await pilot.click(app.screen.query_one(ListView).children[1])
+        assert results[-1] == saves[1]["path"]
+        saves.clear()
+        modal = LoadCheckpointModal(str(tmp_path))
+        await app.push_screen(modal, results.append)
+        await pilot.pause()
+        assert "No saved checkpoints" in rendered()
+        assert modal.focused.id == "checkpoint_load_cancel_btn"
+        await pilot.press("escape")
+        assert results[-1] is None
+        assert app.focused is opener
+
+
+def test_rename_checkpoint_disk_safety(tmp_path):
+    """LearningSession.rename_checkpoint enforces directory bounds, extensions, and no-overwrite."""
+    cp_dir = tmp_path / "checkpoints"
+    cp_dir.mkdir()
+    outside = tmp_path / "outside.cyglab"
+    outside.write_text("outside")
+
+    src = cp_dir / "alpha.cyglab"
+    src.write_text("alpha-data")
+    existing = cp_dir / "beta.cyglab"
+    existing.write_text("beta-data")
+
+    # Traversal, hidden, empty, and non-directory-local source rejections
+    for bad_name in [
+        "",
+        "   ",
+        ".cyglab",
+        ".hidden",
+        "..",
+        "../escape",
+        "sub/child",
+        "sub\\child",
+        "bad\x00name",
+        "foo..bar",
+    ]:
+        with pytest.raises(ValueError):
+            LearningSession.rename_checkpoint(str(cp_dir), str(src), bad_name)
+    assert src.exists() and src.read_text() == "alpha-data"
+
+    # Collision / overwrite rejection
+    with pytest.raises(ValueError, match="already exists"):
+        LearningSession.rename_checkpoint(str(cp_dir), str(src), "beta")
+    with pytest.raises(ValueError, match="already exists"):
+        LearningSession.rename_checkpoint(str(cp_dir), str(src), "beta.cyglab")
+    assert src.read_text() == "alpha-data"
+    assert existing.read_text() == "beta-data"
+
+    # Source outside checkpoints_dir or non-.cyglab source rejected
+    with pytest.raises(ValueError):
+        LearningSession.rename_checkpoint(str(cp_dir), str(outside), "gamma")
+    non_cp = cp_dir / "notes.txt"
+    non_cp.write_text("text")
+    with pytest.raises(ValueError):
+        LearningSession.rename_checkpoint(str(cp_dir), str(non_cp), "gamma")
+
+    alias = cp_dir / "alias.cyglab"
+    alias.symlink_to(src)
+    with pytest.raises(ValueError):
+        LearningSession.rename_checkpoint(str(cp_dir), str(alias), "gamma")
+    assert src.read_text() == "alpha-data"
+
+    # Valid rename normalizes .cyglab without doubling it
+    renamed = LearningSession.rename_checkpoint(str(cp_dir), str(src), "renamed.cyglab")
+    assert renamed == str(cp_dir / "renamed.cyglab")
+    assert not src.exists()
+    assert (cp_dir / "renamed.cyglab").read_text() == "alpha-data"
+
+    # Valid rename without .cyglab appends .cyglab
+    renamed2 = LearningSession.rename_checkpoint(str(cp_dir), renamed, "final_lab")
+    assert renamed2 == str(cp_dir / "final_lab.cyglab")
+    assert (cp_dir / "final_lab.cyglab").read_text() == "alpha-data"
+
+
+@pytest.mark.asyncio
+async def test_load_checkpoint_f2_inline_rename_journey(tmp_path):
+    """F2 renames inline on the selected row, shows errors inline, and preserves selection."""
+    from textual.widgets import Input, Label, ListView
+
+    from cyguide.app import CyGuideApp
+
+    cp_dir = tmp_path / "checkpoints"
+    cp_dir.mkdir()
+    first = cp_dir / "alpha.cyglab"
+    second = cp_dir / "beta.cyglab"
+
+    # Minimal valid .cyglab SQLite archives for list_checkpoints
+    for path, target in [(first, "10.0.0.1"), (second, "10.0.0.2")]:
+        async with aiosqlite.connect(path) as db:
+            await db.execute(
+                "CREATE TABLE learning_state (primary_target TEXT, active_tool TEXT, saved_at TEXT)"
+            )
+            await db.execute(
+                "INSERT INTO learning_state VALUES (?, ?, ?)",
+                (target, "nmap", "2026-12-31T12:34:00+00:00"),
+            )
+            await db.commit()
+
+    app = CyGuideApp(data_dir=tmp_path)
+    results = []
+    notifications = []
+    app.notify = lambda *args, **kwargs: notifications.append((args, kwargs))
+
+    async with app.run_test(size=(80, 24)) as pilot:
+        modal = LoadCheckpointModal(str(cp_dir))
+        await app.push_screen(modal, results.append)
+        await pilot.pause()
+
+        assert "F2 Rename" in str(modal.query_one("#checkpoint_keys", Label).render())
+        listing = modal.query_one(ListView)
+        assert listing.has_focus
+        await pilot.press("down")
+        selected_idx = listing.index
+        row = listing.highlighted_child
+        row_region = row.region
+
+        # F2 opens inline edit directly on the selected row without .cyglab
+        await pilot.press("f2")
+        assert app.screen is modal
+        editor = modal.query_one("#inline_rename", Input)
+        assert editor.has_focus
+        assert editor.value == row.name_label.render().plain
+        assert not editor.value.endswith(".cyglab")
+        assert editor.region.y == row_region.y and editor.region.height == 1
+
+        # Esc cancels edit only, preserves selection and focus without loading
+        await pilot.press("backspace", "escape")
+        assert not modal.query("#inline_rename")
+        assert app.screen is modal
+        assert results == []
+        assert listing.has_focus
+        assert listing.index == selected_idx
+
+        # Empty and collision errors render inline without losing input or firing popups
+        await pilot.press("f2")
+        editor = modal.query_one("#inline_rename", Input)
+        other_name = modal.checkpoints[1 - selected_idx]["filename"].removesuffix(".cyglab")
+        await pilot.press("ctrl+u", "enter")
+        details = modal.query_one("#checkpoint_details", Label)
+        assert details.has_class("checkpoint_inline_error")
+        assert editor.has_focus
+
+        await pilot.press(*other_name, "enter")
+        assert details.has_class("checkpoint_inline_error")
+        assert "already exists" in str(details.render())
+        assert editor.has_focus
+        assert editor.value == other_name
+
+        # Typing clears inline error; resizing keeps inline editor compact and aligned
+        await pilot.press(*"_v2")
+        assert not details.has_class("checkpoint_inline_error")
+        for size in [(40, 16), (132, 42), (80, 24)]:
+            await pilot.resize_terminal(*size)
+            await pilot.pause()
+            assert editor.region.y == listing.highlighted_child.region.y
+            assert editor.region.height == 1
+
+        # Enter applies rename, updates row, keeps modal open and selection focused
+        await pilot.press("enter")
+        assert not modal.query("#inline_rename")
+        assert app.screen is modal
+        assert results == []
+        assert listing.has_focus
+        assert listing.index == selected_idx
+        expected_filename = f"{other_name}_v2.cyglab"
+        assert (cp_dir / expected_filename).exists()
+        assert modal.checkpoints[selected_idx]["filename"] == expected_filename
+        assert notifications == []
+
+        # Enter now loads the renamed checkpoint path
+        await pilot.press("enter")
+        assert results == [str(cp_dir / expected_filename)]
+
+
+def test_delete_checkpoint_disk_safety(tmp_path):
+    """LearningSession.delete_checkpoint enforces directory bounds and rejects symlinks."""
+    cp_dir = tmp_path / "checkpoints"
+    cp_dir.mkdir()
+    outside = tmp_path / "outside.cyglab"
+    outside.write_text("outside")
+
+    real_cp = cp_dir / "keep.cyglab"
+    real_cp.write_text("keep")
+    link_cp = cp_dir / "linked.cyglab"
+    link_cp.symlink_to(outside)
+    non_cp = cp_dir / "notes.txt"
+    non_cp.write_text("notes")
+
+    for bad_path in [outside, link_cp, non_cp, cp_dir / "missing.cyglab", cp_dir]:
+        with pytest.raises(ValueError):
+            LearningSession.delete_checkpoint(str(cp_dir), str(bad_path))
+
+    assert outside.read_text() == "outside"
+    assert link_cp.is_symlink()
+    assert real_cp.read_text() == "keep"
+    assert non_cp.read_text() == "notes"
+
+    LearningSession.delete_checkpoint(str(cp_dir), str(real_cp))
+    assert not real_cp.exists()
+    assert outside.exists()
+
+
+@pytest.mark.asyncio
+async def test_load_checkpoint_delete_journey(tmp_path):
+    """Delete requires inline Y confirmation, blocks other actions while pending, and handles empty state."""
+    from textual.widgets import Button, Input, Label, ListView
+
+    from cyguide.app import CyGuideApp
+
+    cp_dir = tmp_path / "checkpoints"
+    cp_dir.mkdir()
+    paths = [cp_dir / "alpha.cyglab", cp_dir / "beta.cyglab", cp_dir / "gamma.cyglab"]
+    for idx, path in enumerate(paths):
+        async with aiosqlite.connect(path) as db:
+            await db.execute(
+                "CREATE TABLE learning_state (primary_target TEXT, active_tool TEXT, saved_at TEXT)"
+            )
+            await db.execute(
+                "INSERT INTO learning_state VALUES (?, ?, ?)",
+                (f"10.0.0.{idx + 1}", "nmap", f"2026-12-31T12:3{idx}:00+00:00"),
+            )
+            await db.commit()
+
+    app = CyGuideApp(data_dir=tmp_path)
+    results = []
+    notifications = []
+    app.notify = lambda *args, **kwargs: notifications.append((args, kwargs))
+
+    async with app.run_test(size=(80, 24)) as pilot:
+        opener = app.focused
+        modal = LoadCheckpointModal(str(cp_dir))
+        await app.push_screen(modal, results.append)
+        await pilot.pause()
+
+        assert "Del Delete" in str(modal.query_one("#checkpoint_keys", Label).render())
+        listing = modal.query_one(ListView)
+        assert listing.has_focus
+
+        # Delete during inline rename edits text normally instead of triggering delete
+        await pilot.press("f2", "left", "delete")
+        editor = modal.query_one("#inline_rename", Input)
+        assert editor.has_focus
+        assert modal._pending_delete_index is None
+        await pilot.press("escape")
+        assert listing.has_focus
+
+        # Select middle item (index 1) and press Delete -> inline confirmation
+        await pilot.press("down")
+        assert listing.index == 1
+        target_name = modal.checkpoints[1]["filename"].removesuffix(".cyglab")
+        await pilot.press("delete")
+        details = modal.query_one("#checkpoint_details", Label)
+        assert details.has_class("checkpoint_inline_error")
+        details_text = str(details.render())
+        assert target_name in details_text
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        assert "Y Delete / Esc Cancel" in "".join(
+            strip.text for strip in modal._compositor.render_strips()
+        )
+        assert notifications == []
+
+        # While pending: block selection changes, F2, repeat delete, Enter, and mouse clicks
+        await pilot.press("down", "up", "f2", "delete", "enter")
+        assert listing.index == 1
+        assert not modal.query("#inline_rename")
+        assert results == []
+        assert app.screen is modal
+        await pilot.click(listing.children[0])
+        assert not modal.query_one("#checkpoint_load_confirm_btn", Button).region
+        assert not modal.query_one("#checkpoint_load_cancel_btn", Button).region
+        assert listing.index == 1
+        assert results == []
+        assert app.screen is modal
+        assert all(p.exists() for p in paths)
+
+        # Esc cancels confirmation only and restores metadata
+        await pilot.press("escape")
+        assert modal._pending_delete_index is None
+        assert not details.has_class("checkpoint_inline_error")
+        assert listing.has_focus
+        assert listing.index == 1
+        assert app.screen is modal
+
+        # Confirm delete of middle item with Y -> selects next item, updates count
+        deleted_mid = modal.checkpoints[1]["path"]
+        await pilot.press("delete", "y")
+        assert not os.path.exists(deleted_mid)
+        assert len(modal.checkpoints) == 2
+        assert "(2)" in str(modal.query_one("#checkpoint_modal_title", Label).render())
+        assert listing.has_focus
+        assert listing.index == 1
+
+        # Compactness check across 40x16, 132x42, 80x24
+        for size in [(40, 16), (132, 42), (80, 24)]:
+            await pilot.resize_terminal(*size)
+            await pilot.pause()
+            assert listing.has_focus
+
+        # Confirm delete of last item -> selects previous (index 0)
+        deleted_end = modal.checkpoints[1]["path"]
+        await pilot.press("delete", "y")
+        assert not os.path.exists(deleted_end)
+        assert len(modal.checkpoints) == 1
+        assert listing.index == 0
+        assert listing.has_focus
+
+        # Confirm delete of final item -> transitions to empty state and focuses Cancel
+        deleted_last = modal.checkpoints[0]["path"]
+        await pilot.press("delete", "y")
+        assert not os.path.exists(deleted_last)
+        assert len(modal.checkpoints) == 0
+        assert "(0)" in str(modal.query_one("#checkpoint_modal_title", Label).render())
+        assert not modal.query(ListView)
+        assert not modal.query("#checkpoint_load_confirm_btn")
+        assert modal.focused.id == "checkpoint_load_cancel_btn"
+        assert "Esc Cancel" in str(modal.query_one("#checkpoint_keys", Label).render())
+        assert notifications == []
+
+        await pilot.press("escape")
+        assert results == [None]
+        assert app.focused is opener

@@ -34,13 +34,21 @@ class ShortcutHints(Label):
         self.hints = hints
         super().__init__("  ·  ".join(hints), id=id, markup=False)
 
-    def on_resize(self, event: events.Resize) -> None:
+    def set_hints(self, *hints: str) -> None:
+        self.hints = hints
+        width = self.size.width
+        if width <= 0:
+            self.update("  ·  ".join(hints))
+            return
         parts = []
-        for hint in self.hints:
-            if cell_len("  ·  ".join([*parts, hint])) > event.size.width:
+        for hint in hints:
+            if cell_len("  ·  ".join([*parts, hint])) > width:
                 break
             parts.append(hint)
         self.update("  ·  ".join(parts))
+
+    def on_resize(self, event: events.Resize) -> None:
+        self.set_hints(*self.hints)
 
 
 class InlineRename(Input):
@@ -52,12 +60,14 @@ class InlineRename(Input):
         name: str,
         anchor: Callable[[], Region | None],
         save: Callable[[str], Awaitable[None]],
+        on_error: Callable[[str | None], None] | None = None,
     ) -> None:
         super().__init__(value=name, select_on_focus=False, id="inline_rename")
         self.owner = owner
         self.original = name
         self.save_name = save
         self.anchor = anchor
+        self.on_error = on_error
 
     def _align(self, _screen) -> None:
         region = self.anchor()
@@ -75,7 +85,13 @@ class InlineRename(Input):
         self.focus()
         self.cursor_position = len(self.value)
 
+    def watch_value(self, _value: str) -> None:
+        if self.is_mounted and self.on_error is not None:
+            self.on_error(None)
+
     def on_blur(self) -> None:
+        if self.on_error is not None:
+            self.on_error(None)
         self.remove()
 
     def on_key(self, event: events.Key) -> None:
@@ -90,12 +106,19 @@ class InlineRename(Input):
     async def action_submit(self) -> None:
         name = self.value.strip()
         if not name:
-            self.notify("Enter a name or press Esc to cancel.", severity="warning")
+            message = "Enter a name or press Esc to cancel."
+            if self.on_error is not None:
+                self.on_error(message)
+            else:
+                self.notify(message, severity="warning")
             return
         if name != self.original:
             try:
                 await self.save_name(name)
             except ValueError as error:
-                self.notify(str(error), severity="error")
+                if self.on_error is not None:
+                    self.on_error(str(error))
+                else:
+                    self.notify(str(error), severity="error")
                 return
         self.owner.focus()

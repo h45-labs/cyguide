@@ -1702,7 +1702,7 @@ LearningModeScreen Button.ai_toggle_btn {
     border: none;
     height: 1;
     padding: 0 1;
-    margin-right: 1;
+    margin: 0;
 }
 
 LearningModeScreen Button.ai_toggle_on,
@@ -1723,8 +1723,6 @@ LearningModeScreen Button.ai_toggle_off:focus {
 
 LearningModeScreen #copy_output_btn:hover,
 LearningModeScreen #copy_output_btn:focus,
-LearningModeScreen #copy_theory_btn:hover,
-LearningModeScreen #copy_theory_btn:focus,
 LearningModeScreen #copy_notes_btn:hover,
 LearningModeScreen #copy_notes_btn:focus,
 LearningModeScreen #export_notes_btn:hover,
@@ -1766,6 +1764,7 @@ MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 {
 }
 
 LearningModeScreen #explanation_scroll {
+    width: 100%;
     height: 1fr;
     background: $bg-inset;
     border: none;
@@ -1906,10 +1905,6 @@ LearningModeScreen #learning_copilot_pane {
     transition: width 200ms in_out_cubic;
 }
 
-LearningModeScreen #learning_copilot_pane:focus-within #copilot_tabs Tabs .underline--bar {
-    background: $border-focus;
-}
-
 LearningModeScreen #learning_copilot_pane.hidden_sidebar {
     display: none !important;
     width: 0 !important;
@@ -1926,7 +1921,7 @@ LearningModeScreen #copilot_tab_controls {
     width: auto;
     height: 1;
     align: right top;
-    padding-right: 1;
+    padding-right: 0;
     background: transparent;
 }
 
@@ -1940,7 +1935,11 @@ LearningModeScreen #copilot_tabs {
 LearningModeScreen #copilot_tabs Tabs {
     background: $bg-surface;
     height: 2;
-    padding: 0 1;
+    padding: 0;
+}
+
+LearningModeScreen #copilot_tabs Tabs Underline {
+    background: $bg-inset;
 }
 
 LearningModeScreen #copilot_tabs Tabs .underline--bar {
@@ -2021,7 +2020,7 @@ LearningModeScreen #theory_scroll {
 LearningModeScreen #theory_markdown_view {
     color: $text-body;
     height: auto;
-    padding: 1 2;
+    padding: 0 2 1 2;
 }
 
 Checkbox {
@@ -4200,11 +4199,12 @@ LoadCheckpointModal {
     max-height: 92%;
 }
 
-.checkpoint_load_card {
-    width: 84;
-    max-width: 94%;
+#checkpoint_modal_card.checkpoint_load_card {
+    width: 80;
+    max-width: 100%;
+    padding: 0 1;
     height: auto;
-    max-height: 92%;
+    max-height: 100%;
 }
 
 #checkpoint_modal_header {
@@ -4268,74 +4268,68 @@ LoadCheckpointModal {
     background: $bg-elevated;
 }
 
-#checkpoint_list_subbar {
-    height: 1;
-    margin-bottom: 0;
-    padding: 0;
-}
-
-.checkpoint_subheading {
-    color: $accent-primary;
-    text-style: bold;
-    width: 1fr;
-}
-
-.checkpoint_nav_hint {
-    color: $text-secondary;
-}
-
-#checkpoint_list_container {
-    height: auto;
-    min-height: 5;
-    max-height: 10;
-    background: $bg-inset;
-    border: none;
-    border-left: wide $border-subtle;
-    padding: 0;
-    margin-top: 1;
-    margin-bottom: 1;
-}
-
 #checkpoint_modal_card .dialog_buttons {
     height: 1;
     align: right middle;
 }
 
+.checkpoint_load_card #checkpoint_modal_title {
+    width: 100%;
+    height: 1;
+}
+
 #checkpoint_list_view {
-    background: transparent;
-    height: 100%;
-    border: none;
-    scrollbar-size: 1 1;
+    margin: 1 0;
+    max-height: 44vh;
+    background: $bg-inset;
 }
 
 #checkpoint_list_view > ListItem {
-    padding: 1 1;
-    height: auto;
-    background: transparent;
-    border-bottom: solid #1e293b;
-    border-left: thick transparent;
-}
-
-#checkpoint_list_view > ListItem:hover {
-    background: #151a24;
+    padding-left: 2;
 }
 
 #checkpoint_list_view:focus > ListItem.-highlight,
 #checkpoint_list_view:focus > ListItem.--highlight {
-    border-left: thick $accent-primary !important;
+    padding-left: 1;
+    border-left: wide $border-focus;
 }
 
-.checkpoint_item_content {
-    height: auto;
+#checkpoint_list_view .dashboard_meta,
+#checkpoint_notes,
+#checkpoint_keys {
+    color: $text-secondary;
+}
+
+#checkpoint_details, #checkpoint_notes {
     width: 100%;
-    padding: 0;
-}
-
-.checkpoint_item_row1 {
     height: 1;
-    width: 100%;
-    margin-bottom: 0;
-    align: left middle;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#checkpoint_details {
+    color: $text-body;
+}
+
+#checkpoint_details.checkpoint_inline_error {
+    color: $semantic-red;
+    text-style: bold;
+}
+
+#checkpoint_edit_keys, LoadCheckpointModal.renaming .dialog_buttons,
+LoadCheckpointModal.confirming_delete .dialog_buttons {
+    display: none;
+}
+
+LoadCheckpointModal.renaming #checkpoint_edit_keys,
+LoadCheckpointModal.confirming_delete #checkpoint_edit_keys {
+    display: block;
+    height: 1;
+    color: $accent-cyan;
+}
+
+#checkpoint_keys {
+    text-align: left;
 }
 
 .checkpoint_tool_badge {
@@ -4347,63 +4341,6 @@ LoadCheckpointModal {
     height: 1;
     min-width: 9;
     content-align: center middle;
-}
-
-.checkpoint_filename {
-    color: #f1f5f9;
-    text-style: bold;
-    width: 1fr;
-    content-align: left middle;
-}
-
-.checkpoint_filesize {
-    color: $text-secondary;
-    margin-right: 2;
-    content-align: right middle;
-}
-
-.checkpoint_filedate {
-    color: #64748b;
-    content-align: right middle;
-}
-
-.checkpoint_item_meta {
-    color: $text-secondary;
-    height: 1;
-    width: 100%;
-    margin-top: 0;
-    margin-bottom: 0;
-    padding-left: 10;
-}
-
-.checkpoint_item_notes {
-    color: #64748b;
-    height: 1;
-    width: 100%;
-    margin-top: 0;
-    padding-left: 10;
-    text-style: italic;
-}
-
-.checkpoint_empty_container {
-    width: 100%;
-    height: auto;
-    padding: 2 1;
-    align: center middle;
-}
-
-.checkpoint_empty_title {
-    color: $accent-primary;
-    text-style: bold;
-    text-align: center;
-    width: 100%;
-}
-
-.checkpoint_empty_label {
-    color: $text-secondary;
-    text-align: center;
-    width: 100%;
-    margin-top: 1;
 }
 
 /* Learner Home */

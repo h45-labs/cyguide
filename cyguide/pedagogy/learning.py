@@ -1147,6 +1147,63 @@ class LearningSession:
         }
 
     @staticmethod
+    def _resolve_checkpoint_file(checkpoints_dir: str, checkpoint_path: str):
+        from pathlib import Path
+
+        base_dir = Path(checkpoints_dir).resolve()
+        src = Path(checkpoint_path)
+        if (
+            src.parent.resolve() != base_dir
+            or src.is_symlink()
+            or not src.is_file()
+            or src.suffix != ".cyglab"
+        ):
+            raise ValueError("Selected checkpoint could not be found.")
+        return src
+
+    @staticmethod
+    def rename_checkpoint(checkpoints_dir: str, current_path: str, new_name: str) -> str:
+        """Safely rename a .cyglab checkpoint inside ``checkpoints_dir`` without overwriting."""
+        src = LearningSession._resolve_checkpoint_file(checkpoints_dir, current_path)
+
+        raw = new_name.strip()
+        if not raw:
+            raise ValueError("Enter a checkpoint name.")
+        if any(ch in raw for ch in ("/", "\\", "\x00")) or ".." in raw or raw.startswith("."):
+            if raw.lower() == ".cyglab":
+                raise ValueError("Enter a checkpoint name.")
+            raise ValueError("Invalid checkpoint name.")
+
+        stem = raw[:-7] if raw.lower().endswith(".cyglab") else raw
+        if not stem:
+            raise ValueError("Enter a checkpoint name.")
+
+        dst = src.with_name(f"{stem}.cyglab")
+        if dst == src:
+            return str(src)
+
+        # A check followed by os.rename can overwrite a concurrent save on POSIX.
+        try:
+            os.link(src, dst, follow_symlinks=False)
+        except FileExistsError as err:
+            raise ValueError("Checkpoint already exists.") from err
+        try:
+            src.unlink()
+        except OSError:
+            dst.unlink()
+            raise
+        return str(dst)
+
+    @staticmethod
+    def delete_checkpoint(checkpoints_dir: str, checkpoint_path: str) -> None:
+        """Safely delete a .cyglab checkpoint inside ``checkpoints_dir``."""
+        src = LearningSession._resolve_checkpoint_file(checkpoints_dir, checkpoint_path)
+        try:
+            src.unlink()
+        except FileNotFoundError as err:
+            raise ValueError("Selected checkpoint could not be found.") from err
+
+    @staticmethod
     def list_checkpoints(checkpoints_dir: str) -> List[dict]:
         """Scan a directory for .cyglab checkpoints and return metadata sorted newest first."""
         if not os.path.isdir(checkpoints_dir):

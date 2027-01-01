@@ -22,7 +22,6 @@ from textual.widgets import (
     Static,
     TabbedContent,
     TabPane,
-    Tabs,
     TextArea,
 )
 
@@ -337,6 +336,7 @@ class LearningModeScreen(Screen):
                 min_size=20,
                 max_size=70,
                 setting_key="learning_sidebar_width",
+                char="▏",
                 id="learning_sidebar_resizer",
             )
 
@@ -362,8 +362,6 @@ class LearningModeScreen(Screen):
                         yield TerminalStreamPane(id="raw_output_terminal")
 
                     with TabPane("Theory", id="tab_theory"):
-                        with Horizontal(classes="pane_toolbar", id="theory_toolbar"):
-                            yield Button("COPY", id="copy_theory_btn", classes="pane_action_btn")
                         with VerticalScroll(id="theory_scroll"):
                             yield Static(
                                 render_markdown(
@@ -379,6 +377,7 @@ class LearningModeScreen(Screen):
                 min_size=26,
                 max_size=80,
                 setting_key="learning_copilot_width",
+                char="▕",
                 id="learning_copilot_resizer",
             )
 
@@ -877,7 +876,7 @@ class LearningModeScreen(Screen):
     async def on_mount(self) -> None:
         """Triggered when the screen is first mounted."""
         try:
-            tabs = self.query_one("#copilot_tabs Tabs", Tabs)
+            tabs_list = self.query_one("#copilot_tabs Tabs #tabs-list")
             controls = Horizontal(
                 Button(
                     "AI ON",
@@ -886,7 +885,7 @@ class LearningModeScreen(Screen):
                 ),
                 id="copilot_tab_controls",
             )
-            await tabs.mount(controls)
+            await tabs_list.mount(controls)
         except Exception:
             pass
         self._restore_sidebar_width()
@@ -1267,8 +1266,6 @@ class LearningModeScreen(Screen):
             self.clear_output()
         elif bid == "copy_output_btn":
             self.action_copy_output()
-        elif bid == "copy_theory_btn":
-            self.action_copy_theory()
         elif bid == "save_checkpoint_btn":
             await self.action_save_checkpoint()
         elif bid == "load_checkpoint_btn":

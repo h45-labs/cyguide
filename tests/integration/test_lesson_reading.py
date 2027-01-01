@@ -18,6 +18,15 @@ async def test_lesson_without_recipes_offers_offline_reading(launched_app):
         assert screen.query_one("#recipes_scroll").region.contains_region(message.region)
         await pilot.press("ctrl+left")
         assert screen.query_one("#learning_tabs", TabbedContent).active == "tab_theory"
+        assert not screen.query("#copy_theory_btn")
+        assert not screen.query("#tab_theory .pane_toolbar")
+        tab_theory = screen.query_one("#tab_theory")
+        theory_scroll = screen.query_one("#theory_scroll")
+        theory_view = screen.query_one("#theory_markdown_view")
+        assert theory_scroll.region.y == tab_theory.region.y
+        assert theory_view.content_region.y == theory_scroll.region.y
+        assert theory_view.content_region.x == theory_scroll.region.x + 2
+        assert theory_view.region.bottom - theory_view.content_region.bottom == 1
         await pilot.press("escape")
         assert app.screen is app.get_screen("tool_browser")
 
