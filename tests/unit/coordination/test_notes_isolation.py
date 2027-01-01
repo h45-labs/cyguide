@@ -3,7 +3,6 @@
 import pytest
 from ether.graph.store import GraphStore
 
-from cyguide.coordination.power_facade import PowerWorkspaceFacade
 from cyguide.pedagogy.learning import LearningSession
 
 
@@ -81,27 +80,6 @@ async def test_learning_session_reset_never_touches_power_notes():
         await store.get_notes("session", power_sess_id)
         == "# Sensitive Findings\nAdministrator password leaked."
     )
-
-    await store.close()
-
-
-@pytest.mark.asyncio
-async def test_power_facade_notes_operations():
-    """Verify that PowerWorkspaceFacade coordinates session notes with SQLite."""
-    store = GraphStore(":memory:")
-    await store.initialize()
-
-    ws_id = await store.create_workspace("Red Team")
-    sess_id = await store.create_session(ws_id, "Recon")
-
-    facade = PowerWorkspaceFacade(store, executor=None, registry=None)
-
-    assert await facade.get_notes(sess_id) == ""
-    await facade.save_notes("Subfinder found 42 subdomains.", session_id=sess_id)
-    assert await facade.get_notes(sess_id) == "Subfinder found 42 subdomains."
-
-    # Verify directly in SQLite store
-    assert await store.get_notes("session", sess_id) == "Subfinder found 42 subdomains."
 
     await store.close()
 

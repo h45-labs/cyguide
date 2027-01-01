@@ -22,10 +22,19 @@ class FakeToolAdapter:
         return self._installed
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def _cached_tool_catalog() -> ToolRegistry:
+    registry = ToolRegistry()
+    registry.load_tools()
+    return registry
+
+
 class FakeRegistry:
     def __init__(self, tools: dict | None = None):
-        self.catalog = ToolRegistry()
-        self.catalog.load_tools()
+        self.catalog = _cached_tool_catalog()
         self._tools = (
             tools
             if tools is not None

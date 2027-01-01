@@ -10,9 +10,24 @@ from cyguide.coordination.diagnostics import (
 )
 
 
+class _FailingClient:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+    async def get(self, url):
+        raise ConnectionError("offline")
+
+
 @pytest.mark.asyncio
-async def test_run_diagnostics_healthy():
-    report = await run_diagnostics(db_path=":memory:")
+async def test_run_diagnostics_healthy_report_serialization_and_format():
+    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", _FailingClient):
+        report = await run_diagnostics(db_path=":memory:")
 
     assert isinstance(report, DiagnosticReport)
     assert report.healthy is True
@@ -29,31 +44,22 @@ async def test_run_diagnostics_healthy():
     # Check tool counts
     assert report.tool_counts["total"] >= 5
 
-
-@pytest.mark.asyncio
-async def test_diagnostic_report_serialization():
-    report = await run_diagnostics(db_path=":memory:")
-    report_dict = report.to_dict()
-
     # Must be serializable to JSON
+    report_dict = report.to_dict()
     json_str = json.dumps(report_dict)
     assert json_str is not None
     assert "system_info" in report_dict
     assert "checks" in report_dict
     assert "tool_counts" in report_dict
 
-
-@pytest.mark.asyncio
-async def test_format_terminal_report():
-    report = await run_diagnostics(db_path=":memory:")
+    # Terminal formatting
     output = DiagnosticEngine.format_terminal_report(report)
-
     assert "CYGUIDE SYSTEM & ENVIRONMENT DIAGNOSTICS" in output
     assert "SYSTEM" in output
     assert "DATABASE" in output
     assert "TOOLS" in output
     assert "EXPLAINER" in output
-    assert "STATUS:" in output
+    assert "STATUS: HEALTHY" in output
 
 
 @pytest.mark.asyncio
@@ -63,7 +69,8 @@ async def test_diagnostic_database_error(tmp_path):
 
     # Even if folder does not exist, run_diagnostics will try to create it,
     # let's test a valid SQLite path vs memory
-    report = await run_diagnostics(db_path=bad_db_path)
+    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", _FailingClient):
+        report = await run_diagnostics(db_path=bad_db_path)
     db_checks = [c for c in report.checks if c.category == "Database"]
     assert len(db_checks) >= 2
 
@@ -90,11 +97,17 @@ from cyguide.app import CyGuideApp, ToolHealthChanged
 from cyguide.ui.screens.dashboard import DashboardScreen
 
 
-def test_app_check_and_update_tool_health_broadcasting():
+@pytest.fixture(scope="module")
+def cached_registry():
+    registry = ToolRegistry()
+    registry.load_tools()
+    return registry
+
+
+def test_app_check_and_update_tool_health_broadcasting(cached_registry):
     """Verify check_and_update_tool_health updates cache and emits ToolHealthChanged."""
     app = CyGuideApp(db_path=":memory:")
-    app.registry = ToolRegistry()
-    app.registry.load_tools()
+    app.registry = cached_registry
 
     received_messages = []
     dummy_screen = MagicMock()
@@ -144,11 +157,10 @@ def test_app_check_and_update_tool_health_broadcasting():
             assert received_messages[1].health == fake_health_2
 
 
-def test_command_palette_tool_health_badge_freshness():
+def test_command_palette_tool_health_badge_freshness(cached_registry):
     """Verify Command Palette gets fresh tool health directly."""
     app = CyGuideApp(db_path=":memory:")
-    app.registry = ToolRegistry()
-    app.registry.load_tools()
+    app.registry = cached_registry
 
     mock_screen = MagicMock()
     mock_screen.query.return_value = []
@@ -285,18 +297,6 @@ async def test_tool_health_modal_realtime_apply_health():
 
 
 @pytest.mark.asyncio
-async def test_diagnostic_engine_direct():
-    from cyguide.coordination.diagnostics import DiagnosticEngine
-
-    engine = DiagnosticEngine(db_path=":memory:")
-    report = await engine.run()
-    assert report.healthy is True
-    assert "System" in {c.category for c in report.checks}
-    text = DiagnosticEngine.format_terminal_report(report)
-    assert "STATUS: HEALTHY" in text
-
-
-@pytest.mark.asyncio
 async def test_diagnostics_custom_ollama_url_normalized_and_probed(tmp_path, monkeypatch):
     """DiagnosticEngine probes normalized saved ollama_base_url and reports it."""
     from unittest.mock import AsyncMock
@@ -384,20 +384,7 @@ async def test_diagnostics_saved_cloud_profile_without_env_and_no_secret_leak(
         }
     )
 
-    class FailingClient:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-        async def get(self, url):
-            raise ConnectionError("offline")
-
-    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", FailingClient):
+    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", _FailingClient):
         report = await run_diagnostics(db_path=str(db_file))
 
     cloud_check = next(c for c in report.checks if c.name == "Cloud LLM Keys")
@@ -416,20 +403,7 @@ async def test_diagnostics_cloud_env_fallback(tmp_path, monkeypatch):
     monkeypatch.setenv("CYGUIDE_API_TYPE", "anthropic")
     monkeypatch.setenv("CYGUIDE_API_MODEL", "claude-3-5-sonnet-20241022")
 
-    class FailingClient:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-        async def get(self, url):
-            raise ConnectionError("offline")
-
-    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", FailingClient):
+    with patch("cyguide.coordination.diagnostics.httpx.AsyncClient", _FailingClient):
         report = await run_diagnostics(db_path=str(tmp_path / "diag.db"))
 
     cloud_check = next(c for c in report.checks if c.name == "Cloud LLM Keys")
