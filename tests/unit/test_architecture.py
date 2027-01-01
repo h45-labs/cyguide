@@ -31,26 +31,165 @@ def _parse_ast(file_path: Path) -> ast.AST:
         return ast.parse(f.read(), filename=str(file_path))
 
 
+def _find_raw_sql_driver_imports(
+    tree: ast.AST, filename: str = "<string>"
+) -> List[Tuple[str, int, str]]:
+    """Return violations where a module imports raw SQLite drivers."""
+    banned_modules = {"sqlite3", "aiosqlite"}
+    violations: List[Tuple[str, int, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name in banned_modules or alias.name.startswith(
+                    ("sqlite3.", "aiosqlite.")
+                ):
+                    violations.append((filename, node.lineno, alias.name))
+        elif isinstance(node, ast.ImportFrom):
+            if node.module and any(
+                node.module == b or node.module.startswith(f"{b}.") for b in banned_modules
+            ):
+                violations.append((filename, node.lineno, node.module))
+    return violations
+
+
+def _find_subprocess_usage(tree: ast.AST, filename: str = "<string>") -> List[Tuple[str, int, str]]:
+    """Return violations where a module imports subprocess or calls asyncio subprocess APIs."""
+    violations: List[Tuple[str, int, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "subprocess" or alias.name.startswith("subprocess."):
+                    violations.append((filename, node.lineno, alias.name))
+        elif isinstance(node, ast.ImportFrom):
+            if node.module and (
+                node.module == "subprocess" or node.module.startswith("subprocess.")
+            ):
+                violations.append((filename, node.lineno, node.module))
+        elif isinstance(node, ast.Attribute):
+            if node.attr in ("create_subprocess_exec", "create_subprocess_shell"):
+                violations.append((filename, node.lineno, f"asyncio.{node.attr}"))
+            elif (
+                node.attr == "subprocess"
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "asyncio"
+            ):
+                violations.append((filename, node.lineno, "asyncio.subprocess"))
+    return violations
+
+
+def _is_allowed_method_override(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Return True if a method definition is a property setter/deleter or typing overload."""
+    for dec in node.decorator_list:
+        if isinstance(dec, ast.Name) and dec.id == "overload":
+            return True
+        if isinstance(dec, ast.Attribute):
+            if dec.attr == "overload":
+                return True
+            if (
+                isinstance(dec.value, ast.Name)
+                and dec.value.id == node.name
+                and dec.attr in ("setter", "deleter")
+            ):
+                return True
+    return False
+
+
+def _find_duplicate_class_methods(
+    tree: ast.AST, filename: str = "<string>"
+) -> List[Tuple[str, int, str]]:
+    """Return violations where a class body defines duplicate shadowed methods."""
+    violations: List[Tuple[str, int, str]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        seen: set[str] = set()
+        for stmt in node.body:
+            if not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if _is_allowed_method_override(stmt):
+                continue
+            if stmt.name in seen:
+                violations.append((filename, stmt.lineno, f"{node.name}.{stmt.name}"))
+            else:
+                seen.add(stmt.name)
+    return violations
+
+
+def _is_main_guard(node: ast.If) -> bool:
+    """Return True if an If node is `if __name__ == '__main__':`."""
+    test = node.test
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1 or len(test.comparators) != 1:
+        return False
+    if not isinstance(test.ops[0], ast.Eq):
+        return False
+    left, right = test.left, test.comparators[0]
+    return (
+        isinstance(left, ast.Name)
+        and left.id == "__name__"
+        and isinstance(right, ast.Constant)
+        and right.value == "__main__"
+    ) or (
+        isinstance(right, ast.Name)
+        and right.id == "__name__"
+        and isinstance(left, ast.Constant)
+        and left.value == "__main__"
+    )
+
+
+def _find_top_level_calls(
+    tree: ast.Module, func_name: str, filename: str = "<string>"
+) -> List[Tuple[str, int, str]]:
+    """Return calls to `func_name` executed at module import time (outside defs and __main__)."""
+    violations: List[Tuple[str, int, str]] = []
+
+    def _scan_expr_or_stmt(node: ast.AST) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            return
+        if isinstance(node, ast.If) and _is_main_guard(node):
+            return
+        if isinstance(node, ast.Call):
+            if (isinstance(node.func, ast.Name) and node.func.id == func_name) or (
+                isinstance(node.func, ast.Attribute) and node.func.attr == func_name
+            ):
+                violations.append((filename, node.lineno, f"{func_name}()"))
+        for child in ast.iter_child_nodes(node):
+            _scan_expr_or_stmt(child)
+
+    for stmt in tree.body:
+        _scan_expr_or_stmt(stmt)
+    return violations
+
+
+def _find_module_imports(
+    tree: ast.AST, target_module: str, filename: str = "<string>"
+) -> List[Tuple[str, int, str]]:
+    """Return imports of `target_module` (including relative imports of its leaf name)."""
+    leaf = target_module.rsplit(".", 1)[-1]
+    violations: List[Tuple[str, int, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == target_module or alias.name.startswith(f"{target_module}."):
+                    violations.append((filename, node.lineno, alias.name))
+        elif isinstance(node, ast.ImportFrom):
+            if node.module and (
+                node.module == target_module
+                or node.module.startswith(f"{target_module}.")
+                or (node.level > 0 and node.module == leaf)
+            ):
+                violations.append((filename, node.lineno, node.module))
+    return violations
+
+
 def test_ui_layer_never_imports_raw_sql_drivers():
     """Rule: Presentation layer (cyguide/ui and cyguide/cli) must never import raw SQL libraries directly."""
-    banned_modules = {"sqlite3", "aiosqlite"}
     violations: List[Tuple[str, int, str]] = []
 
     presentation_files = _get_python_files(CYGUIDE_DIR / "ui") + _get_python_files(
         CYGUIDE_DIR / "cli"
     )
     for py_file in presentation_files:
-        tree = _parse_ast(py_file)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name in banned_modules:
-                        violations.append((py_file.name, node.lineno, alias.name))
-            elif isinstance(node, ast.ImportFrom):
-                if node.module and any(
-                    node.module == b or node.module.startswith(f"{b}.") for b in banned_modules
-                ):
-                    violations.append((py_file.name, node.lineno, node.module))
+        violations.extend(_find_raw_sql_driver_imports(_parse_ast(py_file), py_file.name))
 
     assert not violations, f"Presentation layer directly imported raw SQL driver: {violations}"
 
@@ -225,26 +364,7 @@ def test_ui_layer_never_imports_subprocess():
     )
 
     for py_file in presentation_files:
-        tree = _parse_ast(py_file)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name == "subprocess" or alias.name.startswith("subprocess."):
-                        violations.append((py_file.name, node.lineno, alias.name))
-            elif isinstance(node, ast.ImportFrom):
-                if node.module and (
-                    node.module == "subprocess" or node.module.startswith("subprocess.")
-                ):
-                    violations.append((py_file.name, node.lineno, node.module))
-            elif isinstance(node, ast.Attribute):
-                if node.attr in ("create_subprocess_exec", "create_subprocess_shell"):
-                    violations.append((py_file.name, node.lineno, f"asyncio.{node.attr}"))
-                elif (
-                    node.attr == "subprocess"
-                    and isinstance(node.value, ast.Name)
-                    and node.value.id == "asyncio"
-                ):
-                    violations.append((py_file.name, node.lineno, "asyncio.subprocess"))
+        violations.extend(_find_subprocess_usage(_parse_ast(py_file), py_file.name))
 
     assert not violations, (
         f"Presentation layer directly imported or spawned subprocess: {violations}"
@@ -625,3 +745,130 @@ def test_ether_bridge_never_imports_ui_or_cli():
                     violations.append((py_file.name, node.lineno, node.module))
 
     assert not violations, f"Ether coordination bridge inverted layer DAG: {violations}"
+
+
+def test_no_duplicate_shadowed_methods_in_classes():
+    """Rule (Phase 1.5): No class body in cyguide/ may define duplicate shadowed methods."""
+    violations: List[Tuple[str, int, str]] = []
+    for py_file in _get_python_files(CYGUIDE_DIR):
+        violations.extend(_find_duplicate_class_methods(_parse_ast(py_file), py_file.name))
+
+    assert not violations, f"Found duplicate shadowed methods in class bodies: {violations}"
+
+
+def test_duplicate_class_methods_rule_synthetic():
+    """Synthetic proof: duplicate methods are caught while @property/@setter/@overload are allowed."""
+    bad_source = """
+class Broken:
+    def _resolve_tool_context(self):
+        return 1
+
+    def _resolve_tool_context(self):
+        return 2
+"""
+    assert _find_duplicate_class_methods(ast.parse(bad_source), "bad.py") == [
+        ("bad.py", 6, "Broken._resolve_tool_context")
+    ]
+
+    good_source = """
+from typing import overload
+import typing
+
+class Valid:
+    @property
+    def value(self) -> int:
+        return 1
+
+    @value.setter
+    def value(self, v: int) -> None:
+        pass
+
+    @value.deleter
+    def value(self) -> None:
+        pass
+
+    @overload
+    def parse(self, raw: int) -> int: ...
+
+    @typing.overload
+    def parse(self, raw: str) -> str: ...
+
+    def parse(self, raw):
+        return raw
+"""
+    assert _find_duplicate_class_methods(ast.parse(good_source), "good.py") == []
+
+
+def test_pedagogy_never_imports_raw_sql_drivers():
+    """Rule (Phase 1.5): cyguide/pedagogy/ must never import raw SQLite drivers (sqlite3, aiosqlite)."""
+    violations: List[Tuple[str, int, str]] = []
+    for py_file in _get_python_files(CYGUIDE_DIR / "pedagogy"):
+        violations.extend(_find_raw_sql_driver_imports(_parse_ast(py_file), py_file.name))
+
+    assert not violations, (
+        f"Pedagogy layer directly imported raw SQLite driver (persistence belongs in checkpoints.py): {violations}"
+    )
+
+
+def test_raw_sql_driver_rule_synthetic():
+    """Synthetic proof: sqlite3 and aiosqlite imports are caught; coordination seams are allowed."""
+    bad_source = "import sqlite3\nimport aiosqlite\nfrom sqlite3 import connect\n"
+    violations = _find_raw_sql_driver_imports(ast.parse(bad_source), "bad.py")
+    assert len(violations) == 3
+
+    good_source = "from cyguide.coordination.checkpoints import save_checkpoint\n"
+    assert _find_raw_sql_driver_imports(ast.parse(good_source), "good.py") == []
+
+
+def test_textual_compat_not_called_at_import_time_and_scrollbar_pure():
+    """Rule (Phase 1.5): compat.py has no import-time setup_textual_compat() call; scrollbar.py is pure."""
+    compat_file = CYGUIDE_DIR / "ui" / "compat.py"
+    compat_tree = _parse_ast(compat_file)
+    assert isinstance(compat_tree, ast.Module)
+    compat_calls = _find_top_level_calls(compat_tree, "setup_textual_compat", compat_file.name)
+    assert not compat_calls, (
+        f"compat.py must not execute setup_textual_compat() at import time: {compat_calls}"
+    )
+
+    scrollbar_file = CYGUIDE_DIR / "ui" / "widgets" / "scrollbar.py"
+    scrollbar_imports = _find_module_imports(
+        _parse_ast(scrollbar_file), "cyguide.ui.compat", scrollbar_file.name
+    )
+    assert not scrollbar_imports, (
+        f"scrollbar.py must remain pure and never import cyguide.ui.compat: {scrollbar_imports}"
+    )
+
+
+def test_textual_compat_top_level_call_rule_synthetic():
+    """Synthetic proof: top-level setup_textual_compat() is caught; def/__main__ calls are allowed."""
+    bad_tree = ast.parse("def setup_textual_compat():\n    pass\n\nsetup_textual_compat()\n")
+    assert _find_top_level_calls(bad_tree, "setup_textual_compat", "bad.py") == [
+        ("bad.py", 4, "setup_textual_compat()")
+    ]
+
+    good_tree = ast.parse(
+        'def setup_textual_compat():\n    pass\n\ndef main():\n    setup_textual_compat()\n\nif __name__ == "__main__":\n    setup_textual_compat()\n'
+    )
+    assert _find_top_level_calls(good_tree, "setup_textual_compat", "good.py") == []
+
+
+def test_app_and_ui_never_import_subprocess():
+    """Rule (Phase 1.5): cyguide/app.py and cyguide/ui/ must never import subprocess."""
+    targets = [CYGUIDE_DIR / "app.py"] + _get_python_files(CYGUIDE_DIR / "ui")
+    violations: List[Tuple[str, int, str]] = []
+    for py_file in targets:
+        violations.extend(_find_subprocess_usage(_parse_ast(py_file), py_file.name))
+
+    assert not violations, (
+        f"App or UI imported subprocess (shell probing belongs in runtime.py): {violations}"
+    )
+
+
+def test_subprocess_import_rule_synthetic():
+    """Synthetic proof: subprocess imports are caught; runtime coordination imports are allowed."""
+    bad_source = "import subprocess\nfrom subprocess import run\n"
+    violations = _find_subprocess_usage(ast.parse(bad_source), "bad.py")
+    assert len(violations) == 2
+
+    good_source = "from cyguide.coordination.runtime import probe_shell_env\n"
+    assert _find_subprocess_usage(ast.parse(good_source), "good.py") == []

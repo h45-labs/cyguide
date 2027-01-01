@@ -51,8 +51,20 @@ assert metadata.version("ether-core") == "0.1.5"
 assert hasattr(ether.Ether, "recover_action_evidence")
 assert find_spec("cyguide.engine") is None and find_spec("cyguide.schemas") is None
 installed = metadata.files("cyguide")
+installed_paths = {path.as_posix() for path in installed}
 assert not any(path.parts[0] in {"content", "tests", "examples"} for path in installed)
 assert not any(path.name in {"atlas.json", "birch.json"} for path in installed)
+assert "cyguide/ui/style.css" not in installed_paths
+assert "cyguide/ui/screens/learner_home.py" not in installed_paths
+
+requires = metadata.requires("cyguide") or []
+assert not any(req.strip().lower().startswith("pyperclip") for req in requires), (
+    f"Unexpected pyperclip dependency in cyguide metadata: {requires}"
+)
+
+styles_dir = resources.files("cyguide").joinpath("ui", "styles")
+stylesheets = sorted(item.name for item in styles_dir.iterdir() if item.name.endswith(".tcss"))
+assert len(stylesheets) == 9, f"Expected 9 TCSS stylesheets in wheel, found {stylesheets}"
 
 recipes_dir = resources.files("cyguide").joinpath("content", "recipes")
 recipes = sorted(item.name for item in recipes_dir.iterdir() if item.name.endswith(".toml"))

@@ -49,7 +49,9 @@ ruff format --check .
 ./scripts/verify.sh
 ```
 
-`./scripts/verify.sh` runs `pytest -m tier0 -q`, the full `pytest` suite, `scripts/generate_schema_registry.py --check`, `ruff check .`, `ruff format --check .`, `pip-audit`, and `python3 -m cyguide doctor --json`.
+`./scripts/verify.sh` runs `pytest -m tier0 -q`, the full `pytest` suite (including unmarked tests), `python3 -m pip check`, `scripts/generate_schema_registry.py --check`, `ruff check .`, `ruff format --check .`, `pip-audit` (non-blocking warning for unpublished `ether-core==0.1.5`), and `python3 -m cyguide doctor --json`.
+
+CI runs on Blacksmith Ubuntu runners (`.github/workflows/ci.yml`) across Python 3.11 and 3.12, executing Ruff lint/format, `pip-audit`, schema registry verification, wheel packaging (`python -I scripts/verify_wheel.py`), `./scripts/verify.sh`, `cyg doctor --json`, and performance benchmark checks.
 
 Use [the wheel checks](../developer/ROADMAP.md#integration-and-rollback) (`python -I scripts/verify_wheel.py`) for dependency or packaging changes. The headless workflows in [`test_tui_workflow_proof.py`](../../tests/integration/test_tui_workflow_proof.py) exercise startup and navigation. Keep synthetic fixtures independent of installed binaries and optional learning metadata.
 
