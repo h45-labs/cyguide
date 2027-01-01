@@ -10,7 +10,7 @@ from textual.widgets import ListView, Switch
 from cyguide.app import CyGuideApp
 from cyguide.ui.dialogs import ShortcutsDialog
 from cyguide.ui.screens.config_modal import ConfigModal
-from cyguide.ui.screens.learner_home import HomeScreen
+from cyguide.ui.screens.home import HomeScreen
 from cyguide.ui.screens.tool_health_modal import ToolHealthModal
 
 pytestmark = pytest.mark.asyncio

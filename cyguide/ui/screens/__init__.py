@@ -2,6 +2,7 @@
 
 __all__ = [
     "DashboardScreen",
+    "HomeScreen",
     "LearningModeScreen",
     "PowerModeScreen",
     "ToolBrowserScreen",
@@ -18,7 +19,8 @@ __all__ = [
 ]
 
 _SCREEN_MAP = {
-    "DashboardScreen": ("cyguide.ui.screens.home", "DashboardScreen"),
+    "DashboardScreen": ("cyguide.ui.screens.dashboard", "DashboardScreen"),
+    "HomeScreen": ("cyguide.ui.screens.home", "HomeScreen"),
     "LearningModeScreen": ("cyguide.ui.screens.learning", "LearningModeScreen"),
     "PowerModeScreen": ("cyguide.ui.screens.power", "PowerModeScreen"),
     "ToolBrowserScreen": ("cyguide.ui.screens.tool_browser", "ToolBrowserScreen"),

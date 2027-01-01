@@ -87,7 +87,7 @@ from unittest.mock import MagicMock, PropertyMock, patch
 from ether.registry.registry import ToolRegistry
 
 from cyguide.app import CyGuideApp, ToolHealthChanged
-from cyguide.ui.screens.home import DashboardScreen
+from cyguide.ui.screens.dashboard import DashboardScreen
 
 
 def test_app_check_and_update_tool_health_broadcasting():

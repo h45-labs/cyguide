@@ -119,7 +119,7 @@ async def test_confirmation_dialog_keyboard_navigation():
     from textual.app import App
     from textual.widgets import Label
 
-    from cyguide.ui.screens.home import ConfirmationDialog
+    from cyguide.ui.screens.dashboard import ConfirmationDialog
 
     class DummyApp(App):
         def compose(self):

@@ -522,7 +522,7 @@ async def test_practice_dashboard_applies_responsive_width_before_first_async_re
     tmp_path, monkeypatch
 ):
     from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.home import DashboardScreen
+    from cyguide.ui.screens.dashboard import DashboardScreen
 
     observed_before_async: list[tuple[int, frozenset[str]]] = []
     orig_refresh = DashboardScreen.refresh_workspaces
@@ -570,8 +570,8 @@ async def test_practice_dashboard_minimum_size_and_recovery(tmp_path):
     from textual.widgets import Label
 
     from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.home import DashboardScreen
-    from cyguide.ui.screens.learner_home import HomeScreen
+    from cyguide.ui.screens.dashboard import DashboardScreen
+    from cyguide.ui.screens.home import HomeScreen
 
     app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
     async with app.run_test(size=(40, 16)) as pilot:
@@ -623,7 +623,7 @@ async def test_practice_empty_state_wraps_without_clipping(tmp_path):
     from textual.widgets import Label, Static
 
     from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.home import DashboardScreen
+    from cyguide.ui.screens.dashboard import DashboardScreen
 
     app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
     async with app.run_test(size=(80, 24)) as pilot:

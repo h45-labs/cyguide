@@ -277,7 +277,7 @@ from cyguide.paths import (
 
 
 def _load_dashboard() -> Any:
-    from cyguide.ui.screens.home import DashboardScreen
+    from cyguide.ui.screens.dashboard import DashboardScreen
 
     return DashboardScreen()
 
@@ -307,7 +307,7 @@ def _load_config_modal() -> Any:
 
 
 def _load_home() -> Any:
-    from cyguide.ui.screens.learner_home import HomeScreen
+    from cyguide.ui.screens.home import HomeScreen
 
     return HomeScreen()
 

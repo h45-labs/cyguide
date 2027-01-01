@@ -12,7 +12,7 @@ from cyguide.app import (
     DEFAULT_TOOL_HEALTH_INTERVAL,
     CyGuideApp,
 )
-from cyguide.ui.screens.home import DEFAULT_LIVE_POLL_INTERVAL, DashboardScreen
+from cyguide.ui.screens.dashboard import DEFAULT_LIVE_POLL_INTERVAL, DashboardScreen
 
 pytestmark = pytest.mark.fast
 

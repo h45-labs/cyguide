@@ -262,7 +262,7 @@ Learning Mode operates as a unified investigation across multiple security tools
 Press `Ctrl+P` from anywhere in CyGuide to open the Command Palette.
 
 <p align="center">
-  <img src="../../assets/command_pallete.png" alt="CyGuide Command Palette" width="100%">
+  <img src="../../assets/command_palette.png" alt="CyGuide Command Palette" width="100%">
 </p>
 
 ### Configuration Modal (`S` on Home or `Ctrl+P` → `Config`)

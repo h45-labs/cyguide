@@ -38,9 +38,14 @@ reports/
 
 # Benchmark temporary previews and historical runs
 docs/benchmarks/*.html
-!docs/benchmarks/preview.html
 docs/benchmarks/*.json
 docs/benchmarks/.history/
+
+# Local scratch and generated artifacts
+output/
+tmp/
+.scratch/
+scratchpad.md
 
 # Environment configurations and secrets
 .env

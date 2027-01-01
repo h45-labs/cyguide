@@ -18,7 +18,7 @@ CyGuide teaches cybersecurity through guided tool use and independent practice i
 | Understand which changes belong in Ether | [Architecture](developer/ARCHITECTURE.md) |
 | Work with local sessions, settings and checkpoints | [Storage](developer/DATABASE.md) |
 | Interpret structured findings | [Generated Ether schema registry](developer/SCHEMA_REGISTRY.md) |
-| Reproduce performance measurements | [Benchmark report](benchmarks/README.md) · [Standalone dashboard](benchmarks/preview.html) |
+| Reproduce performance measurements | [Benchmark report](benchmarks/README.md) |
 | Develop, test and submit a change | [Contributor guide](user/CONTRIBUTING.md) · [Security policy](../.github/SECURITY.md) |
 
 ## Development priorities

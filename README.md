@@ -78,7 +78,7 @@ Use the command palette to inspect tool availability and configure the applicati
   <img src="assets/tool_health.png" alt="CyGuide Tool Health Diagnostics" width="100%">
 </p>
 <p align="center">
-  <img src="assets/command_pallete.png" alt="CyGuide Command Palette" width="100%">
+  <img src="assets/command_palette.png" alt="CyGuide Command Palette" width="100%">
 </p>
 
 ### 5. Command line
