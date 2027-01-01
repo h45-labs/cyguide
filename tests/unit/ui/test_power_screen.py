@@ -350,10 +350,14 @@ async def test_power_mode_scratchpad_debounced_save_and_rapid_toggle_protection(
         screen._save_scratchpad(immediate=True)
         assert app.preferences.write_scratchpad.call_count == 0
 
-        # 2. After proper load, immediate save of non-empty user text succeeds
+        # 2. After proper load, immediate save of non-empty user text succeeds (async off UI thread)
         screen._scratchpad_loaded = True
         text_area.text = "# Critical Investigation Notes\nUpdated finding."
         screen._save_scratchpad(immediate=True)
+        for _ in range(10):
+            await pilot.pause(0.02)
+            if app.preferences.write_scratchpad.call_count >= 1:
+                break
         assert app.preferences.write_scratchpad.call_count == 1
         app.preferences.write_scratchpad.assert_called_with(
             "# Critical Investigation Notes\nUpdated finding."

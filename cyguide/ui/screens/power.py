@@ -33,14 +33,20 @@ from cyguide.coordination.power_facade import send_desktop_notification
 from cyguide.coordination.session import display_command
 from cyguide.paths import get_default_exports_dir, get_default_reports_dir
 from cyguide.ui.widgets.controls import InlineRename
+from cyguide.ui.widgets.panes import (
+    ResponsivePaneSlot,
+    apply_two_pane_responsive_layout,
+    can_reach_widget,
+    ensure_visible_focus,
+)
 from cyguide.ui.widgets.power import CommandPalette, EntityBrowser, JobQueue
 from cyguide.ui.widgets.resizer import (
     DEFAULT_MIN_CENTER_WIDTH,
     SIDEBAR_BINDINGS,
     PaneSpec,
     ResizeHandle,
-    resolve_two_pane_layout,
 )
+from cyguide.ui.widgets.scratchpad import ScratchpadController, ScratchpadPane
 
 
 class PowerModeScreen(Screen):
@@ -128,9 +134,11 @@ class PowerModeScreen(Screen):
         # Maps tab_id (str) -> job_id (str)
         self.tab_to_job: Dict[str, str] = {}
         self._scratchpad_file: Optional[str] = None
-        self._scratchpad_loading: bool = False
-        self._scratchpad_loaded: bool = False
-        self._last_scratchpad_toggle_time: float = 0.0
+        self._scratchpad = ScratchpadController(
+            get_notes=self._fetch_scratchpad_notes,
+            save_notes=self._persist_scratchpad_notes,
+            dispatch_save=self._async_save_scratchpad,
+        )
         self.show_global_graph: bool = False
         self._active_subscriptions: Dict[UUID, Callable] = {}
         self._live_update_task: Optional[asyncio.Task] = None
@@ -142,6 +150,22 @@ class PowerModeScreen(Screen):
         self._scratchpad_user_visible: bool = False
         self._responsive_priority: str = "primary"
         self._last_reachable_focus_id: Optional[str] = None
+
+    @property
+    def _scratchpad_loading(self) -> bool:
+        return self._scratchpad.loading
+
+    @_scratchpad_loading.setter
+    def _scratchpad_loading(self, value: bool) -> None:
+        self._scratchpad.loading = value
+
+    @property
+    def _scratchpad_loaded(self) -> bool:
+        return self._scratchpad.loaded
+
+    @_scratchpad_loaded.setter
+    def _scratchpad_loaded(self, value: bool) -> None:
+        self._scratchpad.loaded = value
 
     @property
     def scratchpad_file(self) -> str:
@@ -194,15 +218,14 @@ class PowerModeScreen(Screen):
             )
 
             # Scratchpad pane (docked side pane)
-            with Vertical(id="scratchpad_pane", classes="hidden"):
-                with Horizontal(classes="pane_header"):
-                    yield Label("◆ SCRATCHPAD", id="scratchpad_label", classes="pane_title")
-                yield TextArea(
-                    id="scratchpad_textarea",
-                    show_line_numbers=True,
-                    language="markdown",
-                    theme="cyguide",
-                )
+            yield ScratchpadPane(
+                id="scratchpad_pane",
+                classes="hidden",
+                show_header=True,
+                title="◆ SCRATCHPAD",
+                label_id="scratchpad_label",
+                textarea_id="scratchpad_textarea",
+            )
 
         yield Static(
             "Terminal window too small (minimum 75x15).\nResize the terminal or press Esc to return to Practice.",
@@ -210,139 +233,84 @@ class PowerModeScreen(Screen):
             classes="hidden",
         )
 
+    _FOCUS_FALLBACK_SELECTORS = (
+        "#command_input",
+        "#scratchpad_textarea",
+        "#entity_search_input",
+        "#power_job_list",
+        "#entity_browser",
+    )
+
     @staticmethod
     def _can_reach(widget: Widget | None) -> bool:
-        return bool(
-            widget is not None
-            and widget.is_mounted
-            and widget.focusable
-            and all(
-                node.display and not node.has_class("hidden") and not node.has_class("collapsed")
-                for node in widget.ancestors_with_self
-            )
-        )
+        return can_reach_widget(widget)
 
     def _ensure_visible_focus(self) -> None:
         """Preserve reachable focus across resizes; recover only when focus is lost or hidden."""
-        if not self.is_mounted:
-            return
-        if self._can_reach(self.focused):
-            if self.focused and self.focused.id:
-                self._last_reachable_focus_id = self.focused.id
-            return
-        try:
-            container = self.query_one("#screen_container")
-            if not container.display or container.has_class("hidden"):
-                self.set_focus(None)
-                return
-        except Exception:
-            return
-
-        candidates: List[str] = []
-        if self._last_reachable_focus_id:
-            candidates.append(f"#{self._last_reachable_focus_id}")
-        candidates.extend(
-            [
-                "#command_input",
-                "#scratchpad_textarea",
-                "#entity_search_input",
-                "#power_job_list",
-                "#entity_browser",
-            ]
+        self._last_reachable_focus_id = ensure_visible_focus(
+            self,
+            container_selector="#screen_container",
+            fallback_selectors=self._FOCUS_FALLBACK_SELECTORS,
+            last_focus_id=self._last_reachable_focus_id,
         )
-        for selector in candidates:
-            try:
-                candidate = self.query_one(selector)
-            except Exception:
-                continue
-            if self._can_reach(candidate):
-                candidate.focus()
-                if candidate.id:
-                    self._last_reachable_focus_id = candidate.id
-                return
 
     def _apply_responsive_pane_layout(
         self, screen_width: int | None = None, screen_height: int | None = None
     ) -> None:
         """Apply shared two-pane responsive layout preserving >=40-col center workbench."""
-        try:
-            width = (
-                int(screen_width)
-                if screen_width is not None
-                else (self.size.width or self.app.size.width)
-            )
-            height = (
-                int(screen_height)
-                if screen_height is not None
-                else (self.size.height or self.app.size.height)
-            )
-        except Exception:
-            return
-        if width <= 0 or height <= 0:
-            return
-
-        is_too_small = width < 75 or height < 15
-        try:
-            container = self.query_one("#screen_container")
-            warning = self.query_one("#size_warning")
-        except Exception:
-            return
-
-        container.set_class(is_too_small, "hidden")
-        container.display = not is_too_small
-        warning.set_class(not is_too_small, "hidden")
-        warning.display = is_too_small
-
-        if is_too_small:
-            self._ensure_visible_focus()
-            return
-
-        decision = resolve_two_pane_layout(
-            width,
-            primary=PaneSpec(
-                preferred_width=self._preferred_sidebar_width,
-                min_width=20,
-                max_width=70,
-                user_visible=self._sidebar_user_visible,
-                resizer_width=1,
+        result = apply_two_pane_responsive_layout(
+            self,
+            screen_width=screen_width,
+            screen_height=screen_height,
+            min_screen_width=75,
+            min_screen_height=15,
+            container_selector="#screen_container",
+            warning_selector="#size_warning",
+            primary=ResponsivePaneSlot(
+                pane_id="power_sidebar",
+                handle_id="sidebar_resizer",
+                hidden_class="collapsed",
+                spec=PaneSpec(
+                    preferred_width=self._preferred_sidebar_width,
+                    min_width=20,
+                    max_width=70,
+                    user_visible=self._sidebar_user_visible,
+                    resizer_width=1,
+                ),
             ),
-            secondary=PaneSpec(
-                preferred_width=self._preferred_scratchpad_width,
-                min_width=20,
-                max_width=70,
-                user_visible=self._scratchpad_user_visible,
-                resizer_width=1,
+            secondary=ResponsivePaneSlot(
+                pane_id="scratchpad_pane",
+                handle_id="scratchpad_resizer",
+                hidden_class="hidden",
+                spec=PaneSpec(
+                    preferred_width=self._preferred_scratchpad_width,
+                    min_width=20,
+                    max_width=70,
+                    user_visible=self._scratchpad_user_visible,
+                    resizer_width=1,
+                ),
             ),
             min_center_width=DEFAULT_MIN_CENTER_WIDTH,
             priority=self._responsive_priority,
+            fallback_focus_selectors=self._FOCUS_FALLBACK_SELECTORS,
+            last_focus_id=self._last_reachable_focus_id,
         )
-
-        for pane_id, handle_id, hidden_class, layout in (
-            ("power_sidebar", "sidebar_resizer", "collapsed", decision.primary),
-            ("scratchpad_pane", "scratchpad_resizer", "hidden", decision.secondary),
+        if result is None:
+            return
+        self._last_reachable_focus_id = result.focused_id
+        if result.too_small:
+            return
+        if (
+            result.decision
+            and result.decision.primary.visible
+            and result.decision.secondary.visible
         ):
-            try:
-                pane = self.query_one(f"#{pane_id}")
-                handle = self.query_one(f"#{handle_id}")
-            except Exception:
-                continue
-            pane.set_class(not layout.visible, hidden_class)
-            pane.display = layout.visible
-            handle.set_class(not layout.visible, "hidden")
-            handle.display = layout.visible
-            if layout.visible:
-                pane.styles.width = layout.width
-
-        if decision.primary.visible and decision.secondary.visible:
             self._responsive_priority = "primary"
-
         try:
             palette = self.query_one("#command_palette", CommandPalette)
             palette.scroll_to(y=0, animate=False)
         except Exception:
             pass
-
-        self._ensure_visible_focus()
 
     async def on_resize(self, event: events.Resize) -> None:
         if self._scratchpad_user_visible and self._is_scratchpad_focused():
@@ -1401,25 +1369,24 @@ class PowerModeScreen(Screen):
             return pref.read_scratchpad()
         return PreferencesStore(scratchpad_path=self.scratchpad_file).read_scratchpad()
 
-    @work(exclusive=True, group="scratchpad_load")
-    async def _async_load_scratchpad(self) -> None:
-        self._scratchpad_loading = True
-        try:
-            content = ""
-            if self.active_session_id and hasattr(self.app, "workspaces"):
-                try:
-                    content = await self.app.workspaces.get_session_notes(self.active_session_id)
-                except Exception:
-                    pass
-            if not content:
-                content = await asyncio.to_thread(self._read_scratchpad_from_disk)
+    async def _fetch_scratchpad_notes(self) -> str:
+        content = ""
+        if self.active_session_id and hasattr(self.app, "workspaces"):
             try:
-                self.query_one("#scratchpad_textarea", TextArea).load_text(content or "")
-                self._scratchpad_loaded = True
+                content = await self.app.workspaces.get_session_notes(self.active_session_id)
             except Exception:
                 pass
-        finally:
-            self._scratchpad_loading = False
+        if not content:
+            content = await asyncio.to_thread(self._read_scratchpad_from_disk)
+        return content
+
+    @work(exclusive=True, group="scratchpad_load")
+    async def _async_load_scratchpad(self) -> None:
+        try:
+            textarea = self.query_one("#scratchpad_textarea", TextArea)
+        except Exception:
+            return
+        await self._scratchpad.load_into(textarea)
 
     def _load_scratchpad(self) -> None:
         self._async_load_scratchpad()
@@ -1431,8 +1398,7 @@ class PowerModeScreen(Screen):
         else:
             PreferencesStore(scratchpad_path=self.scratchpad_file).write_scratchpad(content)
 
-    @work(exclusive=True, group="scratchpad_save")
-    async def _async_save_scratchpad(self, content: str) -> None:
+    async def _persist_scratchpad_notes(self, content: str) -> None:
         if self.active_session_id and hasattr(self.app, "workspaces"):
             try:
                 await self.app.workspaces.save_session_notes(self.active_session_id, content)
@@ -1440,41 +1406,16 @@ class PowerModeScreen(Screen):
                 pass
         await asyncio.to_thread(self._write_scratchpad_to_disk, content)
 
-    def _save_scratchpad(self, immediate: bool = False) -> None:
-        # Load-in-flight safety gate: never save if a disk load is actively reading
-        if getattr(self, "_scratchpad_loading", False):
-            return
+    @work(exclusive=True, group="scratchpad_save")
+    async def _async_save_scratchpad(self, content: str) -> None:
+        await self._persist_scratchpad_notes(content)
 
+    def _save_scratchpad(self, immediate: bool = False) -> None:
         try:
             content = self.query_one("#scratchpad_textarea", TextArea).text
         except Exception:
             return
-
-        # Uninitialized buffer safety gate: never wipe disk with empty content if never loaded
-        if not getattr(self, "_scratchpad_loaded", False) and not content.strip():
-            return
-
-        timer = getattr(self, "_scratchpad_debounce_timer", None)
-        if timer is not None:
-            timer.cancel()
-            self._scratchpad_debounce_timer = None
-
-        if immediate:
-            # Immediate write without timer (e.g. toggling pane or exiting)
-            self._write_scratchpad_to_disk(content)
-            if self.active_session_id and hasattr(self.app, "workspaces"):
-                try:
-                    asyncio.create_task(
-                        self.app.workspaces.save_session_notes(self.active_session_id, content)
-                    )
-                except Exception:
-                    pass
-        else:
-            # Debounce rapid typing by 300ms and execute write off the UI thread
-            loop = asyncio.get_event_loop()
-            self._scratchpad_debounce_timer = loop.call_later(
-                0.3, lambda: self._async_save_scratchpad(content)
-            )
+        self._scratchpad.schedule_save(content, immediate=immediate)
 
     def action_focus_search(self) -> None:
         try:
@@ -1694,19 +1635,12 @@ class PowerModeScreen(Screen):
         await self.refresh_ui()
 
     def action_toggle_scratchpad(self) -> None:
-        try:
-            loop = asyncio.get_event_loop()
-            now = loop.time()
-        except RuntimeError:
-            now = 0.0
-        last_toggle = getattr(self, "_last_scratchpad_toggle_time", 0.0)
-        if now > 0 and (now - last_toggle) < 0.2:
+        if not self._scratchpad.can_toggle():
             return
-        self._last_scratchpad_toggle_time = now
 
         pane = self.query_one("#scratchpad_pane")
         if pane.has_class("hidden") or not pane.display:
-            if not getattr(self, "_scratchpad_loaded", False):
+            if not self._scratchpad.loaded:
                 self._load_scratchpad()
             self._scratchpad_user_visible = True
             self._responsive_priority = "secondary"
@@ -1734,10 +1668,7 @@ class PowerModeScreen(Screen):
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         if event.text_area.id == "scratchpad_textarea":
-            if getattr(self, "_scratchpad_loading", False):
-                return
-            self._scratchpad_loaded = True
-            self._save_scratchpad(immediate=False)
+            self._scratchpad.handle_text_changed(event.text_area)
 
     @work(exclusive=True, group="export_session")
     async def action_export_session(self) -> None:

@@ -216,3 +216,181 @@ def test_shortcut_hints_are_clear():
     assert "toggle_sidebar" in binding_actions
     assert "toggle_copilot" in binding_actions
     assert "focus_tutor" in binding_actions
+
+
+@pytest.mark.asyncio
+async def test_can_reach_widget_and_ensure_visible_focus():
+    """Verify shared reachability and focus recovery across hidden/collapsed panes."""
+    from textual.app import ComposeResult
+    from textual.containers import Horizontal, Vertical
+    from textual.widgets import Input, Static
+
+    from cyguide.ui.widgets.panes import can_reach_widget, ensure_visible_focus
+
+    class FocusHostApp(App[None]):
+        def compose(self) -> ComposeResult:
+            with Horizontal(id="main_container"):
+                with Vertical(id="left_pane"):
+                    yield Input(id="left_input")
+                with Vertical(id="center_pane"):
+                    yield Input(id="center_input")
+                with Vertical(id="right_pane"):
+                    yield Input(id="right_input")
+            yield Static("Too small", id="too_small_warning")
+
+    app = FocusHostApp()
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        left_pane = app.query_one("#left_pane")
+        left_input = app.query_one("#left_input", Input)
+        center_input = app.query_one("#center_input", Input)
+        right_pane = app.query_one("#right_pane")
+        right_input = app.query_one("#right_input", Input)
+        container = app.query_one("#main_container")
+
+        assert can_reach_widget(None) is False
+        assert can_reach_widget(Input(id="unmounted")) is False
+        assert can_reach_widget(left_input) is True
+
+        right_input.focus()
+        await pilot.pause()
+        focused_id = ensure_visible_focus(
+            app.screen,
+            container_selector="#main_container",
+            fallback_selectors=("#center_input", "#left_input"),
+        )
+        assert focused_id == "right_input"
+        assert app.focused is right_input
+
+        # Collapsing right pane recovers focus to last_focus_id when reachable
+        right_pane.add_class("hidden")
+        right_pane.display = False
+        assert can_reach_widget(right_input) is False
+        focused_id = ensure_visible_focus(
+            app.screen,
+            container_selector="#main_container",
+            fallback_selectors=("#center_input", "#left_input"),
+            last_focus_id="left_input",
+        )
+        await pilot.pause()
+        assert focused_id == "left_input"
+        assert app.focused is left_input
+
+        # Collapsing left pane via class alone also blocks reachability & falls back to center
+        left_pane.add_class("collapsed")
+        assert can_reach_widget(left_input) is False
+        focused_id = ensure_visible_focus(
+            app.screen,
+            container_selector="#main_container",
+            fallback_selectors=("#center_input", "#left_input"),
+            last_focus_id="left_input",
+        )
+        await pilot.pause()
+        assert focused_id == "center_input"
+        assert app.focused is center_input
+
+        # Hiding container clears focus
+        container.display = False
+        ensure_visible_focus(
+            app.screen,
+            container_selector="#main_container",
+            fallback_selectors=("#center_input",),
+        )
+        await pilot.pause()
+        assert app.focused is None
+
+
+@pytest.mark.asyncio
+async def test_apply_two_pane_responsive_layout_breakpoints():
+    """Verify shared two-pane layout helper enforces breakpoints, widths, and focus recovery."""
+    from textual.app import ComposeResult
+    from textual.containers import Horizontal, Vertical
+    from textual.widgets import Input, Static
+
+    from cyguide.ui.widgets.panes import (
+        ResponsivePaneSlot,
+        apply_two_pane_responsive_layout,
+    )
+    from cyguide.ui.widgets.resizer import ResizeHandle
+
+    class TwoPaneHostApp(App[None]):
+        def compose(self) -> ComposeResult:
+            with Horizontal(id="host_container"):
+                with Vertical(id="primary_pane"):
+                    yield Input(id="primary_input")
+                yield ResizeHandle("primary_pane", side="left", id="primary_handle")
+                with Vertical(id="center_pane"):
+                    yield Input(id="center_input")
+                yield ResizeHandle("secondary_pane", side="right", id="secondary_handle")
+                with Vertical(id="secondary_pane"):
+                    yield Input(id="secondary_input")
+            yield Static("Too small", id="host_warning")
+
+    app = TwoPaneHostApp()
+    seen_primary_widths: list[int] = []
+    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.pause()
+        primary_pane = app.query_one("#primary_pane")
+        secondary_pane = app.query_one("#secondary_pane")
+        secondary_input = app.query_one("#secondary_input", Input)
+        center_input = app.query_one("#center_input", Input)
+        container = app.query_one("#host_container")
+        warning = app.query_one("#host_warning")
+
+        def run_layout(w: int, h: int, priority: str = "primary"):
+            return apply_two_pane_responsive_layout(
+                app.screen,
+                screen_width=w,
+                screen_height=h,
+                min_screen_width=40,
+                min_screen_height=16,
+                container_selector="#host_container",
+                warning_selector="#host_warning",
+                primary=ResponsivePaneSlot(
+                    pane_id="primary_pane",
+                    handle_id="primary_handle",
+                    hidden_class="collapsed",
+                    spec=PaneSpec(
+                        preferred_width=32, min_width=20, max_width=70, user_visible=True
+                    ),
+                    on_visible=seen_primary_widths.append,
+                ),
+                secondary=ResponsivePaneSlot(
+                    pane_id="secondary_pane",
+                    handle_id="secondary_handle",
+                    hidden_class="hidden_sidebar",
+                    spec=PaneSpec(
+                        preferred_width=44, min_width=26, max_width=80, user_visible=True
+                    ),
+                ),
+                min_center_width=40,
+                priority=priority,
+                fallback_focus_selectors=("#center_input", "#primary_input"),
+            )
+
+        res_132 = run_layout(132, 42)
+        assert res_132 is not None and not res_132.too_small
+        assert primary_pane.display is True
+        assert secondary_pane.display is True
+        assert int(primary_pane.styles.width.value) == 32
+        assert int(secondary_pane.styles.width.value) == 44
+        assert seen_primary_widths[-1] == 32
+
+        # Focus secondary, then shrink to 80x24 -> secondary collapses and focus recovers to center
+        secondary_input.focus()
+        await pilot.pause()
+        res_80 = run_layout(80, 24)
+        await pilot.pause()
+        assert res_80 is not None and not res_80.too_small
+        assert primary_pane.display is True
+        assert secondary_pane.display is False
+        assert secondary_pane.has_class("hidden_sidebar")
+        assert app.focused is center_input
+
+        # Shrink below 40x16 -> container hidden, warning shown, focus cleared
+        res_small = run_layout(39, 15)
+        await pilot.pause()
+        assert res_small is not None and res_small.too_small
+        assert container.display is False
+        assert warning.display is True
+        assert app.focused is None

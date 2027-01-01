@@ -39,12 +39,20 @@ from cyguide.ui.widgets.markdown import (
     CyGuideMarkdown,
     render_markdown,
 )
+from cyguide.ui.widgets.panes import (
+    ResponsivePaneSlot,
+    apply_two_pane_responsive_layout,
+    can_reach_widget,
+    ensure_visible_focus,
+    resolve_screen_dimensions,
+)
 from cyguide.ui.widgets.recipe_deck import RecipeDeck, RecipeList, RecipeListItem
 from cyguide.ui.widgets.resizer import (
     SIDEBAR_BINDINGS,
     PaneSpec,
-    resolve_two_pane_layout,
+    TwoPaneLayoutDecision,
 )
+from cyguide.ui.widgets.scratchpad import ScratchpadController, ScratchpadPane
 from cyguide.ui.widgets.tutor_composer import TutorComposer, TutorInput
 from cyguide.ui.widgets.tutor_transcript import render_tutor_transcript
 
@@ -151,14 +159,34 @@ class LearningModeScreen(Screen):
         self._fallback_explanation_buffer: str = ""
         self._fallback_run_count: int = 0
         self._fallback_ai_enabled: bool = True
-        self._scratchpad_loading: bool = False
-        self._scratchpad_loaded: bool = False
+        self._scratchpad = ScratchpadController(
+            get_notes=self._fetch_session_notes,
+            save_notes=self._persist_session_notes,
+            on_before_save=self._cache_session_notes,
+            dispatch_save=self._async_save_scratchpad,
+        )
         self._sidebar_user_visible: bool = True
         self._copilot_user_visible: bool = True
         self._preferred_sidebar_width: int = 32
         self._preferred_copilot_width: int = 44
         self._responsive_priority: str = "primary"
         self._tutor_expanded = False
+
+    @property
+    def _scratchpad_loading(self) -> bool:
+        return self._scratchpad.loading
+
+    @_scratchpad_loading.setter
+    def _scratchpad_loading(self, value: bool) -> None:
+        self._scratchpad.loading = value
+
+    @property
+    def _scratchpad_loaded(self) -> bool:
+        return self._scratchpad.loaded
+
+    @_scratchpad_loaded.setter
+    def _scratchpad_loaded(self, value: bool) -> None:
+        self._scratchpad.loaded = value
 
     def _get_app(self) -> Optional[Any]:
         try:
@@ -402,11 +430,10 @@ class LearningModeScreen(Screen):
                             yield Button("COPY", id="copy_notes_btn", classes="pane_action_btn")
                             yield Button("EXPORT", id="export_notes_btn", classes="pane_action_btn")
                             yield Button("CLEAR", id="clear_notes_btn", classes="pane_action_btn")
-                        yield TextArea(
-                            id="learning_scratchpad_textarea",
-                            show_line_numbers=True,
-                            theme="cyguide",
-                            language="markdown",
+                        yield ScratchpadPane(
+                            id="learning_scratchpad_pane",
+                            show_header=False,
+                            textarea_id="learning_scratchpad_textarea",
                         )
 
         yield Footer()
@@ -524,18 +551,22 @@ class LearningModeScreen(Screen):
         badge.update(label)
         badge.tooltip = label
 
+    async def _fetch_session_notes(self) -> str:
+        return await self.session.get_notes()
+
+    async def _persist_session_notes(self, content: str) -> None:
+        await self.session.save_notes(content)
+
+    def _cache_session_notes(self, content: str) -> None:
+        self.session.notes = content
+
     @work(exclusive=True, group="learning_scratchpad_load")
     async def _async_load_scratchpad(self) -> None:
-        self._scratchpad_loading = True
         try:
-            content = await self.session.get_notes()
-            try:
-                self.query_one("#learning_scratchpad_textarea", TextArea).load_text(content or "")
-                self._scratchpad_loaded = True
-            except Exception:
-                pass
-        finally:
-            self._scratchpad_loading = False
+            textarea = self.query_one("#learning_scratchpad_textarea", TextArea)
+        except Exception:
+            return
+        await self._scratchpad.load_into(textarea)
 
     def _load_scratchpad(self) -> None:
         """Load student notes from SQLite learning session into scratchpad textarea."""
@@ -544,37 +575,18 @@ class LearningModeScreen(Screen):
                 self.query_one("#learning_scratchpad_textarea", TextArea).load_text(
                     self._session.notes
                 )
-                self._scratchpad_loaded = True
+                self._scratchpad.loaded = True
             except Exception:
                 pass
         self._async_load_scratchpad()
 
     def _save_scratchpad(self, immediate: bool = False) -> None:
         """Save scratchpad text to session memory and SQLite with debounced write."""
-        if getattr(self, "_scratchpad_loading", False):
-            return
-
         try:
             content = self.query_one("#learning_scratchpad_textarea", TextArea).text
         except Exception:
             return
-
-        if not getattr(self, "_scratchpad_loaded", False) and not content.strip():
-            return
-
-        self.session.notes = content
-        timer = getattr(self, "_scratchpad_debounce_timer", None)
-        if timer:
-            timer.cancel()
-            self._scratchpad_debounce_timer = None
-
-        if immediate:
-            self._async_save_scratchpad(content)
-        else:
-            loop = asyncio.get_event_loop()
-            self._scratchpad_debounce_timer = loop.call_later(
-                0.3, lambda: self._async_save_scratchpad(content)
-            )
+        self._scratchpad.schedule_save(content, immediate=immediate)
 
     @work(exclusive=True, group="learning_scratchpad_save")
     async def _async_save_scratchpad(self, content: str) -> None:
@@ -585,128 +597,32 @@ class LearningModeScreen(Screen):
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         if event.text_area.id == "learning_scratchpad_textarea":
-            if getattr(self, "_scratchpad_loading", False):
-                return
-            self._scratchpad_loaded = True
-            self._save_scratchpad(immediate=False)
+            self._scratchpad.handle_text_changed(event.text_area)
+
+    _FOCUS_FALLBACK_SELECTORS = (
+        "#recipe_list",
+        "#learning_entity_browser",
+        "#recipes_scroll",
+        "#raw_output_terminal",
+        "#theory_scroll",
+        "#learning_tabs Tabs",
+        "#chat_input",
+        "#learning_scratchpad_textarea",
+    )
 
     @staticmethod
     def _can_reach(widget: Widget | None) -> bool:
-        return bool(
-            widget is not None
-            and widget.is_mounted
-            and widget.focusable
-            and all(node.display for node in widget.ancestors_with_self)
-        )
+        return can_reach_widget(widget)
 
     def _ensure_visible_focus(self) -> None:
         """Recover keyboard focus when a resize hides the current control."""
-        if not self.is_mounted or self._can_reach(self.focused):
-            return
-        if not self.query_one("#learning_layout").display:
-            self.set_focus(None)
-            return
-        for selector in (
-            "#recipe_list",
-            "#learning_entity_browser",
-            "#recipes_scroll",
-            "#raw_output_terminal",
-            "#theory_scroll",
-            "#learning_tabs Tabs",
-            "#chat_input",
-            "#learning_scratchpad_textarea",
-        ):
-            candidate = self.query_one(selector)
-            if self._can_reach(candidate):
-                candidate.focus()
-                return
-
-    def _apply_responsive_pane_layout(
-        self, screen_width: int | None = None, screen_height: int | None = None
-    ) -> None:
-        """Apply shared two-pane responsive layout to preserve >=40-col center pane."""
-        width = (
-            int(screen_width)
-            if screen_width is not None
-            else (self.size.width or self.app.size.width)
-        )
-        height = (
-            int(screen_height)
-            if screen_height is not None
-            else (self.size.height or self.app.size.height)
-        )
-        if width <= 0 or height <= 0:
-            return
-
-        too_small = width < 40 or height < 16
-        self.query_one("#learning_layout").display = not too_small
-        self.query_one("#learning_size_warning").display = too_small
-        if too_small:
-            self._ensure_visible_focus()
-            return
-
-        self.query_one("#lesson_execution_pane").display = not self._tutor_expanded
-        if self._tutor_expanded:
-            for selector in (
-                "#lesson_config_pane",
-                "#learning_sidebar_resizer",
-                "#learning_copilot_resizer",
-            ):
-                self.query_one(selector).display = False
-            tutor = self.query_one("#learning_copilot_pane")
-            tutor.remove_class("hidden_sidebar")
-            tutor.display = True
-            tutor.styles.width = "1fr"
-            self._sync_copilot_responsive_layout(width)
-            self._ensure_visible_focus()
-            return
-
-        decision = resolve_two_pane_layout(
-            width,
-            primary=PaneSpec(
-                preferred_width=self._preferred_sidebar_width,
-                min_width=20,
-                max_width=70,
-                user_visible=self._sidebar_user_visible,
-                resizer_width=1,
-            ),
-            secondary=PaneSpec(
-                preferred_width=self._preferred_copilot_width,
-                min_width=26,
-                max_width=80,
-                user_visible=self._copilot_user_visible,
-                resizer_width=1,
-            ),
-            min_center_width=40,
-            priority=self._responsive_priority,
+        ensure_visible_focus(
+            self,
+            container_selector="#learning_layout",
+            fallback_selectors=self._FOCUS_FALLBACK_SELECTORS,
         )
 
-        for pane_id, handle_id, hidden_class, layout, sync in (
-            (
-                "lesson_config_pane",
-                "learning_sidebar_resizer",
-                "collapsed",
-                decision.primary,
-                self._sync_sidebar_responsive_layout,
-            ),
-            (
-                "learning_copilot_pane",
-                "learning_copilot_resizer",
-                "hidden_sidebar",
-                decision.secondary,
-                self._sync_copilot_responsive_layout,
-            ),
-        ):
-            pane = self.query_one(f"#{pane_id}")
-            handle = self.query_one(f"#{handle_id}")
-            pane.set_class(not layout.visible, hidden_class)
-            handle.set_class(not layout.visible, "hidden")
-            pane.display = handle.display = layout.visible
-            if layout.visible:
-                pane.styles.width = layout.width
-                sync(layout.width)
-
-        # When both panes fit, keep default shrink priority so Tutor collapses first.
+    def _on_responsive_layout_applied(self, width: int, decision: TwoPaneLayoutDecision) -> None:
         if decision.primary.visible and decision.secondary.visible:
             self._responsive_priority = "primary"
 
@@ -721,7 +637,76 @@ class LearningModeScreen(Screen):
                 parts.append("Ctrl+I Tutor  ·  Ctrl+N Notes" if width >= 67 else "F6 Tutor")
         hints.update("  ·  ".join(parts))
         hints.display = bool(parts)
-        self._ensure_visible_focus()
+
+    def _apply_responsive_pane_layout(
+        self, screen_width: int | None = None, screen_height: int | None = None
+    ) -> None:
+        """Apply shared two-pane responsive layout to preserve >=40-col center pane."""
+        dims = resolve_screen_dimensions(self, screen_width, screen_height)
+        if dims is None:
+            return
+        width, height = dims
+
+        if self._tutor_expanded and width >= 40 and height >= 16:
+            self.query_one("#learning_layout").display = True
+            self.query_one("#learning_size_warning").display = False
+            self.query_one("#lesson_execution_pane").display = False
+            for selector in (
+                "#lesson_config_pane",
+                "#learning_sidebar_resizer",
+                "#learning_copilot_resizer",
+            ):
+                self.query_one(selector).display = False
+            tutor = self.query_one("#learning_copilot_pane")
+            tutor.remove_class("hidden_sidebar")
+            tutor.display = True
+            tutor.styles.width = "1fr"
+            self._sync_copilot_responsive_layout(width)
+            self._ensure_visible_focus()
+            return
+
+        if not self._tutor_expanded:
+            self.query_one("#lesson_execution_pane").display = True
+
+        apply_two_pane_responsive_layout(
+            self,
+            screen_width=width,
+            screen_height=height,
+            min_screen_width=40,
+            min_screen_height=16,
+            container_selector="#learning_layout",
+            warning_selector="#learning_size_warning",
+            primary=ResponsivePaneSlot(
+                pane_id="lesson_config_pane",
+                handle_id="learning_sidebar_resizer",
+                hidden_class="collapsed",
+                spec=PaneSpec(
+                    preferred_width=self._preferred_sidebar_width,
+                    min_width=20,
+                    max_width=70,
+                    user_visible=self._sidebar_user_visible,
+                    resizer_width=1,
+                ),
+                on_visible=self._sync_sidebar_responsive_layout,
+            ),
+            secondary=ResponsivePaneSlot(
+                pane_id="learning_copilot_pane",
+                handle_id="learning_copilot_resizer",
+                hidden_class="hidden_sidebar",
+                spec=PaneSpec(
+                    preferred_width=self._preferred_copilot_width,
+                    min_width=26,
+                    max_width=80,
+                    user_visible=self._copilot_user_visible,
+                    resizer_width=1,
+                ),
+                on_visible=self._sync_copilot_responsive_layout,
+            ),
+            min_center_width=40,
+            priority=self._responsive_priority,
+            fallback_focus_selectors=self._FOCUS_FALLBACK_SELECTORS,
+            on_layout_applied=self._on_responsive_layout_applied,
+        )
 
     def _ensure_copilot_visible(self) -> None:
         """Open the Tutor/Copilot pane while honoring the responsive width budget."""

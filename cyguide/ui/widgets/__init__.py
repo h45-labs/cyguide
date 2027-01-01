@@ -11,6 +11,7 @@ from cyguide.ui.widgets.power import (
     JobQueue,
 )
 from cyguide.ui.widgets.resizer import ResizeHandle
+from cyguide.ui.widgets.scratchpad import ScratchpadController, ScratchpadPane
 from cyguide.ui.widgets.scrollbar import ThinScrollBarRender, setup_thin_scrollbars
 from cyguide.ui.widgets.terminal_stream import TerminalStreamPane
 
@@ -22,6 +23,8 @@ __all__ = [
     "JobQueue",
     "CommandPalette",
     "ResizeHandle",
+    "ScratchpadController",
+    "ScratchpadPane",
     "TerminalStreamPane",
     "ThinScrollBarRender",
     "setup_thin_scrollbars",
