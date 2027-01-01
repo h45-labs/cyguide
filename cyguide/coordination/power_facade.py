@@ -1,8 +1,11 @@
 """Coordination layer for Power Mode investigation sessions."""
 
 import asyncio
+import json
 import os
 import shutil
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Callable, Coroutine, Dict, List, Optional, Tuple
 from uuid import UUID
 
@@ -11,7 +14,6 @@ from ether import (
     ExecutionSession,
     Executor,
     GatePolicy,
-    GraphAnalyticsEngine,
     GraphStore,
     ToolRegistry,
     sanitize_subprocess_env,
@@ -23,12 +25,58 @@ from ether.core.session import (
 from ether.gateway.network import get_lhost_info
 from ether.schemas.power import ActionRequest, JobStatus, JobStatusEnum, WorkspaceContext
 
+from cyguide.common import extract_ctf_flags as _extract_ctf_flags
 from cyguide.coordination.ether.discovery import Preflight, PreflightReport
+from cyguide.coordination.ether.execution import power_action
+from cyguide.coordination.session import display_command
 from cyguide.coordination.workspace_repository import WorkspaceRepository
 from cyguide.paths import get_action_log_path
 from cyguide.pedagogy.context_builder import WorkspaceContextBuilder
 
-__all__ = ["PowerWorkspaceFacade", "get_lhost_info", "send_desktop_notification"]
+__all__ = [
+    "PowerWorkspaceFacade",
+    "PreparedSubmission",
+    "RestoredTabSnapshot",
+    "get_lhost_info",
+    "send_desktop_notification",
+]
+
+
+@dataclass(frozen=True)
+class PreparedSubmission:
+    """Validated action and precomputed display metadata for UI tab binding."""
+
+    action: ActionRequest
+    command_display: str
+    title: str
+    clean_title: str
+
+
+@dataclass(frozen=True)
+class RestoredTabSnapshot:
+    """Immutable descriptor for a terminal tab restored from history or live jobs."""
+
+    job_id: str
+    tool_name: str
+    title: str
+    command_display: str
+    status: JobStatusEnum
+    output_lines: Tuple[str, ...]
+    output_text: str
+    error: Optional[str] = None
+    is_explicit_shell: bool = False
+    is_live: bool = False
+
+
+def _format_tab_title(
+    tool_name: str, job_id: str, *, is_explicit_shell: bool = False, is_live: bool = False
+) -> Tuple[str, str]:
+    """Return (live_or_idle_title, clean_title) for a job tab."""
+    title_prefix = "sh › " if is_explicit_shell else ""
+    short_id = str(job_id)[:4]
+    clean_title = f"{title_prefix}{tool_name} {short_id}"
+    title = f"◌ {clean_title}" if is_live else clean_title
+    return title, clean_title
 
 
 async def send_desktop_notification(title: str, message: str) -> None:
@@ -192,6 +240,52 @@ class PowerWorkspaceFacade:
 
         return await SessionReportService(self.store).generate_markdown_report(session_id)
 
+    @staticmethod
+    def extract_ctf_flags(text: str, seen: Optional[set[str]] = None) -> List[str]:
+        """Extract newly observed CTF flags from text, updating `seen` if provided."""
+        flags = _extract_ctf_flags(text)
+        if seen is None:
+            return flags
+        fresh: List[str] = []
+        for flag in flags:
+            if flag not in seen:
+                seen.add(flag)
+                fresh.append(flag)
+        return fresh
+
+    async def prepare_submission(
+        self,
+        *,
+        session_id: str,
+        tool_name: str,
+        entity_id: Optional[str],
+        tokens: List[str],
+        caller: Optional[Any],
+        explicit_shell: bool,
+    ) -> PreparedSubmission:
+        """Build and validate an ActionRequest with preformatted tab/command display."""
+        action = power_action(
+            session_id=session_id,
+            tool=tool_name,
+            entity_id=entity_id,
+            tokens=tokens,
+            caller=caller,
+            explicit_shell=explicit_shell,
+        )
+        await self.validate_action(action)
+        title, clean_title = _format_tab_title(
+            tool_name,
+            action.action_id.hex,
+            is_explicit_shell=action.is_explicit_shell,
+            is_live=True,
+        )
+        return PreparedSubmission(
+            action=action,
+            command_display=display_command(tool_name, action.params),
+            title=title,
+            clean_title=clean_title,
+        )
+
     async def submit_action(
         self,
         action: ActionRequest,
@@ -245,6 +339,124 @@ class PowerWorkspaceFacade:
     async def get_session_events(self, session_id: str) -> List[Dict]:
         return await self.store.get_event_log(session_id)
 
+    async def restore_session_tabs(self, session_id: str) -> List[RestoredTabSnapshot]:
+        """Reconstruct ordered historical and live tab snapshots for a session."""
+        events = await self.get_session_events(session_id)
+        snapshots: List[RestoredTabSnapshot] = []
+
+        for event in events:
+            if event.get("schema_type") != "system.event":
+                continue
+
+            action_payload = event.get("action_payload")
+            result_payload = event.get("result_payload")
+            if not action_payload or not result_payload:
+                continue
+
+            try:
+                action = json.loads(action_payload)
+                result = json.loads(result_payload)
+            except Exception:
+                continue
+
+            if not isinstance(action, dict) or not isinstance(result, dict):
+                continue
+            if "output" not in result:
+                continue
+
+            action_id = str(action.get("action_id", "unknown"))
+            if self.is_job_closed(action_id):
+                continue
+
+            try:
+                active_job = self.get_job(UUID(action_id))
+                if active_job and active_job.status in (
+                    JobStatusEnum.RUNNING,
+                    JobStatusEnum.QUEUED,
+                ):
+                    continue
+            except Exception:
+                pass
+
+            tool_name = str(action.get("tool_name", "unknown"))
+            is_explicit = bool(action.get("is_explicit_shell", False))
+            title, _ = _format_tab_title(
+                tool_name, action_id, is_explicit_shell=is_explicit, is_live=False
+            )
+
+            error = result.get("error")
+            status = JobStatusEnum.FAILED if error else JobStatusEnum.DONE
+
+            if action_id != "unknown":
+                try:
+                    job_uuid = UUID(action_id)
+                    now = datetime.now(timezone.utc)
+                    self.register_job(
+                        JobStatus(
+                            job_id=job_uuid,
+                            session_id=UUID(str(session_id)),
+                            tool_name=tool_name,
+                            status=status,
+                            started_at=now,
+                            completed_at=now,
+                        )
+                    )
+                except Exception:
+                    pass
+
+            params = action.get("params") or {}
+            cmd_display = display_command(tool_name, params)
+            output_text = str(result.get("output") or "")
+            snapshots.append(
+                RestoredTabSnapshot(
+                    job_id=action_id,
+                    tool_name=tool_name,
+                    title=title,
+                    command_display=cmd_display,
+                    status=status,
+                    output_lines=tuple(output_text.splitlines()),
+                    output_text=output_text,
+                    error=str(error) if error else None,
+                    is_explicit_shell=is_explicit,
+                    is_live=False,
+                )
+            )
+
+        running_jobs = [
+            j
+            for j in self.get_session_active_jobs(str(session_id))
+            if j.status in (JobStatusEnum.RUNNING, JobStatusEnum.QUEUED)
+        ]
+        for r_job in running_jobs:
+            snapshots.append(self.get_job_tab_snapshot(r_job.job_id))
+
+        return snapshots
+
+    def get_job_tab_snapshot(self, job_id: UUID) -> RestoredTabSnapshot:
+        """Build a point-in-time tab snapshot for a tracked or buffered job."""
+        job = self.get_job(job_id)
+        action = self.get_job_action(job_id)
+        tool_name = (job.tool_name if job else None) or (action.tool_name if action else "job")
+        status = job.status if job else JobStatusEnum.DONE
+        is_live = status in (JobStatusEnum.RUNNING, JobStatusEnum.QUEUED)
+        is_explicit = action.is_explicit_shell if action else False
+        title, _ = _format_tab_title(
+            tool_name, str(job_id), is_explicit_shell=is_explicit, is_live=is_live
+        )
+        cmd_display = display_command(tool_name, action.params or {}) if action else tool_name
+        output_text = self.get_job_buffer(job_id)
+        return RestoredTabSnapshot(
+            job_id=str(job_id),
+            tool_name=tool_name,
+            title=title,
+            command_display=cmd_display,
+            status=status,
+            output_lines=tuple(output_text.splitlines()),
+            output_text=output_text,
+            is_explicit_shell=is_explicit,
+            is_live=is_live,
+        )
+
     async def get_graph_snapshot(self, session_id: Optional[str] = None) -> Dict[str, List[Dict]]:
         """Returns all confirmed nodes and edges for the session."""
         target_id = session_id or (str(self.session_id) if self.session_id else None)
@@ -254,36 +466,6 @@ class PowerWorkspaceFacade:
         edges = await self.store.get_all_edges(target_id)
         confirmed_nodes = [n for n in nodes if n.get("status") == "confirmed"]
         return {"nodes": confirmed_nodes, "edges": edges}
-
-    async def get_graph_analytics(self, session_id: Optional[str] = None) -> GraphAnalyticsEngine:
-        """Instantiate a GraphAnalyticsEngine over the session's confirmed graph snapshot."""
-        snapshot = await self.get_graph_snapshot(session_id)
-        return GraphAnalyticsEngine(snapshot["nodes"], snapshot["edges"])
-
-    async def get_critical_pivot_nodes(
-        self, session_id: Optional[str] = None, top_k: int = 5
-    ) -> List[Tuple[Dict[str, Any], float]]:
-        """Identify top-k critical choke points and dual-homed pivot nodes via betweenness centrality."""
-        analytics = await self.get_graph_analytics(session_id)
-        centrality = analytics.calculate_betweenness_centrality()
-        sorted_nodes = sorted(centrality.items(), key=lambda x: x[1], reverse=True)
-        results: List[Tuple[Dict[str, Any], float]] = []
-        for n_id, score in sorted_nodes[:top_k]:
-            if score > 0.0 and n_id in analytics.nodes_by_id:
-                results.append((analytics.nodes_by_id[n_id], score))
-        return results
-
-    async def get_cyclic_attack_chains(
-        self, session_id: Optional[str] = None
-    ) -> List[List[Dict[str, Any]]]:
-        """Detect circular exploit and lateral movement paths across session entities."""
-        analytics = await self.get_graph_analytics(session_id)
-        sccs = analytics.find_strongly_connected_components()
-        cycles = [comp for comp in sccs if len(comp) >= 2]
-        return [
-            [analytics.nodes_by_id[nid] for nid in comp if nid in analytics.nodes_by_id]
-            for comp in cycles
-        ]
 
     async def get_workspace_graph_snapshot(self, workspace_id: str) -> Dict[str, List[Dict]]:
         """Returns all confirmed nodes and edges across the workspace, deduplicated."""

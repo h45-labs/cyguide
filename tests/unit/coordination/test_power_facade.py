@@ -342,3 +342,227 @@ async def test_facade_verify_preflight():
     assert any(i.category == "security" for i in ssrf_report.errors)
 
     await store.close()
+
+
+@pytest.mark.asyncio
+async def test_facade_restore_session_tabs_history_live_closed_and_corrupt_json():
+    from uuid import UUID
+
+    from ether.schemas.power import JobStatus, JobStatusEnum
+
+    store = GraphStore(":memory:")
+    await store.initialize()
+    executor = MagicMock()
+    registry = MagicMock()
+    facade = PowerWorkspaceFacade(store, executor, registry)
+
+    ws_id = await facade.workspaces.create_workspace("RestoreWS")
+    sess_id = await facade.workspaces.create_session(ws_id, "RestoreSess")
+
+    done_id = uuid4()
+    failed_id = uuid4()
+    closed_id = uuid4()
+    live_id = uuid4()
+
+    # 1. Completed historical event
+    await store.append_event(
+        sess_id,
+        ActionRequest(
+            action_id=done_id,
+            caller=local_caller(),
+            session_id=UUID(sess_id),
+            tool_name="nmap",
+            params={"target": "10.0.0.1"},
+            triggered_by=ActionSource.USER,
+            is_explicit_shell=False,
+        ),
+        {"output": "PORT 80/tcp open\n"},
+        "nmap completed",
+    )
+    # 2. Failed historical event
+    await store.append_event(
+        sess_id,
+        ActionRequest(
+            action_id=failed_id,
+            caller=local_caller(),
+            session_id=UUID(sess_id),
+            tool_name="bash",
+            params={"flags": "false"},
+            triggered_by=ActionSource.USER,
+            is_explicit_shell=True,
+        ),
+        {"output": "", "error": "Terminated manually"},
+        "bash terminated",
+    )
+    # 3. Closed event (should be filtered out)
+    await store.append_event(
+        sess_id,
+        ActionRequest(
+            action_id=closed_id,
+            caller=local_caller(),
+            session_id=UUID(sess_id),
+            tool_name="id",
+            params={},
+            triggered_by=ActionSource.USER,
+        ),
+        {"output": "uid=0\n"},
+        "id completed",
+    )
+    facade.mark_job_closed(closed_id)
+
+    # 4. Event without output key (should be skipped)
+    await store.append_event(
+        sess_id,
+        ActionRequest(
+            action_id=uuid4(),
+            caller=local_caller(),
+            session_id=UUID(sess_id),
+            tool_name="noop",
+            params={},
+            triggered_by=ActionSource.USER,
+        ),
+        {"status": "ok"},
+        "noop",
+    )
+    # 5. Historical event for a job that is currently live (should be deduplicated to live)
+    await store.append_event(
+        sess_id,
+        ActionRequest(
+            action_id=live_id,
+            caller=local_caller(),
+            session_id=UUID(sess_id),
+            tool_name="ncat",
+            params={"raw_flags": "-lvnp 4444"},
+            triggered_by=ActionSource.USER,
+            is_explicit_shell=True,
+        ),
+        {"output": "old output\n"},
+        "ncat started",
+    )
+    live_job = JobStatus(
+        job_id=live_id,
+        session_id=UUID(sess_id),
+        tool_name="ncat",
+        status=JobStatusEnum.RUNNING,
+    )
+    facade.register_job(live_job)
+    facade.append_job_buffer(live_id, "Listening on 4444\n")
+    facade.register_action(
+        ActionRequest(
+            action_id=live_id,
+            caller=local_caller(),
+            session_id=UUID(sess_id),
+            tool_name="ncat",
+            params={"raw_flags": "-lvnp 4444"},
+            triggered_by=ActionSource.USER,
+            is_explicit_shell=True,
+        )
+    )
+
+    # Inject a corrupt JSON event alongside real store events
+    orig_get_event_log = store.get_event_log
+
+    async def get_event_log_with_corrupt(sid: str):
+        events = await orig_get_event_log(sid)
+        return [
+            *events,
+            {
+                "schema_type": "system.event",
+                "action_payload": "{not-valid-json",
+                "result_payload": "{also-broken",
+            },
+            {
+                "schema_type": "other.event",
+                "action_payload": "{}",
+                "result_payload": '{"output": "ignored"}',
+            },
+        ]
+
+    store.get_event_log = get_event_log_with_corrupt
+
+    snapshots = await facade.restore_session_tabs(sess_id)
+    assert len(snapshots) == 3
+
+    done_snap, failed_snap, live_snap = snapshots
+    assert done_snap.job_id == str(done_id)
+    assert done_snap.tool_name == "nmap"
+    assert done_snap.status == JobStatusEnum.DONE
+    assert done_snap.is_live is False
+    assert done_snap.output_lines == ("PORT 80/tcp open",)
+    assert facade.get_job(done_id).status == JobStatusEnum.DONE
+
+    assert failed_snap.job_id == str(failed_id)
+    assert failed_snap.status == JobStatusEnum.FAILED
+    assert failed_snap.is_explicit_shell is True
+    assert failed_snap.title.startswith("sh › bash ")
+    assert failed_snap.error == "Terminated manually"
+    assert facade.get_job(failed_id).status == JobStatusEnum.FAILED
+
+    assert live_snap.job_id == str(live_id)
+    assert live_snap.is_live is True
+    assert live_snap.status == JobStatusEnum.RUNNING
+    assert live_snap.title.startswith("◌ sh › ncat ")
+    assert live_snap.output_lines == ("Listening on 4444",)
+
+    await store.close()
+
+
+def test_facade_extract_ctf_flags_deduplicates_across_chunks():
+    store = MagicMock()
+    executor = MagicMock()
+    registry = MagicMock()
+    facade = PowerWorkspaceFacade(store, executor, registry)
+
+    seen: set[str] = set()
+    first = facade.extract_ctf_flags("output HTB{alpha_1} and HTB{alpha_1} plus flag{beta}", seen)
+    assert first == ["HTB{alpha_1}", "flag{beta}"]
+    assert seen == {"HTB{alpha_1}", "flag{beta}"}
+
+    second = facade.extract_ctf_flags("repeat HTB{alpha_1} new CTF{gamma!}", seen)
+    assert second == ["CTF{gamma!}"]
+    assert seen == {"HTB{alpha_1}", "flag{beta}", "CTF{gamma!}"}
+
+
+@pytest.mark.asyncio
+async def test_facade_prepare_submission_validates_and_formats():
+    from uuid import UUID
+
+    from ether.gateway.gate import ActionValidationError
+
+    store = GraphStore(":memory:")
+    await store.initialize()
+    executor = MagicMock()
+    registry = MagicMock()
+    registry.get_tool.return_value = None
+    facade = PowerWorkspaceFacade(store, executor, registry)
+
+    ws_id = await facade.workspaces.create_workspace("SubWS")
+    sess_id = await facade.workspaces.create_session(ws_id, "SubSess")
+
+    prepared = await facade.prepare_submission(
+        session_id=sess_id,
+        tool_name="ls",
+        entity_id=None,
+        tokens=["-la"],
+        caller=local_caller(),
+        explicit_shell=True,
+    )
+    assert prepared.action.session_id == UUID(sess_id)
+    assert prepared.action.tool_name == "ls"
+    assert prepared.action.is_explicit_shell is True
+    assert prepared.clean_title.startswith("sh › ls ")
+    assert prepared.title == f"◌ {prepared.clean_title}"
+    assert "ls" in prepared.command_display
+
+    facade.validate_action = AsyncMock(side_effect=ActionValidationError("blocked"))
+    with pytest.raises(ActionValidationError, match="blocked"):
+        await facade.prepare_submission(
+            session_id=sess_id,
+            tool_name="nmap",
+            entity_id=None,
+            tokens=["127.0.0.1"],
+            caller=local_caller(),
+            explicit_shell=False,
+        )
+
+    await store.close()

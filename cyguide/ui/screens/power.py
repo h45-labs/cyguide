@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 from uuid import UUID
 
@@ -26,11 +25,8 @@ from textual.widgets import (
     TextArea,
 )
 
-from cyguide.common import CTF_FLAG_RE
 from cyguide.common.preferences import PreferencesStore
-from cyguide.coordination.ether.execution import power_action
 from cyguide.coordination.power_facade import send_desktop_notification
-from cyguide.coordination.session import display_command
 from cyguide.paths import get_default_exports_dir, get_default_reports_dir
 from cyguide.ui.widgets.controls import InlineRename
 from cyguide.ui.widgets.panes import (
@@ -481,148 +477,56 @@ class PowerModeScreen(Screen):
         """Restore previous job tabs from the event log and active running jobs."""
         if not self.active_session_id:
             return
-        events = await self.app.power_facade.get_session_events(self.active_session_id)
 
-        import json
+        snapshots = await self.app.power_facade.restore_session_tabs(self.active_session_id)
 
-        from rich.text import Text
-
-        for event in events:
-            if event.get("schema_type") != "system.event":
+        for snap in snapshots:
+            if snap.is_live and snap.job_id in self.tab_to_job.values():
                 continue
 
-            action_payload = event.get("action_payload")
-            result_payload = event.get("result_payload")
-
-            if not action_payload or not result_payload:
-                continue
-
-            try:
-                action = json.loads(action_payload)
-                result = json.loads(result_payload)
-            except Exception:
-                continue
-
-            if "output" not in result:
-                continue
-
-            action_id = action.get("action_id", "unknown")
-            if self.app.power_facade.is_job_closed(action_id):
-                continue
-
-            # If this job is actively running in power_facade, let running restoration handle it
-            try:
-                j_uuid = UUID(action_id)
-                active_job = self.app.power_facade.get_job(j_uuid)
-                if active_job and active_job.status in (
-                    JobStatusEnum.RUNNING,
-                    JobStatusEnum.QUEUED,
-                ):
-                    continue
-            except Exception:
-                pass
-
-            tool_name = action.get("tool_name", "unknown")
-            is_explicit = action.get("is_explicit_shell", False)
-            title_prefix = "sh › " if is_explicit else ""
-
-            short_id = str(action_id)[:4]
-            title = f"{title_prefix}{tool_name} {short_id}"
-
-            tab_id = await self.action_new_terminal_tab(title=title)
-
-            # Map restored tab to job queue
-            if action_id != "unknown":
+            tab_id = await self.action_new_terminal_tab(title=snap.title)
+            if snap.job_id != "unknown":
                 try:
-                    job_uuid = UUID(action_id)
-                    self.tab_to_job[tab_id] = str(job_uuid)
-
-                    status = JobStatusEnum.FAILED if result.get("error") else JobStatusEnum.DONE
-
-                    from datetime import timezone
-
-                    job = JobStatus(
-                        job_id=job_uuid,
-                        session_id=UUID(self.active_session_id),
-                        tool_name=tool_name,
-                        status=status,
-                        started_at=datetime.now(timezone.utc),
-                        completed_at=datetime.now(timezone.utc),
-                    )
-                    self.app.power_facade.register_job(job)
-                except Exception as e:
+                    self.tab_to_job[tab_id] = str(UUID(snap.job_id))
+                except Exception:
                     pass
 
             job_log = self.query_one(f"#log_{tab_id}", RichLog)
-
-            params = action.get("params", {})
-            cmd_display = display_command(tool_name, params)
-
             job_log.write(
-                Text.from_markup(f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(cmd_display)}[/]\n")
+                Text.from_markup(
+                    f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(snap.command_display)}[/]\n"
+                )
             )
-            job_log.write(Text.from_ansi(result.get("output", "")))
 
-            if result.get("error"):
-                err = result["error"]
-                if err == "Terminated manually":
-                    job_log.write(
-                        Text.from_markup(
-                            "\n[bold #f85149]SIGTERM: Job terminated by operator.[/]\n"
-                        )
-                    )
-                else:
-                    job_log.write(
-                        Text.from_markup(f"\n[bold #f85149]Error:[/] [red]{escape(str(err))}[/]\n")
-                    )
+            if snap.is_live:
+                if snap.output_text:
+                    job_log.write(Text.from_ansi(snap.output_text))
 
-        # Restore any active/running jobs for this session that do not yet have a tab
-        running_jobs = [
-            j
-            for j in self.app.power_facade.get_session_active_jobs(str(self.active_session_id))
-            if j.status in (JobStatusEnum.RUNNING, JobStatusEnum.QUEUED)
-        ]
+                def make_chunk_subscriber(target_log):
+                    async def _on_chunk(chunk: str):
+                        self._queue_log_chunk(target_log, chunk)
 
-        for r_job in running_jobs:
-            if str(r_job.job_id) in self.tab_to_job.values():
-                continue
-            action = self.app.power_facade.get_job_action(r_job.job_id)
-            tool_name = r_job.tool_name or (action.tool_name if action else "job")
-            is_explicit = action.is_explicit_shell if action else False
-            title_prefix = "sh › " if is_explicit else ""
-            short_id = str(r_job.job_id)[:4]
-            title = f"◌ {title_prefix}{tool_name} {short_id}"
+                    return _on_chunk
 
-            tab_id = await self.action_new_terminal_tab(title=title)
-            self.tab_to_job[tab_id] = str(r_job.job_id)
-
-            job_log = self.query_one(f"#log_{tab_id}", RichLog)
-
-            if action:
-                params = action.params or {}
-                cmd_display = display_command(tool_name, params)
+                job_uuid = UUID(snap.job_id)
+                chunk_cb = make_chunk_subscriber(job_log)
+                self._active_subscriptions[job_uuid] = chunk_cb
+                self.app.power_facade.subscribe_job_output(job_uuid, chunk_cb)
             else:
-                cmd_display = tool_name
-
-            job_log.write(
-                Text.from_markup(f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(cmd_display)}[/]\n")
-            )
-
-            # Populate already accumulated output buffer
-            buf = self.app.power_facade.get_job_buffer(r_job.job_id)
-            if buf:
-                job_log.write(Text.from_ansi(buf))
-
-            # Subscribe to live streaming output chunks
-            def make_chunk_subscriber(target_log):
-                async def _on_chunk(chunk: str):
-                    self._queue_log_chunk(target_log, chunk)
-
-                return _on_chunk
-
-            chunk_cb = make_chunk_subscriber(job_log)
-            self._active_subscriptions[r_job.job_id] = chunk_cb
-            self.app.power_facade.subscribe_job_output(r_job.job_id, chunk_cb)
+                job_log.write(Text.from_ansi(snap.output_text))
+                if snap.error:
+                    if snap.error == "Terminated manually":
+                        job_log.write(
+                            Text.from_markup(
+                                "\n[bold #f85149]SIGTERM: Job terminated by operator.[/]\n"
+                            )
+                        )
+                    else:
+                        job_log.write(
+                            Text.from_markup(
+                                f"\n[bold #f85149]Error:[/] [red]{escape(snap.error)}[/]\n"
+                            )
+                        )
 
         if self.terminal_count == 0:
             await self._show_welcome_guide()
@@ -814,38 +718,23 @@ class PowerModeScreen(Screen):
 
         # If tab was closed or not yet mounted, open it dynamically
         try:
-            from rich.text import Text
-
             j_uuid = UUID(event.job_id)
-            job = self.app.power_facade.get_job(j_uuid)
-            action = self.app.power_facade.get_job_action(j_uuid)
-            tool_name = (job.tool_name if job else None) or (action.tool_name if action else "job")
-            is_running = job and job.status in (JobStatusEnum.RUNNING, JobStatusEnum.QUEUED)
-            prefix = "◌ " if is_running else ""
-            short_id = event.job_id[:4]
-            is_explicit = action.is_explicit_shell if action else False
-            sh_prefix = "sh › " if is_explicit else ""
-            tab_title = f"{prefix}{sh_prefix}{tool_name} {short_id}"
+            snap = self.app.power_facade.get_job_tab_snapshot(j_uuid)
 
-            new_tab_id = await self.action_new_terminal_tab(title=tab_title)
+            new_tab_id = await self.action_new_terminal_tab(title=snap.title)
             self.tab_to_job[new_tab_id] = event.job_id
             log = self.query_one(f"#log_{new_tab_id}", RichLog)
 
-            if action:
-                params = action.params or {}
-                cmd_display = display_command(tool_name, params)
-            else:
-                cmd_display = tool_name
-
             log.write(
-                Text.from_markup(f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(cmd_display)}[/]\n")
+                Text.from_markup(
+                    f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(snap.command_display)}[/]\n"
+                )
             )
 
-            buf = self.app.power_facade.get_job_buffer(j_uuid)
-            if buf:
-                log.write(Text.from_ansi(buf))
+            if snap.output_text:
+                log.write(Text.from_ansi(snap.output_text))
 
-            if is_running:
+            if snap.is_live:
 
                 async def _on_chunk(chunk: str):
                     self._queue_log_chunk(log, chunk)
@@ -921,15 +810,6 @@ class PowerModeScreen(Screen):
             return
 
         tool_name = event.tool_name
-        action = power_action(
-            session_id=self.active_session_id,
-            tool=tool_name,
-            entity_id=self.selected_node_id,
-            tokens=event.expanded_params,
-            caller=getattr(self.app, "local_caller", None),
-            explicit_shell=event.is_manual_shell,
-        )
-
         if tool_name in ["?", "help"]:
             self.action_show_shortcuts()
             return
@@ -946,7 +826,14 @@ class PowerModeScreen(Screen):
             return
 
         try:
-            await self.app.power_facade.validate_action(action)
+            prepared = await self.app.power_facade.prepare_submission(
+                session_id=self.active_session_id,
+                tool_name=tool_name,
+                entity_id=self.selected_node_id,
+                tokens=event.expanded_params,
+                caller=getattr(self.app, "local_caller", None),
+                explicit_shell=event.is_manual_shell,
+            )
         except Exception as e:
             tabs = self.query_one("#job_tabs", TabbedContent)
             active_tab_id = tabs.active
@@ -971,10 +858,9 @@ class PowerModeScreen(Screen):
         tabs = self.query_one("#job_tabs", TabbedContent)
         active_tab_id = tabs.active
 
-        title_prefix = "sh › " if action.is_explicit_shell else ""
-        short_id = action.action_id.hex[:4]
-        title = f"◌ {title_prefix}{tool_name} {short_id}"
-        clean_title = f"{title_prefix}{tool_name} {short_id}"
+        action = prepared.action
+        title = prepared.title
+        clean_title = prepared.clean_title
 
         # Determine if we need a new tab
         needs_new_tab = event.new_tab
@@ -1023,9 +909,10 @@ class PowerModeScreen(Screen):
         job_obj = self.app.power_facade.get_job(action.action_id)
         if job_obj:
             job_obj.tab_id = active_tab_id
-        cmd_display = display_command(tool_name, action.params)
         job_log.write(
-            Text.from_markup(f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(cmd_display)}[/]\n")
+            Text.from_markup(
+                f"\n[bold #38bdf8]❯[/] [bold #e2e8f0]{escape(prepared.command_display)}[/]\n"
+            )
         )
 
         detected_flags = set()
@@ -1059,19 +946,16 @@ class PowerModeScreen(Screen):
                     await flush_ui_buffer()
 
                 # CTF Flag Auto-Detection
-                for match in CTF_FLAG_RE.finditer(text):
-                    flag_str = match.group(0)
-                    if flag_str not in detected_flags:
-                        detected_flags.add(flag_str)
-                        await flush_ui_buffer()
-                        job_log.write(
-                            Text.from_markup(
-                                f"\n[bold black on #d97706] ⚑ CTF FLAG DETECTED [/] [bold #f59e0b]{escape(flag_str)}[/]\n"
-                            )
+                for flag_str in self.app.power_facade.extract_ctf_flags(text, detected_flags):
+                    await flush_ui_buffer()
+                    job_log.write(
+                        Text.from_markup(
+                            f"\n[bold black on #d97706] ⚑ CTF FLAG DETECTED [/] [bold #f59e0b]{escape(flag_str)}[/]\n"
                         )
-                        self.notify(
-                            f"Captured: {flag_str}", title="⚑ Flag Detected!", severity="warning"
-                        )
+                    )
+                    self.notify(
+                        f"Captured: {flag_str}", title="⚑ Flag Detected!", severity="warning"
+                    )
                 await asyncio.sleep(0)
 
             async def stream_error(text: str):
