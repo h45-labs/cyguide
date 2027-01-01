@@ -522,3 +522,270 @@ def test_broken_recipe_progress_does_not_block_startup_or_get_overwritten(tmp_pa
     with pytest.raises(ValueError):
         service.toggle_recipe_complete("alpha", "Overview")
     assert path.read_text() == "invalid"
+
+
+def test_practice_board_state_transitions_and_selections():
+    from cyguide.coordination.dashboard import PracticeBoardState
+
+    board = PracticeBoardState()
+    assert board.mode == "NORMAL"
+    assert board.organize_step == 1
+    assert board.selected_workspaces == set()
+    assert board.selected_sessions == set()
+
+    # Toggling in NORMAL mode is a no-op
+    assert board.toggle_workspace("ws-1") is False
+    assert board.toggle_session("sess-1") is False
+    assert board.selected_workspaces == set()
+    assert board.selected_sessions == set()
+    assert board.advance_organize() is False
+
+    # Enter DELETE mode: toggle workspaces & sessions
+    board.enter_delete()
+    assert board.mode == "DELETE"
+    assert board.organize_step == 1
+    assert board.toggle_workspace("ws-1") is True
+    assert board.toggle_session("sess-1") is True
+    assert board.selected_workspaces == {"ws-1"}
+    assert board.selected_sessions == {"sess-1"}
+    assert board.toggle_workspace("ws-1") is False
+    assert board.selected_workspaces == set()
+    assert board.advance_organize() is False
+
+    # Enter ORGANIZE mode clears previous selections and starts at step 1
+    board.enter_organize()
+    assert board.mode == "ORGANIZE"
+    assert board.organize_step == 1
+    assert board.selected_workspaces == set()
+    assert board.selected_sessions == set()
+
+    # Cannot advance organize without selected sessions; cannot select workspaces in ORGANIZE
+    assert board.advance_organize() is False
+    assert board.organize_step == 1
+    assert board.toggle_workspace("ws-1") is False
+
+    # Select session and advance to step 2
+    assert board.toggle_session("sess-1") is True
+    assert board.advance_organize() is True
+    assert board.organize_step == 2
+    # Cannot toggle sessions in step 2
+    assert board.toggle_session("sess-2") is False
+    assert board.selected_sessions == {"sess-1"}
+    assert board.advance_organize() is False
+
+    # Cancel resets everything to NORMAL
+    board.cancel()
+    assert board.mode == "NORMAL"
+    assert board.organize_step == 1
+    assert board.selected_workspaces == set()
+    assert board.selected_sessions == set()
+
+
+class _FakePowerFacade:
+    def __init__(
+        self,
+        active_jobs: dict[str, int] | None = None,
+        closed_events: dict[str, int] | None = None,
+    ) -> None:
+        self._active_job_counts = active_jobs or {}
+        self._closed_events = closed_events or {}
+
+    def get_active_jobs_count(self, session_id: str) -> int:
+        return self._active_job_counts.get(session_id, 0)
+
+    async def get_closed_events_count(self, session_id: str) -> int:
+        return self._closed_events.get(session_id, 0)
+
+
+class _RichFakeWorkspaceRepo(FakeWorkspaceRepo):
+    def __init__(
+        self,
+        workspaces: list[dict[str, Any]] | None = None,
+        sessions_by_ws: dict[str, list[dict[str, Any]]] | None = None,
+        stats_by_ws: dict[str, dict[str, int]] | None = None,
+        stats_by_sess: dict[str, dict[str, int]] | None = None,
+        activity_by_ws: dict[str, list[dict[str, Any]]] | None = None,
+    ) -> None:
+        super().__init__(workspaces=workspaces, sessions_by_ws=sessions_by_ws)
+        self._stats_by_ws = stats_by_ws or {}
+        self._stats_by_sess = stats_by_sess or {}
+        self._activity_by_ws = activity_by_ws or {}
+
+    async def get_stats(
+        self, session_id: str | None = None, workspace_id: str | None = None
+    ) -> dict[str, int]:
+        if workspace_id is not None:
+            return dict(self._stats_by_ws.get(workspace_id, {}))
+        if session_id is not None:
+            return dict(self._stats_by_sess.get(session_id, {}))
+        return {}
+
+    async def get_recent_activity(self, workspace_id: str, limit: int = 5) -> list[dict[str, Any]]:
+        return list(self._activity_by_ws.get(workspace_id, []))[:limit]
+
+
+@pytest.mark.asyncio
+async def test_build_workspace_detail_snapshot_aggregates_sessions_stats_and_activity():
+    from cyguide.coordination.dashboard import (
+        WorkspaceDetailSnapshot,
+        build_workspace_detail_snapshot,
+    )
+
+    repo = _RichFakeWorkspaceRepo(
+        workspaces=[{"id": "ws-1", "name": "Alpha", "status": "ACTIVE"}],
+        sessions_by_ws={
+            "ws-1": [
+                {"id": "s-1", "name": "Active 1", "status": "ACTIVE"},
+                {
+                    "id": "s-2",
+                    "name": "Closed 1",
+                    "status": "CLOSED",
+                    "closed_at": "2026-12-01T10:00:00",
+                },
+                {"id": "s-3", "name": "Active 2", "status": "ACTIVE"},
+            ]
+        },
+        stats_by_ws={"ws-1": {"network.host": 4, "network.service": 11}},
+        activity_by_ws={
+            "ws-1": [
+                {
+                    "id": "act-1",
+                    "timestamp": "2026-12-01T12:34:00",
+                    "session_name": "Active 1",
+                    "schema_type": "network.host",
+                    "human_readable": "Discovered 10.0.0.1",
+                    "finding_json": '{"ip": "10.0.0.1"}',
+                }
+            ]
+        },
+    )
+    facade = _FakePowerFacade(active_jobs={"s-1": 2, "s-2": 1})
+
+    assert await build_workspace_detail_snapshot(repo, facade, "missing") is None
+
+    snap = await build_workspace_detail_snapshot(repo, facade, "ws-1", session_filter="ACTIVE")
+    assert isinstance(snap, WorkspaceDetailSnapshot)
+    assert snap.workspace_id == "ws-1"
+    assert snap.name == "Alpha"
+    assert snap.status == "ACTIVE"
+    assert snap.active_count == 2
+    assert snap.closed_count == 1
+    assert snap.running_jobs_total == 3
+    assert snap.hosts_count == 4
+    assert snap.services_count == 11
+    assert [(s.id, s.active_jobs) for s in snap.display_sessions] == [("s-1", 2), ("s-3", 0)]
+    assert len(snap.recent_activity) == 1
+    assert snap.recent_activity[0].session_name == "Active 1"
+
+    hist_snap = await build_workspace_detail_snapshot(
+        repo, facade, "ws-1", session_filter="HISTORY"
+    )
+    assert hist_snap is not None
+    assert [(s.id, s.closed_at) for s in hist_snap.display_sessions] == [
+        ("s-2", "2026-12-01T10:00:00")
+    ]
+
+
+@pytest.mark.asyncio
+async def test_build_session_detail_snapshot_aggregates_stats_and_jobs():
+    from cyguide.coordination.dashboard import (
+        SessionDetailSnapshot,
+        build_session_detail_snapshot,
+    )
+
+    repo = _RichFakeWorkspaceRepo(
+        workspaces=[{"id": "ws-1", "name": "Alpha", "status": "ACTIVE"}],
+        sessions_by_ws={
+            "ws-1": [
+                {
+                    "id": "abcdef12-3456-7890",
+                    "name": "Recon",
+                    "status": "ACTIVE",
+                    "created_at": "2026-12-01T08:00:00",
+                },
+                {
+                    "id": "closed12-3456-7890",
+                    "name": "Old",
+                    "status": "CLOSED",
+                    "created_at": "2026-11-01T08:00:00",
+                    "closed_at": "2026-11-02T09:00:00",
+                },
+            ]
+        },
+        stats_by_sess={
+            "abcdef12-3456-7890": {
+                "total": 5,
+                "network.host": 2,
+                "network.service": 3,
+                "finding.vuln": 0,
+            }
+        },
+    )
+    facade = _FakePowerFacade(
+        active_jobs={"abcdef12-3456-7890": 2},
+        closed_events={"abcdef12-3456-7890": 4, "closed12-3456-7890": 7},
+    )
+
+    assert await build_session_detail_snapshot(repo, facade, "missing") is None
+
+    snap = await build_session_detail_snapshot(repo, facade, "abcdef12-3456-7890")
+    assert isinstance(snap, SessionDetailSnapshot)
+    assert snap.session_id == "abcdef12-3456-7890"
+    assert snap.short_id == "abcdef12"
+    assert snap.name == "Recon"
+    assert snap.is_active is True
+    assert snap.created_at == "2026-12-01T08:00:00"
+    assert snap.closed_at == ""
+    assert snap.active_jobs_count == 2
+    assert snap.closed_jobs_count == 4
+    assert snap.total_entities == 5
+    assert snap.entity_stats == {"network.host": 2, "network.service": 3}
+
+    closed_snap = await build_session_detail_snapshot(repo, facade, "closed12-3456-7890")
+    assert closed_snap is not None
+    assert closed_snap.is_active is False
+    assert closed_snap.closed_at == "2026-11-02T09:00:00"
+    assert closed_snap.closed_jobs_count == 7
+    assert closed_snap.total_entities == 0
+    assert closed_snap.entity_stats == {}
+
+
+@pytest.mark.asyncio
+async def test_build_organize_preview_snapshot_batches_workspace_lookups():
+    from cyguide.coordination.dashboard import (
+        OrganizePreviewSnapshot,
+        build_organize_preview_snapshot,
+    )
+
+    get_ws_calls: list[str] = []
+
+    class CountingWorkspaceRepo(_RichFakeWorkspaceRepo):
+        async def get_workspace(self, workspace_id: str) -> dict[str, Any] | None:
+            get_ws_calls.append(workspace_id)
+            return await super().get_workspace(workspace_id)
+
+    repo = CountingWorkspaceRepo(
+        workspaces=[
+            {"id": "ws-1", "name": "Alpha", "status": "ACTIVE"},
+            {"id": "ws-2", "name": "Beta", "status": "ACTIVE"},
+        ],
+        sessions_by_ws={
+            "ws-1": [
+                {"id": "s-1", "name": "S1", "status": "ACTIVE", "workspace_id": "ws-1"},
+                {"id": "s-2", "name": "S2", "status": "CLOSED", "workspace_id": "ws-1"},
+            ]
+        },
+    )
+
+    snap = await build_organize_preview_snapshot(repo, ["s-1", "s-2", "missing"], "ws-2")
+    assert isinstance(snap, OrganizePreviewSnapshot)
+    assert snap.destination_name == "Beta"
+    assert snap.active_count == 1
+    assert snap.archived_count == 1
+    assert [(s.session_id, s.name, s.workspace_name, s.is_active) for s in snap.staged] == [
+        ("s-1", "S1", "Alpha", True),
+        ("s-2", "S2", "Alpha", False),
+    ]
+    # ws-1 was only fetched once despite two staged sessions sharing it
+    assert get_ws_calls.count("ws-1") == 1
+    assert get_ws_calls.count("ws-2") == 1

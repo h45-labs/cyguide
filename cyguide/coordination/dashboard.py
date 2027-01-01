@@ -6,15 +6,16 @@ Independent of Textual/UI widgets. Persists only safe navigation references
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from cyguide.common.recipe_progress import RecipeProgress
 from cyguide.coordination.ether.discovery import learning_tools
@@ -100,6 +101,287 @@ class DashboardSnapshot:
     tools: int | None
     workspaces: int | None
     practice_sessions: int | None
+
+
+@dataclass
+class PracticeBoardState:
+    """3-mode batch selection state machine for the Practice workspace/session board."""
+
+    mode: Literal["NORMAL", "DELETE", "ORGANIZE"] = "NORMAL"
+    organize_step: Literal[1, 2] = 1
+    selected_workspaces: set[str] = field(default_factory=set)
+    selected_sessions: set[str] = field(default_factory=set)
+
+    def enter_delete(self) -> None:
+        """Enter DELETE mode and clear any prior selections."""
+        self.mode = "DELETE"
+        self.organize_step = 1
+        self.selected_workspaces.clear()
+        self.selected_sessions.clear()
+
+    def enter_organize(self) -> None:
+        """Enter ORGANIZE mode at step 1 and clear any prior selections."""
+        self.mode = "ORGANIZE"
+        self.organize_step = 1
+        self.selected_workspaces.clear()
+        self.selected_sessions.clear()
+
+    def advance_organize(self) -> bool:
+        """Advance from ORGANIZE step 1 to step 2 if at least one session is selected."""
+        if self.mode == "ORGANIZE" and self.organize_step == 1 and self.selected_sessions:
+            self.organize_step = 2
+            return True
+        return False
+
+    def cancel(self) -> None:
+        """Reset to NORMAL mode and clear all selections."""
+        self.mode = "NORMAL"
+        self.organize_step = 1
+        self.selected_workspaces.clear()
+        self.selected_sessions.clear()
+
+    def toggle_workspace(self, workspace_id: str) -> bool:
+        """Toggle workspace selection in DELETE mode. Returns True if now selected."""
+        if self.mode != "DELETE":
+            return False
+        if workspace_id in self.selected_workspaces:
+            self.selected_workspaces.remove(workspace_id)
+            return False
+        self.selected_workspaces.add(workspace_id)
+        return True
+
+    def toggle_session(self, session_id: str) -> bool:
+        """Toggle session selection in DELETE or ORGANIZE step 1. Returns True if now selected."""
+        if not (self.mode == "DELETE" or (self.mode == "ORGANIZE" and self.organize_step == 1)):
+            return False
+        if session_id in self.selected_sessions:
+            self.selected_sessions.remove(session_id)
+            return False
+        self.selected_sessions.add(session_id)
+        return True
+
+
+@dataclass(frozen=True)
+class SessionRowSnapshot:
+    """Session summary row within a workspace detail snapshot."""
+
+    id: str
+    name: str
+    status: str
+    closed_at: str = ""
+    active_jobs: int = 0
+
+
+@dataclass(frozen=True)
+class ActivityItemSnapshot:
+    """Recent activity entry within a workspace detail snapshot."""
+
+    id: str
+    timestamp: str
+    session_name: str
+    schema_type: str
+    human_readable: str
+    finding_json: Any = None
+
+
+@dataclass(frozen=True)
+class WorkspaceDetailSnapshot:
+    """Aggregated workspace metadata, session list, stats, and recent activity."""
+
+    workspace_id: str
+    name: str
+    status: str
+    active_count: int
+    closed_count: int
+    running_jobs_total: int
+    hosts_count: int
+    services_count: int
+    display_sessions: tuple[SessionRowSnapshot, ...]
+    recent_activity: tuple[ActivityItemSnapshot, ...]
+
+
+async def build_workspace_detail_snapshot(
+    workspaces: Any,
+    power_facade: Any,
+    workspace_id: str,
+    *,
+    session_filter: str = "ACTIVE",
+    activity_limit: int = 10,
+) -> WorkspaceDetailSnapshot | None:
+    """Aggregate workspace metadata, sessions, stats, and recent activity in one coordination call."""
+    ws = await workspaces.get_workspace(workspace_id)
+    if not ws:
+        return None
+
+    all_sessions, ws_stats, activity = await asyncio.gather(
+        workspaces.list_sessions(workspace_id),
+        workspaces.get_stats(workspace_id=workspace_id),
+        workspaces.get_recent_activity(workspace_id, limit=activity_limit),
+    )
+
+    active_sessions = [s for s in all_sessions if s.get("status") == "ACTIVE"]
+    closed_sessions = [s for s in all_sessions if s.get("status") == "CLOSED"]
+    running_jobs_total = sum(power_facade.get_active_jobs_count(s["id"]) for s in all_sessions)
+    selected_list = closed_sessions if session_filter == "HISTORY" else active_sessions
+    display_sessions = tuple(
+        SessionRowSnapshot(
+            id=str(s["id"]),
+            name=str(s.get("name", "")),
+            status=str(s.get("status", "ACTIVE")),
+            closed_at=str(s.get("closed_at") or ""),
+            active_jobs=int(power_facade.get_active_jobs_count(s["id"])),
+        )
+        for s in selected_list
+    )
+    recent_activity = tuple(
+        ActivityItemSnapshot(
+            id=str(a.get("id", "")),
+            timestamp=str(a.get("timestamp") or ""),
+            session_name=str(a.get("session_name", "")),
+            schema_type=str(a.get("schema_type", "")),
+            human_readable=str(a.get("human_readable", "")),
+            finding_json=a.get("finding_json"),
+        )
+        for a in activity
+    )
+
+    return WorkspaceDetailSnapshot(
+        workspace_id=str(ws.get("id", workspace_id)),
+        name=str(ws.get("name", "")),
+        status=str(ws.get("status", "ACTIVE")),
+        active_count=len(active_sessions),
+        closed_count=len(closed_sessions),
+        running_jobs_total=int(running_jobs_total),
+        hosts_count=int(ws_stats.get("network.host", 0)),
+        services_count=int(ws_stats.get("network.service", 0)),
+        display_sessions=display_sessions,
+        recent_activity=recent_activity,
+    )
+
+
+@dataclass(frozen=True)
+class SessionDetailSnapshot:
+    """Aggregated session metadata, job counts, and entity breakdown."""
+
+    session_id: str
+    name: str
+    short_id: str
+    status: str
+    is_active: bool
+    created_at: str
+    closed_at: str
+    active_jobs_count: int
+    closed_jobs_count: int
+    total_entities: int
+    entity_stats: dict[str, int]
+
+
+async def build_session_detail_snapshot(
+    workspaces: Any,
+    power_facade: Any,
+    session_id: str,
+) -> SessionDetailSnapshot | None:
+    """Aggregate session metadata, stats, and job counts in one coordination call."""
+    session = await workspaces.get_session(session_id)
+    if not session:
+        return None
+
+    stats, closed_jobs_count = await asyncio.gather(
+        workspaces.get_stats(session_id),
+        power_facade.get_closed_events_count(session_id),
+    )
+    active_jobs_count = int(power_facade.get_active_jobs_count(session_id))
+    total_entities = int(stats.get("total", sum(v for k, v in stats.items() if k != "total")))
+    entity_stats = {k: int(v) for k, v in stats.items() if k != "total" and v > 0}
+    status = str(session.get("status", "ACTIVE"))
+    sid = str(session.get("id", session_id))
+
+    return SessionDetailSnapshot(
+        session_id=sid,
+        name=str(session.get("name", "Untitled Session")),
+        short_id=sid[:8],
+        status=status,
+        is_active=status == "ACTIVE",
+        created_at=str(session.get("created_at") or ""),
+        closed_at=str(session.get("closed_at") or ""),
+        active_jobs_count=active_jobs_count,
+        closed_jobs_count=int(closed_jobs_count),
+        total_entities=total_entities,
+        entity_stats=entity_stats,
+    )
+
+
+@dataclass(frozen=True)
+class OrganizeStagedSession:
+    """Staged session metadata for ORGANIZE step 2 preview."""
+
+    session_id: str
+    name: str
+    workspace_name: str
+    is_active: bool
+
+
+@dataclass(frozen=True)
+class OrganizePreviewSnapshot:
+    """Aggregated ORGANIZE step 2 staged sessions and destination workspace."""
+
+    staged: tuple[OrganizeStagedSession, ...]
+    active_count: int
+    archived_count: int
+    destination_name: str
+
+
+async def build_organize_preview_snapshot(
+    workspaces: Any,
+    selected_session_ids: list[str] | set[str],
+    dest_workspace_id: str | None = None,
+) -> OrganizePreviewSnapshot:
+    """Aggregate staged sessions and destination workspace with deduplicated workspace lookups."""
+    ws_cache: dict[str, dict[str, Any] | None] = {}
+
+    async def _get_ws(ws_id: str) -> dict[str, Any] | None:
+        if not ws_id:
+            return None
+        if ws_id not in ws_cache:
+            ws_cache[ws_id] = await workspaces.get_workspace(ws_id)
+        return ws_cache[ws_id]
+
+    staged: list[OrganizeStagedSession] = []
+    active_count = 0
+    archived_count = 0
+
+    for sid in list(selected_session_ids):
+        sess = await workspaces.get_session(sid)
+        if not sess:
+            continue
+        ws = await _get_ws(str(sess.get("workspace_id", "")))
+        ws_name = str(ws.get("name", "Unknown")) if ws else "Unknown"
+        is_active = sess.get("status") == "ACTIVE"
+        if is_active:
+            active_count += 1
+        else:
+            archived_count += 1
+        staged.append(
+            OrganizeStagedSession(
+                session_id=str(sid),
+                name=str(sess.get("name", "")),
+                workspace_name=ws_name,
+                is_active=is_active,
+            )
+        )
+
+    dest_name = "None"
+    if dest_workspace_id:
+        dest_ws = await _get_ws(dest_workspace_id)
+        if dest_ws:
+            dest_name = str(dest_ws.get("name", "None"))
+
+    return OrganizePreviewSnapshot(
+        staged=tuple(staged),
+        active_count=active_count,
+        archived_count=archived_count,
+        destination_name=dest_name,
+    )
 
 
 class DashboardService:
