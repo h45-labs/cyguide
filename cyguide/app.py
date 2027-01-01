@@ -261,6 +261,7 @@ import subprocess
 from typing import Any, Dict, List, Optional
 
 from cyguide.common.preferences import PreferencesStore
+from cyguide.coordination.config_service import ConfigService
 from cyguide.coordination.ether.discovery import load_registry
 from cyguide.coordination.ether.execution import local_caller
 from cyguide.coordination.ether.persistence import initialized_store, learning_sandbox
@@ -413,6 +414,7 @@ class CyGuideApp(App):
 
         # Persistent preferences store deep module
         self.preferences = PreferencesStore(data_dir=self.data_dir, db_path=self.db_path)
+        self.config_service = ConfigService(self.preferences, data_dir=self.data_dir)
         self.settings: Dict[str, Any] = self.preferences.all()
         self.animations_enabled: bool = self.settings.get("animations_enabled", False)
 
@@ -438,43 +440,7 @@ class CyGuideApp(App):
 
         # Multi-key profiles and active key configuration
         self.use_cloud_api: bool = self.settings.get("use_cloud_api", True)
-        raw_cloud_keys = self.settings.get("cloud_keys")
-        if raw_cloud_keys is not None:
-            self.cloud_keys: List[Dict[str, Any]] = []
-            for k in raw_cloud_keys:
-                kd = dict(k)
-                if is_placeholder_key(kd.get("api_key")):
-                    kd["api_key"] = ""
-                self.cloud_keys.append(kd)
-        else:
-            self.cloud_keys = []
-            from cyguide.coordination.config_service import get_cloud_env_defaults
-
-            env_defaults = get_cloud_env_defaults()
-            env_key = self.settings.get("api_key") or env_defaults["api_key"]
-            if env_key and not is_placeholder_key(env_key):
-                self.cloud_keys = [
-                    {
-                        "id": "key_1",
-                        "name": "Primary Key",
-                        "provider": self.settings.get("api_type")
-                        or env_defaults["api_type"]
-                        or "openai",
-                        "api_key": env_key,
-                        "model": self.settings.get("api_model") or env_defaults["api_model"],
-                        "base_url": self.settings.get("api_base") or env_defaults["api_base"],
-                        "enabled": True,
-                    }
-                ]
-
-        self.active_key_id: Optional[str] = self.settings.get("active_key_id")
-        if self.cloud_keys:
-            if not self.active_key_id or not any(
-                k.get("id") == self.active_key_id for k in self.cloud_keys
-            ):
-                self.active_key_id = self.cloud_keys[0]["id"]
-        else:
-            self.active_key_id = None
+        self.cloud_keys, self.active_key_id = self.config_service.load_cloud_key_state()
 
     def get_active_cloud_key(self) -> Optional[Dict[str, Any]]:
         """Return the active cloud key profile dictionary."""
@@ -489,28 +455,17 @@ class CyGuideApp(App):
         """Switch the active cloud API key and reload the explanation engine."""
         if not hasattr(self, "cloud_keys") or not self.cloud_keys:
             return
-        found = False
-        target_name = key_id
-        for k in self.cloud_keys:
-            if k.get("id") == key_id:
-                self.active_key_id = key_id
-                target_name = k.get("name") or k.get("provider") or key_id
-                found = True
-                break
-        if found:
-            self.save_settings(
-                {
-                    "active_key_id": self.active_key_id,
-                    "cloud_keys": self.cloud_keys,
-                }
-            )
-            if hasattr(self, "explainer_backend") and hasattr(
-                self.explainer_backend, "set_active_key"
-            ):
-                self.explainer_backend.set_active_key(self.active_key_id)
-            else:
-                self.reload_explainer()
-            self.notify(f"Switched active AI key to: {target_name}", title="AI Key Switcher")
+        target = self.config_service.switch_active_key(key_id, cloud_keys=self.cloud_keys)
+        if target is None:
+            return
+        self.active_key_id = key_id
+        self.settings = self.preferences.all()
+        target_name = target.get("name") or target.get("provider") or key_id
+        if hasattr(self, "explainer_backend") and hasattr(self.explainer_backend, "set_active_key"):
+            self.explainer_backend.set_active_key(self.active_key_id)
+        else:
+            self.reload_explainer()
+        self.notify(f"Switched active AI key to: {target_name}", title="AI Key Switcher")
 
     def _get_settings_path(self) -> Optional[str]:
         if self.db_path == ":memory:":
@@ -1031,81 +986,39 @@ class CyGuideApp(App):
         await old_power.executor.shutdown()
         await old_store.close()
 
-    def action_show_config_palette(self) -> None:
-        """Open the Configuration modal dialog directly."""
-        self.action_show_config()
-
-    def action_show_ollama_palette(self) -> None:
-        """Open the Configuration modal dialog focused on Ollama."""
-        self.action_show_config(focus_target="ollama")
-
-    def action_show_cloud_api_palette(self) -> None:
-        """Open the Configuration modal dialog focused on Cloud API."""
-        self.action_show_config(focus_target="api_key")
-
-    def action_show_database_palette(self) -> None:
-        """Open the Configuration modal dialog focused on Database."""
-        self.action_show_config(focus_target="db_path")
-
-    def action_show_exports_palette(self) -> None:
-        """Open the Configuration modal dialog focused on Session Exports Directory."""
-        self.action_show_config(focus_target="exports_dir")
-
-    def action_show_reports_palette(self) -> None:
-        """Open the Configuration modal dialog focused on Markdown Reports Directory."""
-        self.action_show_config(focus_target="reports_dir")
-
-    def action_show_tools_palette(self) -> None:
-        """Open the Configuration modal dialog focused on Tools."""
-        self.action_show_config(focus_target="tools_dir")
-
     def action_toggle_ollama(self) -> None:
         """Toggle local Ollama LLM mode on or off."""
-        self.use_ollama = not self.use_ollama
-        self.save_settings({"use_ollama": self.use_ollama})
+        self.use_ollama = self.config_service.toggle_ollama(self.use_ollama)
+        self.settings = self.preferences.all()
         self.reload_explainer()
         status = "Enabled" if self.use_ollama else "Disabled (Cloud API / Fallback)"
         self.notify(f"Ollama Mode {status}", title="Ollama Config")
 
     def action_toggle_cloud_api(self) -> None:
         """Toggle cloud AI access on or off."""
-        self.use_cloud_api = not getattr(self, "use_cloud_api", True)
-        self.save_settings({"use_cloud_api": self.use_cloud_api})
+        self.use_cloud_api = self.config_service.toggle_cloud_api(
+            getattr(self, "use_cloud_api", True)
+        )
+        self.settings = self.preferences.all()
         self.reload_explainer()
         status = "Enabled" if self.use_cloud_api else "Disabled (Local Ollama Only)"
         self.notify(f"Cloud AI Access {status}", title="Cloud AI Config")
 
     def action_reset_config_defaults(self) -> None:
         """Reset configuration to initial defaults while preserving saved Cloud AI keys."""
-        self.use_ollama = False
-        self.use_cloud_api = True
-        self.ollama_model = "gemma"
-        default_db = get_default_db_path(getattr(self, "data_dir", None))
-        self.db_path = default_db
-        self.tools_dir = None
-        self.exports_dir = None
-        self.reports_dir = None
-        # Preserve user's configured cloud keys
-        existing_keys = (
-            list(self.cloud_keys)
-            if hasattr(self, "cloud_keys") and self.cloud_keys is not None
-            else []
+        defaults = self.config_service.reset_to_defaults(
+            cloud_keys=getattr(self, "cloud_keys", None),
+            active_key_id=getattr(self, "active_key_id", None),
+            persist=True,
         )
-        existing_active = self.active_key_id
-        self.save_settings(
-            {
-                "use_ollama": False,
-                "use_cloud_api": True,
-                "ollama_model": "gemma",
-                "ollama_base_url": "http://localhost:11434",
-                "cloud_keys": existing_keys,
-                "active_key_id": existing_active,
-                "db_path": default_db,
-                "tools_dir": None,
-                "exports_dir": None,
-                "reports_dir": None,
-            }
-        )
+        self.use_ollama = defaults["use_ollama"]
+        self.use_cloud_api = defaults["use_cloud_api"]
+        self.ollama_model = defaults["ollama_model"]
+        self.db_path = defaults["db_path"]
+        self.tools_dir = defaults["tools_dir"]
+        self.exports_dir = defaults["exports_dir"]
+        self.reports_dir = defaults["reports_dir"]
+        self.settings = self.preferences.all()
         self.reload_explainer()
         self.reload_registry()
         self.mark_home_refresh_needed()

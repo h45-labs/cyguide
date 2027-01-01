@@ -3,10 +3,11 @@
 import re
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence
-from urllib.parse import urlparse
 
 from textual.widget import Widget
 from textual.widgets import Label
+
+from cyguide.coordination.config_service import validate_http_url
 
 _CREDENTIAL_PATTERNS = (
     re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{8,}", re.IGNORECASE),
@@ -34,23 +35,7 @@ def sanitize_feedback_message(message: str, secrets: Sequence[str] = ()) -> str:
     return cleaned
 
 
-def validate_http_url(raw_url: str, field_name: str = "URL") -> Optional[str]:
-    """Validate an optional HTTP/HTTPS URL, returning an actionable message on error."""
-    raw = (raw_url or "").strip()
-    if not raw:
-        return None
-    if any(ch.isspace() for ch in raw):
-        return f"Remove spaces from {field_name}."
-    candidate = raw if "://" in raw else f"http://{raw}"
-    try:
-        parsed = urlparse(candidate)
-        if not parsed.hostname or parsed.port == 0:
-            raise ValueError
-    except ValueError:
-        return f"Enter a valid host and port for {field_name}."
-    if parsed.scheme not in ("http", "https"):
-        return f"Use http:// or https:// for {field_name}."
-    return None
+__all__ = ["validate_http_url"]
 
 
 class FormErrorLabel(Label):

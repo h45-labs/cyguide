@@ -4,7 +4,7 @@ hypothesis = pytest.importorskip("hypothesis")
 from hypothesis import given  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
-from cyguide.ui.screens.config_modal import KeyProfileManager
+from cyguide.coordination.config_service import KeyProfileManager
 
 pytestmark = pytest.mark.fast
 

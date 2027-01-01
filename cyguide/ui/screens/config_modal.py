@@ -1,21 +1,24 @@
-"""Configuration modal dialog and Command Palette providers for CyGuide."""
+"""Configuration modal dialog for CyGuide."""
 
 import asyncio
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from textual import events, work
 from textual.app import ComposeResult
-from textual.command import DiscoveryHit, Hit, Hits, Provider
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Switch, Tab, TabbedContent, TabPane, Tabs
 
 from cyguide.common import is_placeholder_key
+from cyguide.common.preferences import PreferencesStore
 from cyguide.coordination.config_service import (
+    PROVIDER_PRESETS,
+    ConfigDraft,
+    ConfigService,
+    KeyProfileManager,
     check_ollama_status,
     describe_db_path_status,
     describe_tools_dir_status,
-    get_cloud_env_defaults,
     inspect_tools_directory,
     normalize_and_validate_db_path,
     normalize_and_validate_export_dir,
@@ -23,6 +26,7 @@ from cyguide.coordination.config_service import (
     normalize_and_validate_tools_dir,
     normalize_ollama_url,
     probe_cloud_api,
+    resolve_provider_preset,
 )
 from cyguide.coordination.ether.discovery import load_error_count, tool_names
 from cyguide.paths import get_default_db_path, get_default_exports_dir, get_default_reports_dir
@@ -34,7 +38,6 @@ from cyguide.ui.widgets.forms import (
     clear_field_error,
     focus_first_invalid,
     sanitize_feedback_message,
-    validate_http_url,
 )
 
 
@@ -55,398 +58,6 @@ def format_key_status_pill(raw_key: Optional[str], is_active: bool) -> str:
     return "[dim]▪ Standby[/dim]"
 
 
-PROVIDER_PRESETS: Dict[str, Dict[str, str]] = {
-    "openai": {
-        "base_url": "https://api.openai.com/v1",
-        "model": "gpt-4o",
-    },
-    "groq": {
-        "base_url": "https://api.groq.com/openai/v1",
-        "model": "llama-3.3-70b-versatile",
-    },
-    "anthropic": {
-        "base_url": "https://api.anthropic.com/v1",
-        "model": "claude-3-5-sonnet-20241022",
-    },
-    "openrouter": {
-        "base_url": "https://openrouter.ai/api/v1",
-        "model": "meta-llama/llama-3.3-70b-instruct",
-    },
-    "deepseek": {
-        "base_url": "https://api.deepseek.com/v1",
-        "model": "deepseek-chat",
-    },
-    "gemini": {
-        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "model": "gemini-1.5-pro",
-    },
-}
-
-
-class KeyProfileManager:
-    """Pure domain controller managing AI cloud key profiles independently of Textual DOM."""
-
-    def __init__(
-        self,
-        cloud_keys: Optional[List[Dict[str, Any]]] = None,
-        active_key_id: Optional[str] = None,
-        editing_profile_id: Optional[str] = None,
-    ):
-        self.cloud_keys: List[Dict[str, Any]] = list(cloud_keys or [])
-        self.active_key_id: Optional[str] = active_key_id
-        self.editing_profile_id: Optional[str] = editing_profile_id
-
-    def add_key_profile(
-        self,
-        name: Optional[str] = None,
-        provider: str = "",
-        api_key: str = "",
-        model: str = "",
-        base_url: str = "",
-    ) -> Dict[str, Any]:
-        import time
-
-        new_id = f"key_{len(self.cloud_keys) + 1}_{int(time.time() * 1000) % 10000}"
-        new_name = name or f"Key {len(self.cloud_keys) + 1}"
-        new_prof = {
-            "id": new_id,
-            "name": new_name,
-            "provider": provider,
-            "api_key": api_key,
-            "model": model,
-            "base_url": base_url,
-        }
-        self.cloud_keys.append(new_prof)
-        if not self.active_key_id:
-            self.active_key_id = new_id
-        self.editing_profile_id = new_id
-        return new_prof
-
-    def delete_key_profile(self, kid: str) -> Optional[Dict[str, Any]]:
-        target = None
-        for k in self.cloud_keys:
-            if k.get("id") == kid:
-                target = k
-                break
-        self.cloud_keys = [k for k in self.cloud_keys if k.get("id") != kid]
-        if self.active_key_id == kid:
-            self.active_key_id = self.cloud_keys[0]["id"] if self.cloud_keys else None
-        if self.editing_profile_id == kid:
-            self.editing_profile_id = self.active_key_id or (
-                self.cloud_keys[0]["id"] if self.cloud_keys else None
-            )
-        return target
-
-    def set_active_key(self, kid: str) -> None:
-        self.active_key_id = kid
-
-    def get_active_profile(self) -> Optional[Dict[str, Any]]:
-        if not self.cloud_keys:
-            return None
-        return next(
-            (k for k in self.cloud_keys if k.get("id") == self.active_key_id),
-            self.cloud_keys[0],
-        )
-
-    def get_editing_profile(self) -> Optional[Dict[str, Any]]:
-        return next(
-            (k for k in self.cloud_keys if k.get("id") == self.editing_profile_id),
-            None,
-        )
-
-    def validate_key_uniqueness(self, candidate_key: str, exclude_id: Optional[str] = None) -> bool:
-        clean = (candidate_key or "").strip().strip("\"'")
-        if not clean or is_placeholder_key(clean):
-            return True
-        for k in self.cloud_keys:
-            if exclude_id and k.get("id") == exclude_id:
-                continue
-            existing = (k.get("api_key") or "").strip().strip("\"'")
-            if existing and existing == clean:
-                return False
-        return True
-
-
-class ConfigProvider(Provider):
-    """Command Palette provider for CyGuide Configuration.
-
-    Provides direct access to open the full configuration panel or focused settings.
-    """
-
-    @property
-    def category_commands(self) -> List[Tuple[str, Callable[[], None]]]:
-        app = self.app
-        use_ollama = getattr(app, "use_ollama", False)
-        ollama_status = "[bold green]● ON[/bold green]" if use_ollama else "[dim]⊘ OFF[/dim]"
-        settings = getattr(app, "settings", {}) or {}
-        env_defaults = get_cloud_env_defaults()
-        has_key = bool(
-            any(k.get("api_key") for k in getattr(app, "cloud_keys", [])) or env_defaults["api_key"]
-        )
-        api_status = "[bold green]● Configured[/bold green]" if has_key else "[dim]— Not set[/dim]"
-
-        return [
-            (
-                "Open Full Configuration Panel  ⚙",
-                lambda: app.action_show_config(),
-            ),
-            (
-                f"Ollama (Local LLM)  {ollama_status}",
-                lambda: app.action_show_config(focus_target="ollama"),
-            ),
-            (
-                f"API Keys & Cloud AI  {api_status}",
-                lambda: app.action_show_config(focus_target="api_key"),
-            ),
-            (
-                "Database Settings",
-                lambda: app.action_show_config(focus_target="db_path"),
-            ),
-            (
-                "Tools Directory",
-                lambda: app.action_show_config(focus_target="tools_dir"),
-            ),
-            (
-                "Reset Configuration to Defaults",
-                lambda: app.action_reset_config_defaults(),
-            ),
-        ]
-
-    @property
-    def deep_search_commands(self) -> List[Tuple[str, Callable[[], None]]]:
-        app = self.app
-        ollama_model = getattr(app, "ollama_model", "gemma") or "gemma"
-        settings = getattr(app, "settings", {}) or {}
-        api_model = settings.get("api_model") or get_cloud_env_defaults()["api_model"] or "gpt-4o"
-        db_path = getattr(app, "db_path", None) or get_default_db_path()
-        tools_dir = getattr(app, "tools_dir", None) or "bundled tools/"
-        exports_dir = getattr(app, "exports_dir", None) or (
-            app.get_exports_dir() if hasattr(app, "get_exports_dir") else get_default_exports_dir()
-        )
-        reports_dir = getattr(app, "reports_dir", None) or (
-            app.get_reports_dir() if hasattr(app, "get_reports_dir") else get_default_reports_dir()
-        )
-
-        return [
-            *self.category_commands,
-            (
-                f"Ollama Model: {ollama_model}",
-                lambda: app.action_show_config(focus_target="ollama_model"),
-            ),
-            (
-                f"Cloud API Model: {api_model}",
-                lambda: app.action_show_config(focus_target="api_model"),
-            ),
-            (f"Database Path: {db_path}", lambda: app.action_show_config(focus_target="db_path")),
-            (
-                f"Session Exports Directory: {exports_dir}",
-                lambda: app.action_show_config(focus_target="exports_dir"),
-            ),
-            (
-                f"Markdown Reports Directory: {reports_dir}",
-                lambda: app.action_show_config(focus_target="reports_dir"),
-            ),
-            (
-                f"Tools Directory: {tools_dir}",
-                lambda: app.action_show_config(focus_target="tools_dir"),
-            ),
-        ]
-
-    async def discover(self) -> Hits:
-        for name, callback in self.category_commands:
-            yield DiscoveryHit(name, callback)
-
-    async def search(self, query: str) -> Hits:
-        matcher = self.matcher(query)
-        for name, callback in self.deep_search_commands:
-            if (match := matcher.match(name)) > 0:
-                yield Hit(match, matcher.highlight(name), callback)
-
-
-class BaseConfigCommandProvider(Provider):
-    """Deep base provider encapsulating discover and fuzzy-search command dispatch."""
-
-    @property
-    def commands(self) -> List[Tuple[str, Callable[[], None]]]:
-        """Subclasses declare their (name, action) command list."""
-        return []
-
-    async def discover(self) -> Hits:
-        for name, callback in self.commands:
-            yield DiscoveryHit(name, callback)
-
-    async def search(self, query: str) -> Hits:
-        matcher = self.matcher(query)
-        for name, callback in self.commands:
-            if (match := matcher.match(name)) > 0:
-                yield Hit(match, matcher.highlight(name), callback)
-
-
-class OllamaConfigProvider(BaseConfigCommandProvider):
-    """Sub-palette provider for local Ollama configuration."""
-
-    @property
-    def commands(self) -> List[Tuple[str, Callable[[], None]]]:
-        app = self.app
-        use_ollama = getattr(app, "use_ollama", False)
-        ollama_status = "[bold green]● ON[/bold green]" if use_ollama else "[dim]⊘ OFF[/dim]"
-        ollama_model = getattr(app, "ollama_model", "gemma") or "gemma"
-        settings = getattr(app, "settings", {}) or {}
-        ollama_base_url = settings.get("ollama_base_url", "http://localhost:11434")
-
-        return [
-            (
-                f"Toggle Local LLM  {ollama_status}",
-                lambda: app.action_toggle_ollama(),
-            ),
-            (
-                f"Ollama Model  [cyan]{ollama_model}[/cyan]",
-                lambda: app.action_show_config(focus_target="ollama_model"),
-            ),
-            (
-                f"Ollama Base URL  [dim]{ollama_base_url}[/dim]",
-                lambda: app.action_show_config(focus_target="ollama_base_url"),
-            ),
-            (
-                "Open Configuration Panel  ⚙",
-                lambda: app.action_show_config(focus_target="ollama"),
-            ),
-        ]
-
-
-class CloudAPIConfigProvider(BaseConfigCommandProvider):
-    """Sub-palette provider for Cloud AI and API key configuration."""
-
-    @property
-    def commands(self) -> List[Tuple[str, Callable[[], None]]]:
-        app = self.app
-        settings = getattr(app, "settings", {}) or {}
-        env_defaults = get_cloud_env_defaults()
-        api_type = settings.get("api_type") or env_defaults["api_type"] or "openai"
-        raw_key = (
-            settings.get("api_key") or env_defaults["api_key"] or env_defaults["groq_api_key"] or ""
-        )
-        masked_key = (
-            f"{raw_key[:4]}...{raw_key[-4:]}"
-            if len(raw_key) > 8
-            else ("Set" if raw_key else "Not set")
-        )
-        api_model = settings.get("api_model") or env_defaults["api_model"] or "gpt-4o"
-        api_base = (
-            settings.get("api_base") or env_defaults["api_base"] or "https://api.openai.com/v1"
-        )
-
-        cmds: List[Tuple[str, Callable[[], None]]] = []
-
-        use_cloud = getattr(app, "use_cloud_api", True)
-        cloud_status = "[bold green]● ON[/bold green]" if use_cloud else "[dim]⊘ OFF[/dim]"
-        cmds.append(
-            (
-                f"Toggle Cloud AI Access  {cloud_status}",
-                lambda: app.action_toggle_cloud_api(),
-            )
-        )
-
-        # If multiple keys are configured, provide quick key switching options
-        cloud_keys = getattr(app, "cloud_keys", [])
-        active_id = getattr(app, "active_key_id", None)
-        if len(cloud_keys) > 1:
-            for k in cloud_keys:
-                k_id = k.get("id")
-                k_name = k.get("name") or k.get("provider") or k_id
-                k_model = k.get("model", "")
-                is_active = k_id == active_id
-                status_badge = (
-                    "[bold green]● Active[/bold green]" if is_active else "[dim]▪ Switch[/dim]"
-                )
-                label = (
-                    f"Switch Active Key: {k_name} ({k_model})  {status_badge}"
-                    if k_model
-                    else f"Switch Active Key: {k_name}  {status_badge}"
-                )
-                cmds.append((label, lambda kid=k_id: app.action_switch_active_key(kid)))
-
-        cmds.extend(
-            [
-                (
-                    f"API Key  [dim]{masked_key}[/dim]",
-                    lambda: app.action_show_config(focus_target="api_key"),
-                ),
-                (
-                    f"Provider Type  [cyan]{api_type}[/cyan]",
-                    lambda: app.action_show_config(focus_target="api_type"),
-                ),
-                (
-                    f"Cloud Model  [cyan]{api_model}[/cyan]",
-                    lambda: app.action_show_config(focus_target="api_model"),
-                ),
-                (
-                    f"API Base URL  [dim]{api_base}[/dim]",
-                    lambda: app.action_show_config(focus_target="api_base"),
-                ),
-                (
-                    "Open Configuration Panel  ⚙",
-                    lambda: app.action_show_config(focus_target="api"),
-                ),
-            ]
-        )
-        return cmds
-
-
-class DatabaseConfigProvider(BaseConfigCommandProvider):
-    """Sub-palette provider for Database configuration."""
-
-    @property
-    def commands(self) -> List[Tuple[str, Callable[[], None]]]:
-        app = self.app
-        db_path = getattr(app, "db_path", None) or get_default_db_path()
-        exports_dir = getattr(app, "exports_dir", None) or (
-            app.get_exports_dir() if hasattr(app, "get_exports_dir") else get_default_exports_dir()
-        )
-        reports_dir = getattr(app, "reports_dir", None) or (
-            app.get_reports_dir() if hasattr(app, "get_reports_dir") else get_default_reports_dir()
-        )
-
-        return [
-            (
-                f"Database Path  [dim]{db_path}[/dim]",
-                lambda: app.action_show_config(focus_target="db_path"),
-            ),
-            (
-                f"Session Exports Directory  [dim]{exports_dir}[/dim]",
-                lambda: app.action_show_config(focus_target="exports_dir"),
-            ),
-            (
-                f"Markdown Reports Directory  [dim]{reports_dir}[/dim]",
-                lambda: app.action_show_config(focus_target="reports_dir"),
-            ),
-            (
-                "Open Configuration Panel  ⚙",
-                lambda: app.action_show_config(focus_target="db_path"),
-            ),
-        ]
-
-
-class ToolsConfigProvider(BaseConfigCommandProvider):
-    """Sub-palette provider for Tools directory configuration."""
-
-    @property
-    def commands(self) -> List[Tuple[str, Callable[[], None]]]:
-        app = self.app
-        tools_dir = getattr(app, "tools_dir", None) or "bundled tools/"
-
-        return [
-            (
-                f"Tools Directory Path  [dim]{tools_dir}[/dim]",
-                lambda: app.action_show_config(focus_target="tools_dir"),
-            ),
-            (
-                "Open Configuration Panel  ⚙",
-                lambda: app.action_show_config(focus_target="tools_dir"),
-            ),
-        ]
-
-
 class ConfigModal(ModalScreen[None]):
     """Modal dialog displaying and editing all CyGuide configuration options."""
 
@@ -464,13 +75,45 @@ class ConfigModal(ModalScreen[None]):
     def __init__(self, focus_target: Optional[str] = None):
         super().__init__()
         self.focus_target = focus_target
-        self.cloud_keys: List[Dict[str, Any]] = []
-        self.active_key_id: Optional[str] = None
-        self.editing_profile_id: Optional[str] = None
+        self._profiles = KeyProfileManager()
         self.is_dirty: bool = False
         self._is_loading_inputs: bool = True
         self._ollama_reachable: Optional[bool] = None
         self._previous_focus: Any = None
+
+    @property
+    def cloud_keys(self) -> List[Dict[str, Any]]:
+        return self._profiles.cloud_keys
+
+    @cloud_keys.setter
+    def cloud_keys(self, value: List[Dict[str, Any]]) -> None:
+        self._profiles.cloud_keys = list(value)
+
+    @property
+    def active_key_id(self) -> Optional[str]:
+        return self._profiles.active_key_id
+
+    @active_key_id.setter
+    def active_key_id(self, value: Optional[str]) -> None:
+        self._profiles.active_key_id = value
+
+    @property
+    def editing_profile_id(self) -> Optional[str]:
+        return self._profiles.editing_profile_id
+
+    @editing_profile_id.setter
+    def editing_profile_id(self, value: Optional[str]) -> None:
+        self._profiles.editing_profile_id = value
+
+    def _get_config_service(self) -> ConfigService:
+        svc = getattr(self.app, "config_service", None)
+        if svc is not None:
+            return svc
+        prefs = getattr(self.app, "preferences", None) or PreferencesStore(
+            data_dir=getattr(self.app, "data_dir", None),
+            db_path=getattr(self.app, "db_path", None),
+        )
+        return ConfigService(prefs, data_dir=getattr(self.app, "data_dir", None))
 
     def action_dismiss_modal(self) -> None:
         self.dismiss()
@@ -505,21 +148,10 @@ class ConfigModal(ModalScreen[None]):
         self._update_test_button_label(tab_id)
 
     def _get_active_profile_dict(self) -> Optional[Dict[str, Any]]:
-        if not self.cloud_keys:
-            return None
-        for k in self.cloud_keys:
-            if k.get("id") == self.active_key_id:
-                return k
-        return self.cloud_keys[0]
+        return self._profiles.get_active_profile()
 
     def _get_editing_profile_dict(self) -> Optional[Dict[str, Any]]:
-        if not self.cloud_keys:
-            return None
-        if self.editing_profile_id:
-            for k in self.cloud_keys:
-                if k.get("id") == self.editing_profile_id:
-                    return k
-        return self._get_active_profile_dict()
+        return self._profiles.get_editing_profile() or self._profiles.get_active_profile()
 
     def _build_key_card(self, k: Dict[str, Any]) -> Vertical:
         kid = k.get("id", "")
@@ -1570,19 +1202,8 @@ class ConfigModal(ModalScreen[None]):
         self.app.notify(f"Set '{name}' as the active AI engine", title="Active Key Set")
 
     async def _delete_key_profile(self, kid: str) -> None:
-        deleted_name = kid
-        for k in self.cloud_keys:
-            if k.get("id") == kid:
-                deleted_name = k.get("name") or k.get("provider") or kid
-                break
-
-        self.cloud_keys = [k for k in self.cloud_keys if k.get("id") != kid]
-        if self.active_key_id == kid:
-            self.active_key_id = self.cloud_keys[0]["id"] if self.cloud_keys else None
-        if self.editing_profile_id == kid:
-            self.editing_profile_id = self.active_key_id or (
-                self.cloud_keys[0]["id"] if self.cloud_keys else None
-            )
+        deleted = self._profiles.delete_key_profile(kid)
+        deleted_name = (deleted.get("name") or deleted.get("provider") or kid) if deleted else kid
 
         await self._rebuild_keys_list()
         if self.editing_profile_id:
@@ -1618,28 +1239,14 @@ class ConfigModal(ModalScreen[None]):
         self.app.notify(f"Deleted key profile '{deleted_name}'", title="Key Removed")
 
     async def _add_new_key_profile(self) -> None:
-        import time
-
         if self.editing_profile_id:
             self._sync_inputs_to_profile(self.editing_profile_id)
 
-        new_id = f"key_{len(self.cloud_keys) + 1}_{int(time.time() * 1000) % 10000}"
-        new_name = f"Key {len(self.cloud_keys) + 1}"
-        new_prof = {
-            "id": new_id,
-            "name": new_name,
-            "provider": "",
-            "api_key": "",
-            "model": "",
-            "base_url": "",
-            "enabled": True,
-        }
-        self.cloud_keys.append(new_prof)
-        self.editing_profile_id = new_id
+        new_prof = self._profiles.add_key_profile()
+        new_id = new_prof["id"]
+        new_name = new_prof["name"]
         self._new_profile_id = new_id
         self._profile_before_edit = None
-        if not self.active_key_id:
-            self.active_key_id = new_id
 
         await self._rebuild_keys_list()
         self._load_profile_to_inputs(new_id)
@@ -1952,76 +1559,34 @@ class ConfigModal(ModalScreen[None]):
         self._invalid_profile_id = None
         secrets = self._collect_secrets()
         try:
-            # 1. Read & normalize inputs without mutating user-typed values on error
-            use_ollama = self.query_one("#cfg_use_ollama", Switch).value
-            use_cloud_api = self.query_one("#cfg_use_cloud_api", Switch).value
-            ollama_model = self.query_one("#cfg_ollama_model", Input).value.strip() or "gemma"
-            raw_ollama_url = (
-                self.query_one("#cfg_ollama_base_url", Input).value.strip()
-                or "http://localhost:11434"
-            )
-            ollama_url_err = validate_http_url(raw_ollama_url, "Ollama Base URL")
-            ollama_base_url = normalize_ollama_url(raw_ollama_url)
-
+            # 1. Collect raw inputs and delegate validation/normalization to ConfigService
             if self.editing_profile_id and self.editing_profile_id != "__new__":
                 self._sync_inputs_to_profile(self.editing_profile_id)
                 secrets = self._collect_secrets()
 
-            raw_api_base = self.query_one("#cfg_api_base", Input).value.strip()
-            api_base_err = validate_http_url(raw_api_base, "API Base URL")
-
-            raw_db = self.query_one("#cfg_db_path", Input).value.strip()
-            norm_db, db_err = normalize_and_validate_db_path(
-                raw_db, getattr(self.app, "data_dir", None)
-            )
-            raw_exports = self.query_one("#cfg_exports_dir", Input).value.strip()
-            norm_exports, exports_err = normalize_and_validate_export_dir(
-                raw_exports, create_if_missing=True
-            )
-            raw_reports = self.query_one("#cfg_reports_dir", Input).value.strip()
-            norm_reports, reports_err = normalize_and_validate_report_dir(
-                raw_reports, create_if_missing=True
-            )
-            raw_tools = self.query_one("#cfg_tools_dir", Input).value.strip()
-            norm_tools, tools_err = normalize_and_validate_tools_dir(
-                raw_tools, create_if_missing=True
+            draft = ConfigDraft(
+                use_ollama=self.query_one("#cfg_use_ollama", Switch).value,
+                use_cloud_api=self.query_one("#cfg_use_cloud_api", Switch).value,
+                ollama_model=self.query_one("#cfg_ollama_model", Input).value,
+                ollama_base_url=self.query_one("#cfg_ollama_base_url", Input).value,
+                cloud_keys=self.cloud_keys,
+                active_key_id=self.active_key_id,
+                api_base=self.query_one("#cfg_api_base", Input).value,
+                db_path=self.query_one("#cfg_db_path", Input).value,
+                exports_dir=self.query_one("#cfg_exports_dir", Input).value,
+                reports_dir=self.query_one("#cfg_reports_dir", Input).value,
+                tools_dir=self.query_one("#cfg_tools_dir", Input).value,
             )
 
-            # 2. Collect all validation issues in tab/reading order
-            issues: List[FieldValidationIssue] = []
-            if ollama_url_err:
-                issues.append(FieldValidationIssue("cfg_ollama_base_url", ollama_url_err))
+            svc = self._get_config_service()
+            normalized, config_issues = await asyncio.to_thread(svc.validate_and_normalize, draft)
 
-            seen_keys: Dict[str, str] = {}
-            for prof in self.cloud_keys:
-                raw_k = prof.get("api_key", "").strip().strip("\"'")
-                if not raw_k or is_placeholder_key(raw_k):
-                    continue
-                if raw_k in seen_keys:
-                    first_name = seen_keys[raw_k]
-                    this_name = prof.get("name") or prof.get("id")
-                    self._invalid_profile_id = prof.get("id")
-                    issues.append(
-                        FieldValidationIssue(
-                            "cfg_api_key",
-                            f"Duplicate API key in '{this_name}' matches '{first_name}'. Use a unique API key.",
-                        )
-                    )
-                    break
-                seen_keys[raw_k] = prof.get("name") or prof.get("id")
-
-            if api_base_err:
-                issues.append(FieldValidationIssue("cfg_api_base", api_base_err))
-            if db_err:
-                issues.append(FieldValidationIssue("cfg_db_path", db_err))
-            if exports_err:
-                issues.append(FieldValidationIssue("cfg_exports_dir", exports_err))
-            if reports_err:
-                issues.append(FieldValidationIssue("cfg_reports_dir", reports_err))
-            if tools_err:
-                issues.append(FieldValidationIssue("cfg_tools_dir", tools_err))
-
-            if issues:
+            if config_issues or normalized is None:
+                for ci in config_issues:
+                    if ci.profile_id:
+                        self._invalid_profile_id = ci.profile_id
+                        break
+                issues = [FieldValidationIssue(ci.field_id, ci.message) for ci in config_issues]
                 focus_first_invalid(
                     self,
                     issues,
@@ -2033,45 +1598,20 @@ class ConfigModal(ModalScreen[None]):
                 self.app.notify(first_msg, title="Validation Error", severity="error")
                 return
 
-            # Check active key ID
-            if self.cloud_keys:
-                if not self.active_key_id or not any(
-                    k.get("id") == self.active_key_id for k in self.cloud_keys
-                ):
-                    self.active_key_id = self.cloud_keys[0]["id"]
-            else:
-                self.active_key_id = None
-
-            active_prof = next(
-                (k for k in self.cloud_keys if k.get("id") == self.active_key_id), None
-            )
-            api_key = active_prof.get("api_key", "") if active_prof else ""
-            api_type = active_prof.get("provider", "") if active_prof else ""
-            api_model = active_prof.get("model", "") if active_prof else ""
-            api_base = active_prof.get("base_url", "") if active_prof else ""
-
-            # Apply defaults only if provider was chosen but endpoints left blank
-            if api_type and not api_base:
-                if api_type == "groq":
-                    api_base = "https://api.groq.com/openai/v1"
-                elif api_type == "anthropic":
-                    api_base = "https://api.anthropic.com/v1"
-                else:
-                    api_base = "https://api.openai.com/v1"
-
-            if api_type and not api_model:
-                if api_type == "groq":
-                    api_model = "llama-3.3-70b-versatile"
-                elif api_type == "anthropic":
-                    api_model = "claude-3-5-sonnet-20241022"
-                else:
-                    api_model = "gpt-4o"
+            self.cloud_keys = list(normalized.cloud_keys)
+            self.active_key_id = normalized.active_key_id
+            active_prof = self._profiles.get_active_profile()
+            api_key = normalized.api_key
+            norm_db = normalized.db_path
+            norm_tools = normalized.tools_dir
+            norm_exports = normalized.exports_dir
+            norm_reports = normalized.reports_dir
 
             app = self.app
             old_tools_dir = getattr(app, "tools_dir", None)
             old_db_path = getattr(app, "db_path", None)
 
-            # 5. Switch Database if changed
+            # 2. Switch Database if changed
             if norm_db != old_db_path:
                 try:
                     await app.switch_database(norm_db)
@@ -2083,41 +1623,26 @@ class ConfigModal(ModalScreen[None]):
             else:
                 app.db_path = norm_db
 
-            # 6. Apply App runtime properties (without mutating global os.environ)
-            app.use_ollama = use_ollama
-            app.use_cloud_api = use_cloud_api
-            app.ollama_model = ollama_model
+            # 3. Apply App runtime properties (without mutating global os.environ)
+            app.use_ollama = normalized.use_ollama
+            app.use_cloud_api = normalized.use_cloud_api
+            app.ollama_model = normalized.ollama_model
             app.tools_dir = norm_tools
             app.exports_dir = norm_exports
             app.reports_dir = norm_reports
-            app.cloud_keys = list(self.cloud_keys)
-            app.active_key_id = self.active_key_id
+            app.cloud_keys = list(normalized.cloud_keys)
+            app.active_key_id = normalized.active_key_id
 
-            # 7. Persist settings
-            updates = {
-                "use_ollama": use_ollama,
-                "use_cloud_api": use_cloud_api,
-                "ollama_model": ollama_model,
-                "ollama_base_url": ollama_base_url,
-                "api_type": api_type,
-                "api_key": api_key,
-                "api_model": api_model,
-                "api_base": api_base,
-                "cloud_keys": self.cloud_keys,
-                "active_key_id": self.active_key_id,
-                "db_path": norm_db,
-                "tools_dir": norm_tools,
-                "exports_dir": norm_exports,
-                "reports_dir": norm_reports,
-            }
-            if hasattr(app, "save_settings"):
-                await asyncio.to_thread(app.save_settings, updates)
+            # 4. Persist settings atomically through ConfigService
+            await asyncio.to_thread(svc.apply_config, normalized)
+            if hasattr(app, "preferences"):
+                app.settings = app.preferences.all()
 
-            # 8. Reload Explainer
+            # 5. Reload Explainer
             if hasattr(app, "reload_explainer"):
                 await asyncio.to_thread(app.reload_explainer)
 
-            # 9. Reload Tool Registry & check for errors
+            # 6. Reload Tool Registry & check for errors
             tool_issues = ""
             if norm_tools != old_tools_dir and hasattr(app, "reload_registry"):
                 await asyncio.to_thread(app.reload_registry)
@@ -2129,7 +1654,7 @@ class ConfigModal(ModalScreen[None]):
             ):
                 app.mark_home_refresh_needed()
 
-            # 10. Update UI state in-place (DO NOT DISMISS!)
+            # 7. Update UI state in-place (DO NOT DISMISS!)
             self.is_dirty = False
             self._refresh_tools_status_banner(norm_tools or "")
             try:
@@ -2150,7 +1675,7 @@ class ConfigModal(ModalScreen[None]):
                 pass
 
             # Inform user if credentials missing or valid
-            if use_cloud_api and (not api_key or is_placeholder_key(api_key)):
+            if normalized.use_cloud_api and (not api_key or is_placeholder_key(api_key)):
                 prof_title = active_prof.get("name") if active_prof else "None"
                 warn_msg = f"✓ Settings saved. ▲ Profile '{prof_title}' is missing an API key (Local Ollama will be used)."
                 self._set_feedback(warn_msg, "warn")
@@ -2179,20 +1704,24 @@ class ConfigModal(ModalScreen[None]):
     def reset_to_defaults(self) -> None:
         """Reset form fields to standard CLI defaults while safely preserving configured API keys."""
         try:
+            defaults = self._get_config_service().reset_to_defaults(
+                cloud_keys=self.cloud_keys,
+                active_key_id=self.active_key_id,
+                persist=False,
+            )
             self._is_loading_inputs = True
             try:
-                default_db = get_default_db_path(getattr(self.app, "data_dir", None))
-                self.query_one("#cfg_use_ollama", Switch).value = False
-                self.query_one("#cfg_use_cloud_api", Switch).value = True
+                self.query_one("#cfg_use_ollama", Switch).value = defaults["use_ollama"]
+                self.query_one("#cfg_use_cloud_api", Switch).value = defaults["use_cloud_api"]
                 try:
                     self.query_one("#cfg_cloud_switch_badge", Label).update(
                         "[bold green]● ON[/bold green]"
                     )
                 except Exception:
                     pass
-                self.query_one("#cfg_ollama_model", Input).value = "gemma"
-                self.query_one("#cfg_ollama_base_url", Input).value = "http://localhost:11434"
-                self.query_one("#cfg_db_path", Input).value = default_db
+                self.query_one("#cfg_ollama_model", Input).value = defaults["ollama_model"]
+                self.query_one("#cfg_ollama_base_url", Input).value = defaults["ollama_base_url"]
+                self.query_one("#cfg_db_path", Input).value = defaults["db_path"]
                 self.query_one("#cfg_tools_dir", Input).value = ""
                 self.query_one("#cfg_exports_dir", Input).value = ""
                 self.query_one("#cfg_reports_dir", Input).value = ""
@@ -2200,13 +1729,10 @@ class ConfigModal(ModalScreen[None]):
                 # DO NOT wipe self.cloud_keys! Keep user API keys safe.
                 # Reset endpoints / models of current profile to provider defaults if applicable
                 if self.editing_profile_id:
-                    prof = next(
-                        (k for k in self.cloud_keys if k.get("id") == self.editing_profile_id), None
-                    )
+                    prof = self._profiles.get_editing_profile()
                     if prof:
-                        prov = prof.get("provider", "").lower()
-                        if prov in PROVIDER_PRESETS:
-                            preset = PROVIDER_PRESETS[prov]
+                        preset = resolve_provider_preset(prof.get("provider", ""))
+                        if preset:
                             prof["base_url"] = preset["base_url"]
                             prof["model"] = preset["model"]
                             try:

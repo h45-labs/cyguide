@@ -10,12 +10,6 @@ __all__ = [
     "PreflightModal",
     "PreflightModalResult",
     "ConfigModal",
-    "ConfigProvider",
-    "BaseConfigCommandProvider",
-    "OllamaConfigProvider",
-    "CloudAPIConfigProvider",
-    "DatabaseConfigProvider",
-    "ToolsConfigProvider",
 ]
 
 _SCREEN_MAP = {
@@ -28,12 +22,6 @@ _SCREEN_MAP = {
     "PreflightModal": ("cyguide.ui.screens.preflight_modal", "PreflightModal"),
     "PreflightModalResult": ("cyguide.ui.screens.preflight_modal", "PreflightModalResult"),
     "ConfigModal": ("cyguide.ui.screens.config_modal", "ConfigModal"),
-    "ConfigProvider": ("cyguide.ui.screens.config_modal", "ConfigProvider"),
-    "BaseConfigCommandProvider": ("cyguide.ui.screens.config_modal", "BaseConfigCommandProvider"),
-    "OllamaConfigProvider": ("cyguide.ui.screens.config_modal", "OllamaConfigProvider"),
-    "CloudAPIConfigProvider": ("cyguide.ui.screens.config_modal", "CloudAPIConfigProvider"),
-    "DatabaseConfigProvider": ("cyguide.ui.screens.config_modal", "DatabaseConfigProvider"),
-    "ToolsConfigProvider": ("cyguide.ui.screens.config_modal", "ToolsConfigProvider"),
 }
 
 

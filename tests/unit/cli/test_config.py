@@ -5,18 +5,12 @@ import os
 from unittest.mock import MagicMock, patch
 
 import pytest
+from textual.command import Hits, Provider
 from textual.widgets import Button, Input, Label, Switch
 
 from cyguide.app import CyGuideApp, CyGuideCommandPalette
 from cyguide.pedagogy.explainer import ExplanationTutor
-from cyguide.ui.screens.config_modal import (
-    CloudAPIConfigProvider,
-    ConfigModal,
-    ConfigProvider,
-    DatabaseConfigProvider,
-    OllamaConfigProvider,
-    ToolsConfigProvider,
-)
+from cyguide.ui.screens.config_modal import ConfigModal
 
 
 def test_system_commands_single_config_entry(tmp_path):
@@ -71,96 +65,14 @@ async def test_command_palette_exact_order(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_config_provider_hierarchy(tmp_path):
-    """Verify ConfigProvider discover presents clean top-level categories without clutter."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file, use_ollama=True)
-    mock_screen = MagicMock()
-    mock_screen.app = app
-    provider = ConfigProvider(mock_screen)
-    provider._app = app
-
-    hits = [hit async for hit in provider.discover()]
-    displays = [str(h.prompt) for h in hits]
-
-    # Clean hierarchical categories
-    assert any("Open Full Configuration Panel" in d for d in displays)
-    assert any("Ollama (Local LLM)" in d and "ON" in d for d in displays)
-    assert any("API Keys & Cloud AI" in d for d in displays)
-    assert any("Database Settings" in d for d in displays)
-    assert any("Tools Directory" in d for d in displays)
-    assert any("Reset Configuration to Defaults" in d for d in displays)
-
-    # Verify exactly 6 category items in discover (no duplicates)
-    assert len(displays) == 6
-
-
-@pytest.mark.asyncio
-async def test_config_provider_deep_search(tmp_path):
-    """Verify that searching inside ConfigProvider matches specific parameters across categories."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file)
-    mock_screen = MagicMock()
-    mock_screen.app = app
-    provider = ConfigProvider(mock_screen)
-    provider._app = app
-
-    # Search for "model" matches both category and individual options
-    model_hits = [h async for h in provider.search("model")]
-    assert len(model_hits) >= 2
-
-    # Search for "database"
-    db_hits = [h async for h in provider.search("database")]
-    assert len(db_hits) >= 1
-
-    # Search for "tools"
-    tools_hits = [h async for h in provider.search("tools")]
-    assert len(tools_hits) >= 1
-
-
-@pytest.mark.asyncio
-async def test_nested_sub_palette_providers(tmp_path):
-    """Verify individual nested sub-palette providers expose their respective parameters."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(
-        db_path=db_file, use_ollama=True, ollama_model="llama3", tools_dir="extra_tools"
-    )
-    mock_screen = MagicMock()
-    mock_screen.app = app
-
-    # 1. Ollama Sub-palette
-    ollama_provider = OllamaConfigProvider(mock_screen)
-    ollama_hits = [h async for h in ollama_provider.discover()]
-    ollama_displays = [str(h.prompt) for h in ollama_hits]
-    assert any("Toggle Local LLM" in d and "ON" in d for d in ollama_displays)
-    assert any("Ollama Model" in d and "llama3" in d for d in ollama_displays)
-    assert any("Ollama Base URL" in d for d in ollama_displays)
-
-    # 2. Cloud API Sub-palette
-    cloud_provider = CloudAPIConfigProvider(mock_screen)
-    cloud_hits = [h async for h in cloud_provider.discover()]
-    cloud_displays = [str(h.prompt) for h in cloud_hits]
-    assert any("API Key" in d for d in cloud_displays)
-    assert any("Provider Type" in d for d in cloud_displays)
-    assert any("Cloud Model" in d for d in cloud_displays)
-    assert any("API Base URL" in d for d in cloud_displays)
-
-    # 3. Database Sub-palette
-    db_provider = DatabaseConfigProvider(mock_screen)
-    db_hits = [h async for h in db_provider.discover()]
-    db_displays = [str(h.prompt) for h in db_hits]
-    assert any("Database Path" in d and "test.db" in d for d in db_displays)
-
-    # 4. Tools Sub-palette
-    tools_provider = ToolsConfigProvider(mock_screen)
-    tools_hits = [h async for h in tools_provider.discover()]
-    tools_displays = [str(h.prompt) for h in tools_hits]
-    assert any("Tools Directory Path" in d and "extra_tools" in d for d in tools_displays)
-
-
-@pytest.mark.asyncio
 async def test_nested_palette_navigation(tmp_path):
     """Verify parent_action callback is executed on left arrow in nested sub-palettes."""
+
+    class _DummyProvider(Provider):
+        async def search(self, query: str) -> Hits:
+            if False:
+                yield
+
     db_file = str(tmp_path / "test.db")
     app = CyGuideApp(db_path=db_file)
 
@@ -171,7 +83,7 @@ async def test_nested_palette_navigation(tmp_path):
         parent_called = True
 
     palette = CyGuideCommandPalette(
-        providers=[OllamaConfigProvider],
+        providers=[_DummyProvider],
         is_sub_palette=True,
         parent_action=mock_parent_action,
     )
@@ -677,40 +589,6 @@ async def test_power_palette_non_blocking_init():
 
 
 @pytest.mark.asyncio
-async def test_database_provider_includes_export_and_report(tmp_path):
-    """Verify DatabaseConfigProvider discovers export and report options."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file)
-    mock_screen = MagicMock()
-    mock_screen.app = app
-    provider = DatabaseConfigProvider(mock_screen)
-    provider._app = app
-
-    hits = [h async for h in provider.discover()]
-    displays = [str(h.prompt) for h in hits]
-    assert any("Database Path" in d for d in displays)
-    assert any("Session Exports Directory" in d for d in displays)
-    assert any("Markdown Reports Directory" in d for d in displays)
-
-
-@pytest.mark.asyncio
-async def test_config_provider_search_export_and_report(tmp_path):
-    """Verify searching for 'export' and 'report' in ConfigProvider matches options."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file)
-    mock_screen = MagicMock()
-    mock_screen.app = app
-    provider = ConfigProvider(mock_screen)
-    provider._app = app
-
-    export_hits = [h async for h in provider.search("export")]
-    assert any("Session Exports Directory" in str(h.prompt) for h in export_hits)
-
-    report_hits = [h async for h in provider.search("report")]
-    assert any("Markdown Reports Directory" in str(h.prompt) for h in report_hits)
-
-
-@pytest.mark.asyncio
 async def test_config_modal_export_and_report_save(tmp_path):
     """Verify configuring custom exports and reports directories persists and updates app paths."""
     from textual.widgets import TabbedContent
@@ -914,44 +792,6 @@ async def test_config_modal_add_switch_and_save_multiple_keys(tmp_path, monkeypa
             data = json.load(f)
             assert len(data["cloud_keys"]) >= 2
             assert data["active_key_id"] == active_prof["id"]
-
-
-@pytest.mark.asyncio
-async def test_cloud_palette_provider_multi_key_switch(tmp_path):
-    """Verify CloudAPIConfigProvider exposes fast key switching options when multiple keys are configured."""
-    db_file = str(tmp_path / "test_palette.db")
-    app = CyGuideApp(db_path=db_file)
-    app.cloud_keys = [
-        {
-            "id": "k1",
-            "name": "Groq Llama",
-            "provider": "groq",
-            "api_key": "gsk_1",
-            "model": "llama-3.3",
-        },
-        {
-            "id": "k2",
-            "name": "OpenAI GPT-4o",
-            "provider": "openai",
-            "api_key": "sk_2",
-            "model": "gpt-4o",
-        },
-    ]
-    app.active_key_id = "k1"
-
-    mock_screen = MagicMock()
-    mock_screen.app = app
-    provider = CloudAPIConfigProvider(mock_screen)
-    provider._app = app
-
-    hits = [h async for h in provider.discover()]
-    prompts = [str(h.prompt) for h in hits]
-
-    assert any("Switch Active Key: Groq Llama" in p and "Active" in p for p in prompts)
-    assert any("Switch Active Key: OpenAI GPT-4o" in p and "Switch" in p for p in prompts)
-    assert any("API Key" in p for p in prompts)
-    assert any("Provider Type" in p for p in prompts)
-    assert any("Toggle Cloud AI Access" in p for p in prompts)
 
 
 @pytest.mark.asyncio

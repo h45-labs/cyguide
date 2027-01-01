@@ -1,13 +1,428 @@
-"""Coordination service for configuration paths, environment defaults, and connectivity probes."""
+"""Coordination service for configuration paths, key profiles, presets, and connectivity probes."""
 
 import os
 import time
-from typing import Dict, Optional, Tuple
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 import httpx
 from dotenv import dotenv_values, find_dotenv
 
+from cyguide.common import is_placeholder_key
+from cyguide.common.preferences import PreferencesStore
 from cyguide.paths import get_default_db_path
+
+PROVIDER_PRESETS: Dict[str, Dict[str, str]] = {
+    "openai": {
+        "base_url": "https://api.openai.com/v1",
+        "model": "gpt-4o",
+    },
+    "groq": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "model": "llama-3.3-70b-versatile",
+    },
+    "anthropic": {
+        "base_url": "https://api.anthropic.com/v1",
+        "model": "claude-3-5-sonnet-20241022",
+    },
+    "openrouter": {
+        "base_url": "https://openrouter.ai/api/v1",
+        "model": "meta-llama/llama-3.3-70b-instruct",
+    },
+    "deepseek": {
+        "base_url": "https://api.deepseek.com/v1",
+        "model": "deepseek-chat",
+    },
+    "gemini": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "model": "gemini-1.5-pro",
+    },
+}
+
+
+def resolve_provider_preset(provider: Optional[str]) -> Optional[Dict[str, str]]:
+    """Return the default base_url and model preset for a known provider, or None."""
+    key = (provider or "").strip().lower()
+    preset = PROVIDER_PRESETS.get(key)
+    return dict(preset) if preset else None
+
+
+def validate_http_url(raw_url: str, field_name: str = "URL") -> Optional[str]:
+    """Validate an optional HTTP/HTTPS URL, returning an actionable message on error."""
+    raw = (raw_url or "").strip()
+    if not raw:
+        return None
+    if any(ch.isspace() for ch in raw):
+        return f"Remove spaces from {field_name}."
+    candidate = raw if "://" in raw else f"http://{raw}"
+    try:
+        parsed = urlparse(candidate)
+        if not parsed.hostname or parsed.port == 0:
+            raise ValueError
+    except ValueError:
+        return f"Enter a valid host and port for {field_name}."
+    if parsed.scheme not in ("http", "https"):
+        return f"Use http:// or https:// for {field_name}."
+    return None
+
+
+class KeyProfileManager:
+    """Pure domain controller managing AI cloud key profiles independently of Textual DOM."""
+
+    def __init__(
+        self,
+        cloud_keys: Optional[List[Dict[str, Any]]] = None,
+        active_key_id: Optional[str] = None,
+        editing_profile_id: Optional[str] = None,
+    ):
+        self.cloud_keys: List[Dict[str, Any]] = list(cloud_keys or [])
+        self.active_key_id: Optional[str] = active_key_id
+        self.editing_profile_id: Optional[str] = editing_profile_id
+
+    def add_key_profile(
+        self,
+        name: Optional[str] = None,
+        provider: str = "",
+        api_key: str = "",
+        model: str = "",
+        base_url: str = "",
+        enabled: bool = True,
+    ) -> Dict[str, Any]:
+        new_id = f"key_{len(self.cloud_keys) + 1}_{int(time.time() * 1000) % 10000}"
+        new_name = name or f"Key {len(self.cloud_keys) + 1}"
+        new_prof = {
+            "id": new_id,
+            "name": new_name,
+            "provider": provider,
+            "api_key": api_key,
+            "model": model,
+            "base_url": base_url,
+            "enabled": enabled,
+        }
+        self.cloud_keys.append(new_prof)
+        if not self.active_key_id:
+            self.active_key_id = new_id
+        self.editing_profile_id = new_id
+        return new_prof
+
+    def delete_key_profile(self, kid: str) -> Optional[Dict[str, Any]]:
+        target = next((k for k in self.cloud_keys if k.get("id") == kid), None)
+        self.cloud_keys = [k for k in self.cloud_keys if k.get("id") != kid]
+        if self.active_key_id == kid:
+            self.active_key_id = self.cloud_keys[0]["id"] if self.cloud_keys else None
+        if self.editing_profile_id == kid:
+            self.editing_profile_id = self.active_key_id or (
+                self.cloud_keys[0]["id"] if self.cloud_keys else None
+            )
+        return target
+
+    def set_active_key(self, kid: str) -> None:
+        self.active_key_id = kid
+
+    def get_active_profile(self) -> Optional[Dict[str, Any]]:
+        if not self.cloud_keys:
+            return None
+        return next(
+            (k for k in self.cloud_keys if k.get("id") == self.active_key_id),
+            self.cloud_keys[0],
+        )
+
+    def get_editing_profile(self) -> Optional[Dict[str, Any]]:
+        return next(
+            (k for k in self.cloud_keys if k.get("id") == self.editing_profile_id),
+            None,
+        )
+
+    def validate_key_uniqueness(self, candidate_key: str, exclude_id: Optional[str] = None) -> bool:
+        clean = (candidate_key or "").strip().strip("\"'")
+        if not clean or is_placeholder_key(clean):
+            return True
+        for k in self.cloud_keys:
+            if exclude_id and k.get("id") == exclude_id:
+                continue
+            existing = (k.get("api_key") or "").strip().strip("\"'")
+            if existing and existing == clean:
+                return False
+        return True
+
+
+@dataclass(frozen=True)
+class ConfigValidationIssue:
+    """Validation failure mapped to a UI field and optional cloud key profile."""
+
+    field_id: str
+    message: str
+    profile_id: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class ConfigDraft:
+    """Raw configuration values collected from UI or CLI before validation."""
+
+    use_ollama: bool
+    use_cloud_api: bool
+    ollama_model: str
+    ollama_base_url: str
+    cloud_keys: List[Dict[str, Any]]
+    active_key_id: Optional[str]
+    api_base: str = ""
+    db_path: str = ""
+    exports_dir: str = ""
+    reports_dir: str = ""
+    tools_dir: str = ""
+
+
+@dataclass(frozen=True)
+class NormalizedConfig:
+    """Validated and normalized configuration ready for persistence and runtime apply."""
+
+    use_ollama: bool
+    use_cloud_api: bool
+    ollama_model: str
+    ollama_base_url: str
+    cloud_keys: List[Dict[str, Any]]
+    active_key_id: Optional[str]
+    api_type: str
+    api_key: str
+    api_model: str
+    api_base: str
+    db_path: str
+    tools_dir: Optional[str]
+    exports_dir: Optional[str]
+    reports_dir: Optional[str]
+
+    def to_settings_dict(self) -> Dict[str, Any]:
+        """Serialize into the persisted settings.json dictionary schema."""
+        return {
+            "use_ollama": self.use_ollama,
+            "use_cloud_api": self.use_cloud_api,
+            "ollama_model": self.ollama_model,
+            "ollama_base_url": self.ollama_base_url,
+            "api_type": self.api_type,
+            "api_key": self.api_key,
+            "api_model": self.api_model,
+            "api_base": self.api_base,
+            "cloud_keys": list(self.cloud_keys),
+            "active_key_id": self.active_key_id,
+            "db_path": self.db_path,
+            "tools_dir": self.tools_dir,
+            "exports_dir": self.exports_dir,
+            "reports_dir": self.reports_dir,
+        }
+
+
+class ConfigService:
+    """Deep coordination module for configuration state, validation, apply, and reset."""
+
+    def __init__(self, preferences: PreferencesStore, data_dir: Optional[str] = None):
+        self.preferences = preferences
+        self.data_dir = data_dir or preferences.data_dir
+
+    def load_cloud_key_state(self) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        """Load cloud key profiles and active_key_id from preferences or env defaults."""
+        settings = self.preferences.all()
+        raw_cloud_keys = settings.get("cloud_keys")
+        if raw_cloud_keys is not None:
+            cloud_keys: List[Dict[str, Any]] = []
+            for k in raw_cloud_keys:
+                kd = dict(k)
+                if is_placeholder_key(kd.get("api_key")):
+                    kd["api_key"] = ""
+                cloud_keys.append(kd)
+        else:
+            cloud_keys = []
+            env_defaults = get_cloud_env_defaults()
+            env_key = settings.get("api_key") or env_defaults["api_key"]
+            if env_key and not is_placeholder_key(env_key):
+                cloud_keys = [
+                    {
+                        "id": "key_1",
+                        "name": "Primary Key",
+                        "provider": settings.get("api_type")
+                        or env_defaults["api_type"]
+                        or "openai",
+                        "api_key": env_key,
+                        "model": settings.get("api_model") or env_defaults["api_model"],
+                        "base_url": settings.get("api_base") or env_defaults["api_base"],
+                        "enabled": True,
+                    }
+                ]
+
+        active_key_id: Optional[str] = settings.get("active_key_id")
+        if cloud_keys:
+            if not active_key_id or not any(k.get("id") == active_key_id for k in cloud_keys):
+                active_key_id = cloud_keys[0]["id"]
+        else:
+            active_key_id = None
+        return cloud_keys, active_key_id
+
+    def validate_and_normalize(
+        self, draft: ConfigDraft
+    ) -> Tuple[Optional[NormalizedConfig], List[ConfigValidationIssue]]:
+        """Validate all configuration fields in order and return normalized config or issues."""
+        ollama_model = (draft.ollama_model or "").strip() or "gemma"
+        raw_ollama_url = (draft.ollama_base_url or "").strip() or "http://localhost:11434"
+        ollama_url_err = validate_http_url(raw_ollama_url, "Ollama Base URL")
+        ollama_base_url = normalize_ollama_url(raw_ollama_url)
+
+        api_base_err = validate_http_url((draft.api_base or "").strip(), "API Base URL")
+        norm_db, db_err = normalize_and_validate_db_path(draft.db_path, self.data_dir)
+        norm_exports, exports_err = normalize_and_validate_export_dir(
+            draft.exports_dir, create_if_missing=True
+        )
+        norm_reports, reports_err = normalize_and_validate_report_dir(
+            draft.reports_dir, create_if_missing=True
+        )
+        norm_tools, tools_err = normalize_and_validate_tools_dir(
+            draft.tools_dir, create_if_missing=True
+        )
+
+        issues: List[ConfigValidationIssue] = []
+        if ollama_url_err:
+            issues.append(ConfigValidationIssue("cfg_ollama_base_url", ollama_url_err))
+
+        seen_keys: Dict[str, str] = {}
+        for prof in draft.cloud_keys:
+            raw_k = (prof.get("api_key") or "").strip().strip("\"'")
+            if not raw_k or is_placeholder_key(raw_k):
+                continue
+            if raw_k in seen_keys:
+                first_name = seen_keys[raw_k]
+                this_name = prof.get("name") or prof.get("id")
+                issues.append(
+                    ConfigValidationIssue(
+                        "cfg_api_key",
+                        f"Duplicate API key in '{this_name}' matches '{first_name}'. Use a unique API key.",
+                        profile_id=prof.get("id"),
+                    )
+                )
+                break
+            seen_keys[raw_k] = prof.get("name") or prof.get("id") or ""
+
+        if api_base_err:
+            issues.append(ConfigValidationIssue("cfg_api_base", api_base_err))
+        if db_err:
+            issues.append(ConfigValidationIssue("cfg_db_path", db_err))
+        if exports_err:
+            issues.append(ConfigValidationIssue("cfg_exports_dir", exports_err))
+        if reports_err:
+            issues.append(ConfigValidationIssue("cfg_reports_dir", reports_err))
+        if tools_err:
+            issues.append(ConfigValidationIssue("cfg_tools_dir", tools_err))
+
+        if issues:
+            return None, issues
+
+        cloud_keys = [dict(k) for k in draft.cloud_keys]
+        active_key_id = draft.active_key_id
+        if cloud_keys:
+            if not active_key_id or not any(k.get("id") == active_key_id for k in cloud_keys):
+                active_key_id = cloud_keys[0]["id"]
+        else:
+            active_key_id = None
+
+        active_prof = next((k for k in cloud_keys if k.get("id") == active_key_id), None)
+        api_key = active_prof.get("api_key", "") if active_prof else ""
+        api_type = active_prof.get("provider", "") if active_prof else ""
+        api_model = active_prof.get("model", "") if active_prof else ""
+        api_base = active_prof.get("base_url", "") if active_prof else ""
+
+        preset = resolve_provider_preset(api_type)
+        if api_type and not api_base:
+            api_base = preset["base_url"] if preset else "https://api.openai.com/v1"
+        if api_type and not api_model:
+            api_model = preset["model"] if preset else "gpt-4o"
+
+        return (
+            NormalizedConfig(
+                use_ollama=draft.use_ollama,
+                use_cloud_api=draft.use_cloud_api,
+                ollama_model=ollama_model,
+                ollama_base_url=ollama_base_url,
+                cloud_keys=cloud_keys,
+                active_key_id=active_key_id,
+                api_type=api_type,
+                api_key=api_key,
+                api_model=api_model,
+                api_base=api_base,
+                db_path=norm_db,
+                tools_dir=norm_tools,
+                exports_dir=norm_exports,
+                reports_dir=norm_reports,
+            ),
+            [],
+        )
+
+    def apply_config(self, normalized: NormalizedConfig, *, flush: bool = True) -> Dict[str, Any]:
+        """Persist normalized configuration to PreferencesStore and return the updates dict."""
+        updates = normalized.to_settings_dict()
+        if flush:
+            self.preferences.update(updates)
+        else:
+            self.preferences.update_cache(updates)
+        return updates
+
+    def reset_to_defaults(
+        self,
+        cloud_keys: Optional[List[Dict[str, Any]]] = None,
+        active_key_id: Optional[str] = None,
+        *,
+        persist: bool = True,
+    ) -> Dict[str, Any]:
+        """Build default settings while preserving saved cloud keys; optionally persist."""
+        existing_keys = (
+            [dict(k) for k in cloud_keys]
+            if cloud_keys is not None
+            else [dict(k) for k in (self.preferences.get("cloud_keys") or [])]
+        )
+        existing_active = (
+            active_key_id if active_key_id is not None else self.preferences.get("active_key_id")
+        )
+        defaults: Dict[str, Any] = {
+            "use_ollama": False,
+            "use_cloud_api": True,
+            "ollama_model": "gemma",
+            "ollama_base_url": "http://localhost:11434",
+            "cloud_keys": existing_keys,
+            "active_key_id": existing_active,
+            "db_path": get_default_db_path(self.data_dir),
+            "tools_dir": None,
+            "exports_dir": None,
+            "reports_dir": None,
+        }
+        if persist:
+            self.preferences.update(defaults)
+        return defaults
+
+    def switch_active_key(
+        self, key_id: str, cloud_keys: Optional[List[Dict[str, Any]]] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Switch active cloud key profile and persist to PreferencesStore."""
+        keys = (
+            list(cloud_keys)
+            if cloud_keys is not None
+            else list(self.preferences.get("cloud_keys") or [])
+        )
+        target = next((k for k in keys if k.get("id") == key_id), None)
+        if target is None:
+            return None
+        self.preferences.update({"active_key_id": key_id, "cloud_keys": keys})
+        return target
+
+    def toggle_ollama(self, current: Optional[bool] = None) -> bool:
+        """Toggle and persist local Ollama usage."""
+        curr = bool(self.preferences.get("use_ollama", False)) if current is None else current
+        new_val = not curr
+        self.preferences.update({"use_ollama": new_val})
+        return new_val
+
+    def toggle_cloud_api(self, current: Optional[bool] = None) -> bool:
+        """Toggle and persist cloud AI access."""
+        curr = bool(self.preferences.get("use_cloud_api", True)) if current is None else current
+        new_val = not curr
+        self.preferences.update({"use_cloud_api": new_val})
+        return new_val
 
 
 def get_cloud_env_defaults() -> Dict[str, str]:
