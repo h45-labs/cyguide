@@ -43,14 +43,14 @@ class HeadlessWorkstationSession:
 
         self.app.selected_workspace_id = ws_id
         self.app.selected_session_id = sess_id
-        await self.pilot.pause(0.1)
+        await self.pilot.pause()
         return ws_id, sess_id
 
     async def open_power_mode(self) -> PowerModeScreen:
         """Switch to Power Mode Workbench and wait for layout."""
         self.app.switch_screen("power_mode")
         for _ in range(20):
-            await self.pilot.pause(0.1)
+            await self.pilot.pause()
             if isinstance(self.app.screen, PowerModeScreen):
                 break
         screen = self.app.screen
@@ -61,7 +61,7 @@ class HeadlessWorkstationSession:
         """Switch to Tool Browser and wait for layout."""
         self.app.switch_screen("tool_browser")
         for _ in range(20):
-            await self.pilot.pause(0.1)
+            await self.pilot.pause()
             if isinstance(self.app.screen, ToolBrowserScreen):
                 break
         screen = self.app.screen
@@ -72,7 +72,7 @@ class HeadlessWorkstationSession:
         """Switch to Dashboard Hub."""
         self.app.switch_screen("dashboard")
         for _ in range(20):
-            await self.pilot.pause(0.1)
+            await self.pilot.pause()
             if self.app.screen.__class__.__name__ == "DashboardScreen":
                 break
         return self.app.screen
@@ -91,7 +91,7 @@ async def test_end_to_end_power_mode_operator_proof(tmp_path):
         session = HeadlessWorkstationSession(app, pilot)
 
         # Phase 1: Dashboard Boot & Workspace Creation
-        await pilot.pause(0.1)
+        await pilot.pause()
         dashboard = app.get_screen("dashboard")
         assert dashboard is not None
         assert app.screen == dashboard
@@ -108,7 +108,7 @@ async def test_end_to_end_power_mode_operator_proof(tmp_path):
         # Phase 3: Create Terminal Tab & Write Execution Log
         tab_id = await power_screen.action_new_terminal_tab(title="Nmap Scan #1")
         assert tab_id is not None
-        await pilot.pause(0.1)
+        await pilot.pause()
 
         job_log = power_screen.query_one(f"#log_{tab_id}")
         assert job_log is not None
@@ -134,7 +134,7 @@ async def test_end_to_end_power_mode_operator_proof(tmp_path):
 
         # Refresh UI and verify tree updates
         await power_screen.refresh_ui()
-        await pilot.pause(0.1)
+        await pilot.pause()
 
         tree = power_screen.query_one("#entity_browser", Tree)
         assert tree is not None
@@ -171,7 +171,7 @@ async def test_end_to_end_tool_browser_proof(tmp_path):
         # Filter for nmap
         search_input = browser_screen.query_one("#search_input", Input)
         search_input.value = "nmap"
-        await pilot.pause(0.1)
+        await pilot.pause()
 
         # Verify nmap is present in filtered results
         assert browser_screen is not None
@@ -193,7 +193,7 @@ async def test_end_to_end_learning_mode_stream_proof(tmp_path):
     async with app.run_test(size=(120, 45)) as pilot:
         app.learning_mode_tool = "nmap"
         app.switch_screen("learning_mode")
-        await pilot.pause(0.2)
+        await pilot.pause()
 
         learning_screen = app.screen
         stream_pane = learning_screen.query_one("#raw_output_terminal", TerminalStreamPane)
@@ -204,7 +204,7 @@ async def test_end_to_end_learning_mode_stream_proof(tmp_path):
             stream_pane.write(f"\x1b[32m[+] Discovered endpoint /api/v1/test_{i}\x1b[0m\n")
 
         stream_pane.flush()
-        await pilot.pause(0.1)
+        await pilot.pause()
 
         text = stream_pane.get_text()
         assert "Discovered endpoint /api/v1/test_0" in text
@@ -214,7 +214,7 @@ async def test_end_to_end_learning_mode_stream_proof(tmp_path):
 
         # Return cleanly to dashboard
         app.switch_screen("dashboard")
-        await pilot.pause(0.1)
+        await pilot.pause()
         assert app.screen == app.get_screen("dashboard")
 
 

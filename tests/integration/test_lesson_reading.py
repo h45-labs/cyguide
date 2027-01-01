@@ -31,10 +31,11 @@ async def test_lesson_without_recipes_offers_offline_reading(launched_app):
         assert app.screen is app.get_screen("tool_browser")
 
 
-async def test_reading_selection_is_visible_across_resize(launched_app):
-    async with launched_app.run_test(size=(132, 42)) as pilot:
+async def test_reading_selection_across_resize_and_no_model_state(launched_app):
+    app = launched_app
+    async with app.run_test(size=(132, 42)) as pilot:
         await pilot.press("l", "enter")
-        screen = launched_app.screen
+        screen = app.screen
         sidebar = screen.query_one("#recipe_list", ListView)
         assert sidebar.has_focus
         assert screen.query_one("#study_card_0").has_class("selected")
@@ -47,10 +48,7 @@ async def test_reading_selection_is_visible_across_resize(launched_app):
             assert screen.query_one("#recipes_scroll").region.overlaps(selected.region)
             assert sidebar.region.contains_region(sidebar.highlighted_child.region)
 
-
-async def test_tutor_does_not_claim_a_cloud_connection_without_a_model(launched_app):
-    app = launched_app
-    async with app.run_test(size=(132, 42)) as pilot:
+        await pilot.press("escape", "escape")
         app.cloud_keys = []
         app.use_ollama = False
         app.reload_explainer()

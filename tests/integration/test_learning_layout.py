@@ -28,12 +28,13 @@ async def _open_learning(pilot, app) -> LearningModeScreen:
     return app.screen
 
 
-async def test_first_open_wide_focus_and_hints(launched_app):
-    """First open at wide focuses a visible control and hides collapsed hints."""
+async def test_wide_first_open_layout_scrollbars_divider_and_resizers(launched_app):
+    """First open at wide: focus, hints, divider, flush scrollbars, and edge-aligned resizers."""
     app = launched_app
     async with app.run_test(size=(132, 42)) as pilot:
         screen = await _open_learning(pilot, app)
         config = screen.query_one("#lesson_config_pane")
+        center = screen.query_one("#lesson_execution_pane")
         copilot = screen.query_one("#learning_copilot_pane")
         hints = screen.query_one("#collapsed_pane_hints", Static)
 
@@ -43,9 +44,70 @@ async def test_first_open_wide_focus_and_hints(launched_app):
         assert _is_effectively_visible(screen.focused)
         assert screen.focused.id == "recipe_list"
 
+        # Tutor/Notes divider spans under AI toggle with uniform bg matching the transcript row.
+        _assert_copilot_header_divider(screen, check_transcript_bg=True)
+        await pilot.press("ctrl+i")
+        await pilot.pause()
+        _assert_copilot_header_divider(screen, check_transcript_bg=True)
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        _assert_copilot_header_divider(screen, check_transcript_bg=False)
 
-async def test_first_open_80x24_collapses_tutor_and_keeps_footer_legible(launched_app):
-    """First open at 80x24 collapses Tutor first, shows key hints, and keeps Back in footer."""
+        # Middle, sidebar, and Tutor scrollbars flush to the pane corner.
+        copilot_resizer = screen.query_one("#learning_copilot_resizer", ResizeHandle)
+        for tab_id, scroll_id in (
+            ("tab_recipes", "#recipes_scroll"),
+            ("tab_output", "#raw_output_terminal"),
+            ("tab_theory", "#theory_scroll"),
+        ):
+            screen.query_one("#learning_tabs", TabbedContent).active = tab_id
+            await pilot.pause()
+            scroller = screen.query_one(scroll_id)
+            assert scroller.region.right == copilot_resizer.region.x
+            assert scroller.content_region.right == scroller.region.right
+            assert scroller.content_region.bottom == scroller.region.bottom
+
+        await _assert_copilot_edges_flush(pilot, screen)
+
+        sidebar_resizer = screen.query_one("#learning_sidebar_resizer", ResizeHandle)
+        recipe_list = screen.query_one("#recipe_list")
+        assert recipe_list.region.right == sidebar_resizer.region.x
+        assert recipe_list.content_region.right == recipe_list.region.right
+
+        await pilot.click("#toggle_graph_btn")
+        await pilot.pause()
+        graph_browser = screen.query_one("#learning_entity_browser")
+        assert graph_browser.region.right == sidebar_resizer.region.x
+        assert graph_browser.content_region.right == graph_browser.region.right
+        assert graph_browser.content_region.bottom == graph_browser.region.bottom
+
+        # Left config and right Tutor resizers render edge-aligned glyphs flush with their panes.
+        assert config.region.right == sidebar_resizer.region.x
+        assert sidebar_resizer.region.right == center.region.x
+        assert center.region.right == copilot_resizer.region.x
+        assert copilot_resizer.region.right == copilot.region.x
+        _assert_resizer_glyphs(screen, sidebar_resizer, "▏")
+        _assert_resizer_glyphs(screen, copilot_resizer, "▕")
+
+        # Compact 80x24: Config resizer stays edge-aligned while Tutor resizer collapses.
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        assert not copilot_resizer.display
+        assert config.region.right == sidebar_resizer.region.x
+        assert sidebar_resizer.region.right == center.region.x
+        _assert_resizer_glyphs(screen, sidebar_resizer, "▏")
+
+        # Revealing Tutor at 80x24 collapses Config and keeps Tutor resizer edge-aligned.
+        await pilot.press("ctrl+i")
+        await pilot.pause()
+        assert not sidebar_resizer.display
+        assert center.region.right == copilot_resizer.region.x
+        assert copilot_resizer.region.right == copilot.region.x
+        _assert_resizer_glyphs(screen, copilot_resizer, "▕")
+
+
+async def test_80x24_collapse_narrow_focus_and_escape_recovery(launched_app):
+    """80x24 collapses Tutor first; <67 cols blocks hidden input focus; <40x16 Esc recovers."""
     app = launched_app
     async with app.run_test(size=(80, 24)) as pilot:
         screen = await _open_learning(pilot, app)
@@ -68,9 +130,49 @@ async def test_first_open_80x24_collapses_tutor_and_keeps_footer_legible(launche
         for label in ("Back", "Help", "Config", "Tutor", "Notes"):
             assert label in rendered
 
+        # < 67 cols must not focus a hidden input via Ctrl+I or Ctrl+N.
+        await pilot.resize_terminal(55, 24)
+        await pilot.pause()
+        assert not config.display
+        assert not copilot.display
+        assert _is_effectively_visible(screen.focused)
 
-async def test_wide_to_80x24_collapses_tutor_first_even_after_using_tutor(launched_app):
-    """Using Ctrl+I at wide must not prevent Tutor from collapsing first when shrinking to 80x24."""
+        await pilot.press("ctrl+i")
+        await pilot.pause()
+        assert not copilot.display
+        assert _is_effectively_visible(screen.focused)
+        assert screen.focused.id != "chat_input"
+
+        await pilot.press("ctrl+n")
+        await pilot.pause()
+        assert not copilot.display
+        assert _is_effectively_visible(screen.focused)
+        assert screen.focused.id != "learning_scratchpad_textarea"
+
+        # 40x16 still permits reading; smaller sizes show recovery message and Esc returns to Tools.
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+
+        warning = screen.query_one("#learning_size_warning", Static)
+        assert "Tutor" in app.export_screenshot()
+        assert not warning.display
+        assert screen.query_one("#learning_layout").display
+        assert _is_effectively_visible(screen.focused)
+
+        await pilot.resize_terminal(35, 12)
+        await pilot.pause()
+
+        assert warning.display
+        assert "Esc" in str(warning.render())
+        assert not screen.query_one("#learning_layout").display
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert isinstance(app.screen, ToolBrowserScreen)
+
+
+async def test_wide_to_80x24_collapse_and_help_focus_recovery(launched_app):
+    """Shrinking from wide collapses Tutor even after Ctrl+I; Help return restores or falls back."""
     app = launched_app
     async with app.run_test(size=(132, 42)) as pilot:
         screen = await _open_learning(pilot, app)
@@ -88,12 +190,40 @@ async def test_wide_to_80x24_collapses_tutor_first_even_after_using_tutor(launch
         assert config.display and not config.has_class("collapsed")
         assert not copilot.display and copilot.has_class("hidden_sidebar")
         assert center.region.width >= 40
-        # Focus must move out of the collapsed Tutor pane onto a visible control.
+        assert _is_effectively_visible(screen.focused)
+
+        # Widen back, focus chat_input, open F1 Help and dismiss -> restores #chat_input.
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
+        await pilot.press("ctrl+i")
+        await pilot.pause()
+        assert screen.focused is screen.query_one("#chat_input", TextArea)
+
+        await pilot.press("f1")
+        await pilot.pause()
+        assert isinstance(app.screen, ShortcutsDialog)
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is screen
+        assert screen.focused is screen.query_one("#chat_input", TextArea)
+
+        # Open F1 Help, shrink to 80x24 while Help is open, dismiss -> Tutor collapsed, focus visible.
+        app._last_shortcuts_toggle_time = 0.0
+        await pilot.press("f1")
+        await pilot.pause()
+        assert isinstance(app.screen, ShortcutsDialog)
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is screen
+        assert not screen.query_one("#learning_copilot_pane").display
         assert _is_effectively_visible(screen.focused)
 
 
-async def test_ctrl_i_and_ctrl_n_reveal_and_focus_even_compact(launched_app):
-    """Ctrl+I and Ctrl+N reveal Tutor/Notes and focus the right input even when compact."""
+async def test_compact_copilot_reveal_focus_and_flush(launched_app):
+    """Compact Tutor (<36 cols) reveals/focuses via Ctrl+I/Ctrl+N and keeps edges/scrollbars flush."""
     app = launched_app
     app.save_settings({"learning_copilot_width": 28})
     async with app.run_test(size=(80, 24)) as pilot:
@@ -135,6 +265,13 @@ async def test_ctrl_i_and_ctrl_n_reveal_and_focus_even_compact(launched_app):
         assert tabs.active == "copilot_tab_notes"
         assert screen.focused is screen.query_one("#learning_scratchpad_textarea", TextArea)
 
+        # Verify compact Tutor header toggle and overflowing scrollbars stay flush.
+        await pilot.press("ctrl+i")
+        await pilot.pause()
+        assert copilot.display and not copilot.has_class("hidden_sidebar")
+        assert copilot.region.width < 36
+        await _assert_copilot_edges_flush(pilot, screen)
+
 
 async def test_manual_pane_choices_persist_and_widening_restores_widths(launched_app):
     """Manual hide/show persists across resize; widening restores preferred widths."""
@@ -169,89 +306,6 @@ async def test_manual_pane_choices_persist_and_widening_restores_widths(launched
         await pilot.pause()
         assert config.display and int(config.styles.width.value) == 36
         assert not copilot.display and copilot.has_class("hidden_sidebar")
-
-
-async def test_help_return_restores_focus_or_falls_back_if_collapsed(launched_app):
-    """Returning from F1 Help restores focus, or moves to visible control if pane collapsed."""
-    app = launched_app
-    async with app.run_test(size=(132, 42)) as pilot:
-        screen = await _open_learning(pilot, app)
-        await pilot.press("ctrl+i")
-        await pilot.pause()
-        assert screen.focused is screen.query_one("#chat_input", TextArea)
-
-        # Open F1 Help and dismiss with Esc -> focus returns to #chat_input
-        await pilot.press("f1")
-        await pilot.pause()
-        assert isinstance(app.screen, ShortcutsDialog)
-
-        await pilot.press("escape")
-        await pilot.pause()
-        assert app.screen is screen
-        assert screen.focused is screen.query_one("#chat_input", TextArea)
-
-        # Open F1 Help, shrink to 80x24 while Help is open, dismiss -> Tutor collapsed, focus visible
-        app._last_shortcuts_toggle_time = 0.0
-        await pilot.press("f1")
-        await pilot.pause()
-        assert isinstance(app.screen, ShortcutsDialog)
-        await pilot.resize_terminal(80, 24)
-        await pilot.pause()
-        await pilot.press("escape")
-        await pilot.pause()
-        assert app.screen is screen
-        assert not screen.query_one("#learning_copilot_pane").display
-        assert _is_effectively_visible(screen.focused)
-
-
-async def test_hidden_pane_cannot_hold_focus_when_too_narrow(launched_app):
-    """Ctrl+I / Ctrl+N at < 67 cols must not focus a hidden input."""
-    app = launched_app
-    async with app.run_test(size=(80, 24)) as pilot:
-        screen = await _open_learning(pilot, app)
-        await pilot.resize_terminal(55, 24)
-        await pilot.pause()
-        assert not screen.query_one("#lesson_config_pane").display
-        assert not screen.query_one("#learning_copilot_pane").display
-        assert _is_effectively_visible(screen.focused)
-
-        await pilot.press("ctrl+i")
-        await pilot.pause()
-        assert not screen.query_one("#learning_copilot_pane").display
-        assert _is_effectively_visible(screen.focused)
-        assert screen.focused.id != "chat_input"
-
-        await pilot.press("ctrl+n")
-        await pilot.pause()
-        assert not screen.query_one("#learning_copilot_pane").display
-        assert _is_effectively_visible(screen.focused)
-        assert screen.focused.id != "learning_scratchpad_textarea"
-
-
-async def test_minimum_40x16_and_below_supported_size_escape_recovery(launched_app):
-    """40x16 still permits reading; smaller sizes show recovery message and Esc returns to Tools."""
-    app = launched_app
-    async with app.run_test(size=(80, 24)) as pilot:
-        screen = await _open_learning(pilot, app)
-        await pilot.resize_terminal(40, 16)
-        await pilot.pause()
-
-        warning = screen.query_one("#learning_size_warning", Static)
-        assert "Tutor" in app.export_screenshot()
-        assert not warning.display
-        assert screen.query_one("#learning_layout").display
-        assert _is_effectively_visible(screen.focused)
-
-        await pilot.resize_terminal(35, 12)
-        await pilot.pause()
-
-        assert warning.display
-        assert "Esc" in str(warning.render())
-        assert not screen.query_one("#learning_layout").display
-
-        await pilot.press("escape")
-        await pilot.pause()
-        assert isinstance(app.screen, ToolBrowserScreen)
 
 
 async def _assert_copilot_edges_flush(pilot, screen: LearningModeScreen) -> None:
@@ -294,56 +348,6 @@ async def _assert_copilot_edges_flush(pilot, screen: LearningModeScreen) -> None
     assert _is_effectively_visible(notes.vertical_scrollbar)
     assert notes.vertical_scrollbar.region.width >= 1
     assert notes.vertical_scrollbar.region.right == copilot.region.right
-
-
-async def test_learning_scrollbars_hug_pane_corners(launched_app):
-    """Middle and Tutor scrollbars flush to the pane corner instead of inset by container padding."""
-    app = launched_app
-    async with app.run_test(size=(132, 42)) as pilot:
-        screen = await _open_learning(pilot, app)
-        resizer = screen.query_one("#learning_copilot_resizer")
-
-        for tab_id, scroll_id in (
-            ("tab_recipes", "#recipes_scroll"),
-            ("tab_output", "#raw_output_terminal"),
-            ("tab_theory", "#theory_scroll"),
-        ):
-            screen.query_one("#learning_tabs", TabbedContent).active = tab_id
-            await pilot.pause()
-            scroller = screen.query_one(scroll_id)
-            assert scroller.region.right == resizer.region.x
-            assert scroller.content_region.right == scroller.region.right
-            assert scroller.content_region.bottom == scroller.region.bottom
-
-        await _assert_copilot_edges_flush(pilot, screen)
-
-        sidebar_resizer = screen.query_one("#learning_sidebar_resizer")
-        recipe_list = screen.query_one("#recipe_list")
-        assert recipe_list.region.right == sidebar_resizer.region.x
-        assert recipe_list.content_region.right == recipe_list.region.right
-
-        await pilot.click("#toggle_graph_btn")
-        await pilot.pause()
-        graph_browser = screen.query_one("#learning_entity_browser")
-        assert graph_browser.region.right == sidebar_resizer.region.x
-        assert graph_browser.content_region.right == graph_browser.region.right
-        assert graph_browser.content_region.bottom == graph_browser.region.bottom
-
-
-async def test_learning_copilot_flush_at_compact_width(launched_app):
-    """Compact Tutor pane (< 36 cols) keeps header toggle and overflowing scrollbars flush."""
-    app = launched_app
-    app.save_settings({"learning_copilot_width": 28})
-    async with app.run_test(size=(80, 24)) as pilot:
-        screen = await _open_learning(pilot, app)
-        await pilot.press("ctrl+i")
-        await pilot.pause()
-
-        copilot = screen.query_one("#learning_copilot_pane")
-        assert copilot.display and not copilot.has_class("hidden_sidebar")
-        assert copilot.region.width < 36
-
-        await _assert_copilot_edges_flush(pilot, screen)
 
 
 def _strip_cells(strip, x0: int, x1: int) -> list[tuple[str, str | None, str | None]]:
@@ -404,24 +408,6 @@ def _assert_copilot_header_divider(
         assert divider_bgs == below_bgs
 
 
-async def test_copilot_header_divider_continuous_and_matches_transcript_bg(launched_app):
-    """Tutor/Notes divider spans under AI toggle with uniform bg matching the transcript row."""
-    app = launched_app
-    async with app.run_test(size=(132, 42)) as pilot:
-        screen = await _open_learning(pilot, app)
-        _assert_copilot_header_divider(screen, check_transcript_bg=True)
-
-        # Focusing inside the copilot pane must not recolor the divider background.
-        await pilot.press("ctrl+i")
-        await pilot.pause()
-        _assert_copilot_header_divider(screen, check_transcript_bg=True)
-
-        # Switching to Notes keeps the divider continuous and single-toned outside the indicator.
-        await pilot.press("ctrl+n")
-        await pilot.pause()
-        _assert_copilot_header_divider(screen, check_transcript_bg=False)
-
-
 def _assert_resizer_glyphs(
     screen: LearningModeScreen, resizer: ResizeHandle, expected_char: str
 ) -> None:
@@ -435,39 +421,3 @@ def _assert_resizer_glyphs(
         cells = _strip_cells(strips[y], resizer.region.x, resizer.region.right)
         assert len(cells) == 1
         assert cells[0][0] == expected_char
-
-
-async def test_learning_resizers_edge_aligned_and_adjacent(launched_app):
-    """Left config and right Tutor resizers render edge-aligned glyphs flush with their panes."""
-    app = launched_app
-    async with app.run_test(size=(132, 42)) as pilot:
-        screen = await _open_learning(pilot, app)
-        config = screen.query_one("#lesson_config_pane")
-        center = screen.query_one("#lesson_execution_pane")
-        copilot = screen.query_one("#learning_copilot_pane")
-        sidebar_resizer = screen.query_one("#learning_sidebar_resizer", ResizeHandle)
-        copilot_resizer = screen.query_one("#learning_copilot_resizer", ResizeHandle)
-
-        assert config.region.right == sidebar_resizer.region.x
-        assert sidebar_resizer.region.right == center.region.x
-        assert center.region.right == copilot_resizer.region.x
-        assert copilot_resizer.region.right == copilot.region.x
-
-        _assert_resizer_glyphs(screen, sidebar_resizer, "▏")
-        _assert_resizer_glyphs(screen, copilot_resizer, "▕")
-
-        # Compact 80x24: Config resizer stays edge-aligned while Tutor resizer collapses.
-        await pilot.resize_terminal(80, 24)
-        await pilot.pause()
-        assert not copilot_resizer.display
-        assert config.region.right == sidebar_resizer.region.x
-        assert sidebar_resizer.region.right == center.region.x
-        _assert_resizer_glyphs(screen, sidebar_resizer, "▏")
-
-        # Revealing Tutor at 80x24 collapses Config and keeps Tutor resizer edge-aligned.
-        await pilot.press("ctrl+i")
-        await pilot.pause()
-        assert not sidebar_resizer.display
-        assert center.region.right == copilot_resizer.region.x
-        assert copilot_resizer.region.right == copilot.region.x
-        _assert_resizer_glyphs(screen, copilot_resizer, "▕")

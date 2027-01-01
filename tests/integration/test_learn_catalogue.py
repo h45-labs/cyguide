@@ -6,13 +6,59 @@ from textual.widgets import Input, ListView
 pytestmark = [pytest.mark.proof, pytest.mark.asyncio]
 
 
-async def test_catalogue_resize_preserves_search_and_recovery(launched_app):
+async def test_catalogue_navigation_help_no_matches_and_resize_recovery(launched_app):
     app = launched_app
     async with app.run_test(size=(80, 24)) as pilot:
-        await pilot.press("l", "w", "h", "o", "down")
+        await pilot.press("l")
         screen = app.screen
         listing = screen.query_one("#tool_list", ListView)
         search = screen.query_one("#search_input", Input)
+
+        # Jump between categories and keep selection in view.
+        first = listing.highlighted_child
+        await pilot.press("ctrl+down")
+        await pilot.pause()
+        second = listing.highlighted_child
+        assert second.manifest.meta.category != first.manifest.meta.category
+        assert listing.region.contains_region(second.region)
+        assert screen.inspector.active_tool == second.tool_name
+        await pilot.press("ctrl+up")
+        await pilot.pause()
+        assert listing.highlighted_child is first
+        assert listing.region.contains_region(first.region)
+
+        # Help restores catalogue reading position.
+        preview = screen.query_one("#inspector_desc_scroll")
+        preview.styles.height = 6
+        await pilot.press("tab", "down")
+        await pilot.pause()
+        assert preview.has_focus
+        position = preview.scroll_y
+        assert position > 0
+        await pilot.press("f1")
+        assert app.screen is not screen
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is screen
+        assert preview.has_focus
+        assert preview.scroll_y == position
+
+        # No matches fit and cannot open an old selection.
+        listing.focus()
+        await pilot.press("z", "z", "z", "z", "enter")
+        assert app.screen is app.get_screen("tool_browser")
+        hint = screen.query_one(".no_tools_found")
+        assert hint.parent.region.contains_region(hint.region)
+        assert not screen.query_one("#inspector_action_bar").display
+        await pilot.press("down", "right", "enter")
+        assert app.screen is screen
+        await pilot.press("up", "ctrl+u")
+        await pilot.pause()
+        assert listing.highlighted_child is not None
+        assert screen.query_one("#inspector_action_bar").display
+
+        # Resize preserves search and recovery.
+        await pilot.press("w", "h", "o", "down")
         assert listing.highlighted_child.tool_name == "whois"
         for width, height in [(79, 24), (80, 23), (40, 16)]:
             await pilot.resize_terminal(width, height)
@@ -32,62 +78,6 @@ async def test_catalogue_resize_preserves_search_and_recovery(launched_app):
         await pilot.resize_terminal(40, 16)
         await pilot.press("escape")
         assert app.screen is app.get_screen("home")
-
-
-async def test_jump_between_categories_and_keep_selection_in_view(launched_app):
-    async with launched_app.run_test(size=(80, 24)) as pilot:
-        await pilot.press("l")
-        screen = launched_app.screen
-        listing = screen.query_one("#tool_list", ListView)
-        first = listing.highlighted_child
-        await pilot.press("ctrl+down")
-        await pilot.pause()
-        second = listing.highlighted_child
-        assert second.manifest.meta.category != first.manifest.meta.category
-        assert listing.region.contains_region(second.region)
-        assert screen.inspector.active_tool == second.tool_name
-        await pilot.press("ctrl+up")
-        await pilot.pause()
-        assert listing.highlighted_child is first
-        assert listing.region.contains_region(first.region)
-
-
-async def test_help_restores_catalogue_reading_position(launched_app):
-    async with launched_app.run_test(size=(80, 24)) as pilot:
-        await pilot.press("l")
-        # Force overflow even when the default recipes fit on a single screen.
-        preview = launched_app.screen.query_one("#inspector_desc_scroll")
-        preview.styles.height = 6
-        await pilot.press("tab", "down")
-        screen = launched_app.screen
-        overview = screen.query_one("#inspector_desc_scroll")
-        await pilot.pause()
-        assert overview.has_focus
-        position = overview.scroll_y
-        assert position > 0
-        await pilot.press("f1")
-        assert launched_app.screen is not screen
-        await pilot.press("escape")
-        await pilot.pause()
-        assert launched_app.screen is screen
-        assert overview.has_focus
-        assert overview.scroll_y == position
-
-
-async def test_no_matches_fit_and_cannot_open_an_old_selection(launched_app):
-    async with launched_app.run_test(size=(80, 24)) as pilot:
-        await pilot.press("l", "z", "z", "z", "z", "enter")
-        screen = launched_app.screen
-        assert screen is launched_app.get_screen("tool_browser")
-        hint = screen.query_one(".no_tools_found")
-        assert hint.parent.region.contains_region(hint.region)
-        assert not screen.query_one("#inspector_action_bar").display
-        await pilot.press("down", "right", "enter")
-        assert launched_app.screen is screen
-        await pilot.press("up", "ctrl+u")
-        await pilot.pause()
-        assert screen.query_one("#tool_list", ListView).highlighted_child is not None
-        assert screen.query_one("#inspector_action_bar").display
 
 
 async def test_bundled_recipes_are_readable_without_changing_command(launched_app, formatter):
@@ -160,38 +150,7 @@ async def test_recipe_completion_round_trip_and_restart(launched_app, formatter)
     launch.assert_not_awaited()
 
 
-@pytest.mark.parametrize("width,height", [(80, 24), (187, 44)])
-async def test_shared_catalogue_edges_and_alignment(launched_app, width, height):
-    async with launched_app.run_test(size=(width, height)) as pilot:
-        for key, title, rule in [
-            ("l", "#inspector_title", "#inspector_recipes_card"),
-            ("c", "#course_title", "#syllabus_heading"),
-        ]:
-            await pilot.press(key)
-            await pilot.pause()
-            screen = launched_app.screen
-            sidebar = screen.query_one("#tool_catalog_pane").region
-            search = screen.query_one("#search_bar").region
-            divider = screen.query_one("#browser_sidebar_resizer").region
-            assert (
-                sidebar.y
-                == divider.y
-                == search.y
-                == screen.query_one("#browser_header_bar").region.bottom
-            )
-            assert (
-                sidebar.bottom == divider.bottom == screen.query_one("#catalogue_footer").region.y
-            )
-            assert search.x == sidebar.x == 0
-            assert search.right == sidebar.right == divider.x
-            assert screen.query_one("#search_input").region.y == screen.query_one(title).region.y
-            assert screen.query_one(rule).region.x == divider.right
-            assert screen.query_one(rule).region.right == width
-            await pilot.press("escape")
-            await pilot.pause()
-
-
-async def test_catalogue_scrollbar_renders_flush_right(launched_app):
+async def test_shared_catalogue_edges_alignment_and_scrollbar(launched_app):
     async with launched_app.run_test(size=(80, 24)) as pilot:
         for key in ("l", "c"):
             await pilot.press(key)
@@ -218,8 +177,45 @@ async def test_catalogue_scrollbar_renders_flush_right(launched_app):
             ]
             assert "▐" in rightmost_cells
             assert "▌" not in rightmost_cells
+            if key == "c":
+                listing.styles.height = None
+                await pilot.pause()
             await pilot.press("escape")
             await pilot.pause()
+
+        for width, height in ((80, 24), (187, 44)):
+            await pilot.resize_terminal(width, height)
+            await pilot.pause()
+            for key, title, rule in [
+                ("l", "#inspector_title", "#inspector_recipes_card"),
+                ("c", "#course_title", "#syllabus_heading"),
+            ]:
+                await pilot.press(key)
+                await pilot.pause()
+                screen = launched_app.screen
+                sidebar = screen.query_one("#tool_catalog_pane").region
+                search = screen.query_one("#search_bar").region
+                divider = screen.query_one("#browser_sidebar_resizer").region
+                assert (
+                    sidebar.y
+                    == divider.y
+                    == search.y
+                    == screen.query_one("#browser_header_bar").region.bottom
+                )
+                assert (
+                    sidebar.bottom
+                    == divider.bottom
+                    == screen.query_one("#catalogue_footer").region.y
+                )
+                assert search.x == sidebar.x == 0
+                assert search.right == sidebar.right == divider.x
+                assert (
+                    screen.query_one("#search_input").region.y == screen.query_one(title).region.y
+                )
+                assert screen.query_one(rule).region.x == divider.right
+                assert screen.query_one(rule).region.right == width
+                await pilot.press("escape")
+                await pilot.pause()
 
 
 async def test_tool_and_course_sidebar_completion_updates_on_return(launched_app, formatter):

@@ -8,6 +8,20 @@ import pytest
 from ether import Ether, EtherSettings, GatePolicy
 
 
+@pytest.fixture(autouse=True)
+def disable_background_timers_by_default(monkeypatch):
+    """Disable periodic background timers and login-shell forks in tests by default.
+
+    Keep mirrored with tests/conftest.py so isolated verify_wheel.py runs never
+    fork login shells or run background poll timers.
+    """
+    from cyguide.app import CyGuideApp
+
+    monkeypatch.setattr(CyGuideApp, "DEFAULT_TOOL_HEALTH_INTERVAL", None)
+    monkeypatch.setattr(CyGuideApp, "DEFAULT_HOME_POLL_INTERVAL", None)
+    monkeypatch.setattr(CyGuideApp, "DEFAULT_CAPTURE_SHELL_ENV", False)
+
+
 @pytest.fixture
 def launched_app(monkeypatch, tmp_path):
     """Capture the app created by the normal CLI without starting a terminal."""

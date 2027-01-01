@@ -9,7 +9,7 @@ from textual.widgets import Button, ListView
 pytestmark = [pytest.mark.proof, pytest.mark.asyncio]
 
 
-async def test_tab_order_visits_only_usable_controls(launched_app):
+async def test_tab_order_and_background_refresh(launched_app):
     app = launched_app
     async with app.run_test(size=(132, 42)) as pilot:
         home = app.screen
@@ -34,11 +34,15 @@ async def test_tab_order_visits_only_usable_controls(launched_app):
         await pilot.press("shift+tab")
         assert home.focused.id == "home_nav_list"
 
-        # Populated state with >5 sessions and a running job.
+        # Populated state with >5 sessions and background refresh does not steal focus.
         ws = await app.workspaces.create_workspace("Labs")
         session_ids = []
         for idx in range(6):
             session_ids.append(await app.workspaces.create_session(ws, f"Session {idx + 1}"))
+        await pilot.press("p", "escape")
+        home.query_one("#home_practice_btn").focus()
+        await pilot.pause()
+
         job = JobStatus(
             job_id=uuid4(),
             session_id=UUID(session_ids[0]),
@@ -46,7 +50,11 @@ async def test_tab_order_visits_only_usable_controls(launched_app):
             status=JobStatusEnum.RUNNING,
         )
         app.power_facade.register_job(job)
-        await pilot.press("p", "escape", "tab")
+        await pilot.pause()
+        assert home.query_one("#home_running_badge", Button).display
+        assert home.focused.id == "home_practice_btn"
+
+        home.query_one("#home_running_badge").focus()
         await pilot.pause()
 
         expected_full = [
@@ -84,7 +92,7 @@ async def test_tab_order_visits_only_usable_controls(launched_app):
         assert seen_narrow == expected_full[:-1]
 
 
-async def test_narrow_stacked_and_wide_arrow_navigation(launched_app):
+async def test_navigation_resize_and_dialog_scroll_preservation(launched_app):
     app = launched_app
     async with app.run_test(size=(132, 42)) as pilot:
         home = app.screen
@@ -94,7 +102,28 @@ async def test_narrow_stacked_and_wide_arrow_navigation(launched_app):
         await pilot.press("p", "escape")
         await pilot.pause()
 
-        # Wide: hero actions -> recent via practice -> browse_all -> recipes -> nav.
+        # Focus sidebar from practice button, then shrink terminal below sidebar threshold.
+        home.query_one("#home_practice_btn").focus()
+        await pilot.press("left", "left", "left", "left")
+        assert home.focused.id == "home_nav_list"
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        assert home.focused.id == "home_resume_btn"
+
+        # Focus recent list at wide size, then shrink to 40x16 and ensure focused widget stays visible.
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
+        home.query_one("#home_recent_list").focus()
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        assert home.focused.id == "home_recent_list"
+        scroll = home.query_one("#home_main_scroll")
+        assert scroll.region.overlaps(home.focused.region)
+
+        # Wide arrow navigation: hero actions -> recent via practice -> browse_all -> recipes -> nav.
+        await pilot.resize_terminal(132, 42)
+        home.query_one("#home_resume_btn").focus()
+        await pilot.pause()
         await pilot.press("right", "right")
         assert home.focused.id == "home_courses_btn"
         await pilot.press("right")
@@ -148,17 +177,7 @@ async def test_narrow_stacked_and_wide_arrow_navigation(launched_app):
         assert home.focused.id == "home_recent_list"
         assert home.focused.index == 5
 
-
-async def test_focus_and_scroll_preserved_across_dialogs_and_navigation(launched_app):
-    app = launched_app
-    async with app.run_test(size=(40, 16)) as pilot:
-        home = app.screen
-        ws = await app.workspaces.create_workspace("Labs")
-        for idx in range(6):
-            await app.workspaces.create_session(ws, f"Session {idx + 1}")
-        await pilot.press("p", "escape")
-        await pilot.pause()
-
+        # Focus and scroll preserved across dialogs and navigation.
         recipes = home.query_one("#home_recipes_list", ListView)
         recent = home.query_one("#home_recent_list", ListView)
         recipes.index = 1
@@ -231,52 +250,3 @@ async def test_nearest_valid_fallback_when_item_or_control_removed(launched_app)
         assert home.focused is not None
         assert home.focused.display and not home.focused.disabled
         assert home.focused.id == "home_learn_btn"
-
-
-async def test_resize_keeps_focus_visible_and_collapses_sidebar_cleanly(launched_app):
-    app = launched_app
-    async with app.run_test(size=(132, 42)) as pilot:
-        home = app.screen
-        ws = await app.workspaces.create_workspace("Labs")
-        for idx in range(4):
-            await app.workspaces.create_session(ws, f"Session {idx + 1}")
-        await pilot.press("p", "escape")
-        await pilot.pause()
-
-        # Focus sidebar from practice button, then shrink terminal below sidebar threshold.
-        home.query_one("#home_practice_btn").focus()
-        await pilot.press("left", "left", "left", "left")
-        assert home.focused.id == "home_nav_list"
-        await pilot.resize_terminal(80, 24)
-        await pilot.pause()
-        assert home.focused.id == "home_resume_btn"
-
-        # Focus recent list at wide size, then shrink to 40x16 and ensure focused widget stays visible.
-        home.query_one("#home_recent_list").focus()
-        await pilot.resize_terminal(40, 16)
-        await pilot.pause()
-        assert home.focused.id == "home_recent_list"
-        scroll = home.query_one("#home_main_scroll")
-        assert scroll.region.overlaps(home.focused.region)
-
-
-async def test_background_refresh_does_not_steal_focus(launched_app):
-    app = launched_app
-    async with app.run_test(size=(132, 42)) as pilot:
-        home = app.screen
-        ws = await app.workspaces.create_workspace("Labs")
-        sid = await app.workspaces.create_session(ws, "Study")
-        await pilot.press("p", "escape")
-        home.query_one("#home_practice_btn").focus()
-        await pilot.pause()
-
-        job = JobStatus(
-            job_id=uuid4(),
-            session_id=UUID(sid),
-            tool_name="test",
-            status=JobStatusEnum.RUNNING,
-        )
-        app.power_facade.register_job(job)
-        await pilot.pause()
-        assert home.query_one("#home_running_badge", Button).display
-        assert home.focused.id == "home_practice_btn"

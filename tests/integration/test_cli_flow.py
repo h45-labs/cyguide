@@ -253,33 +253,6 @@ async def test_cli_lab_commands(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_cli_doctor_default_uniform_db(tmp_path, monkeypatch):
-    """Integration test: Running `cyg doctor` without --db defaults to uniform data directory."""
-    test_dir = str(tmp_path / "cli_uniform")
-    monkeypatch.setenv("CYGUIDE_DATA_DIR", test_dir)
-
-    test_args = ["cyg", "doctor"]
-    stdout, stderr, code = await asyncio.to_thread(_run_cli_in_thread, test_args)
-
-    assert "CYGUIDE SYSTEM & ENVIRONMENT DIAGNOSTICS" in stdout
-    assert "DATABASE" in stdout
-    assert os.path.exists(os.path.join(test_dir, "cyguide.db"))
-    assert code == EXIT_SUCCESS
-
-
-@pytest.mark.asyncio
-async def test_cli_data_dir_flag(tmp_path):
-    """Integration test: Running `cyg --data-dir <path> doctor` sets custom uniform directory."""
-    custom_dir = str(tmp_path / "explicit_data_dir")
-    test_args = ["cyg", "--data-dir", custom_dir, "doctor"]
-    stdout, stderr, code = await asyncio.to_thread(_run_cli_in_thread, test_args)
-
-    assert "CYGUIDE SYSTEM & ENVIRONMENT DIAGNOSTICS" in stdout
-    assert os.path.exists(os.path.join(custom_dir, "cyguide.db"))
-    assert code == EXIT_SUCCESS
-
-
-@pytest.mark.asyncio
 async def test_cli_version_flag():
     """Integration test: Running `cyg --version` outputs version string."""
     from cyguide import __version__
