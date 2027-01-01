@@ -10,17 +10,48 @@ Build a complete standalone application for independent cybersecurity learners. 
 
 [Roadmap #40](https://github.com/h45-labs/cyguide/issues/40) tracks priorities and integrated evidence. The order below guides development. Each stage needs a real learner workflow before it earns space on [Home](../../PRODUCT.md).
 
+### Phase 1 — Personal UI foundation (accepted)
+
+All eight UI screens passed maintainer visual review on `dev` at [089b997](https://github.com/h45-labs/cyguide/commit/089b997fb41692f0f43edc805703f33a6fdb57e7).
+
+| Order | Focus | Status |
+| --- | --- | --- |
+| 1 | Personal dashboard · [#52](https://github.com/h45-labs/cyguide/issues/52) | Complete. |
+| 2 | Navigation and session continuity · [#52](https://github.com/h45-labs/cyguide/issues/52) | Complete. |
+| 3 | Learning Mode UI · [#64](https://github.com/h45-labs/cyguide/issues/64) | UI complete; content and course phases continue in Phase 2. |
+| 4 | Practice and Power Mode · [#65](https://github.com/h45-labs/cyguide/issues/65) | Complete. |
+| 5 | Settings and onboarding · [#63](https://github.com/h45-labs/cyguide/issues/63) | Complete. |
+
+### Phase 1.5 — Repository cleanup and architecture
+
+Complete the audit and agree on module ownership before refactoring or expanding content. This phase proceeds independently of the upstream release dependency in [#69](https://github.com/h45-labs/cyguide/issues/69).
+
 | Order | Focus | How to verify it |
 | --- | --- | --- |
-| 1 | Personal dashboard · [#52](https://github.com/h45-labs/cyguide/issues/52) | Launch `cyg` with empty and populated local data. Home offers useful first actions and shows only available destinations. |
-| 2 | Navigation and session continuity · [#52](https://github.com/h45-labs/cyguide/issues/52) | Enter Learn or Practice, back out with Esc, restart and reopen a recent tool or active session. Skip unavailable items and never replay a command. |
-| 3 | Learning Mode · [#64](https://github.com/h45-labs/cyguide/issues/64) | Find a tool and understand its available recipes, requirements and next steps, including when a recipe is missing. |
-| 4 | Practice and Power Mode · [#65](https://github.com/h45-labs/cyguide/issues/65) | Select a workspace, open a session, handle an interruption and return to Home with the existing keyboard controls. |
-| 5 | Personal courses and recipes · [#64](https://github.com/h45-labs/cyguide/issues/64) | Build on [local course reading](ARCHITECTURE.md#local-courses) from [#42](https://github.com/h45-labs/cyguide/issues/42). Verify ordered lessons, tool-free reading and optional recipes. Revisit [#51](https://github.com/h45-labs/cyguide/issues/51) when a concrete activity requires it. |
-| 6 | Bookmarks and learning progress | Define what learners can save and what counts as completion. Verify local persistence and recovery before showing progress on Home. |
-| 7 | Settings and onboarding · [#63](https://github.com/h45-labs/cyguide/issues/63) | Start without an account, discover both modes, change a preference and confirm it survives restart. |
+| 1.5.1 | Repository audit · [#77](https://github.com/h45-labs/cyguide/issues/77) | Read-only baseline of lint, tests, tracked artifacts, unused dependencies, duplication, stale docs and import cycles. |
+| 1.5.2 | Architecture review · [#78](https://github.com/h45-labs/cyguide/issues/78) | Agreed module ownership, call paths, interfaces and compatibility rules recorded in [ARCHITECTURE.md](ARCHITECTURE.md) and [planning-decisions.md](planning-decisions.md). |
+| 1.5.3 | Systematic refactoring · [#79](https://github.com/h45-labs/cyguide/issues/79) | Small, behavior-tested changes per subsystem preserving Phase 1 UI, CLI and checkpoint compatibility. |
+| 1.5.4 | Performance and reliability · [#80](https://github.com/h45-labs/cyguide/issues/80) | Startup, rendering, memory, cancellation and cleanup measurements compared against the audit baseline. |
+| 1.5.5 | Architecture and CI checks · [#81](https://github.com/h45-labs/cyguide/issues/81) | Targeted regression tests, reconciled verification commands and passing CI checks before content expansion. |
 
-**Content foundation (Phase 4.5).** Use the [bundled offline exercises](../../content/README.md) to check short and long readings during the UI work. After the Practice review, start with one or two course modules to test lesson layout and images before expanding the curriculum.
+### Phase 2 — Offline content and open course provider contract ([#64](https://github.com/h45-labs/cyguide/issues/64))
+
+Bundled tools, recipes and protocol theory remain usable offline without an account or AI. Courses build on [local course reading](ARCHITECTURE.md#local-courses) from [#42](https://github.com/h45-labs/cyguide/issues/42) and add an optional, open provider contract for external course endpoints.
+
+| Order | Focus | How to verify it |
+| --- | --- | --- |
+| 2.1 | Offline tool coverage, recipes and theory · [#82](https://github.com/h45-labs/cyguide/issues/82) | Inventory registered tools against recipe cards and theory, fill verified gaps, and verify offline search, reading and wheel contents. |
+| 2.2 | Open course provider contract · [#83](https://github.com/h45-labs/cyguide/issues/83) | Versioned specification for catalogue, syllabus, stable IDs, Markdown lessons, assets, caching and untrusted-content boundaries. |
+| 2.3 | Lightweight reference course server · [#84](https://github.com/h45-labs/cyguide/issues/84) | Reproducible static HTTP content tree and contract checks covering valid responses, missing resources and version updates. |
+| 2.4 | Configurable providers and offline cache · [#85](https://github.com/h45-labs/cyguide/issues/85) | Opt-in provider selection behind `CourseSource`, strict origin and redirect validation, atomic caching and offline recovery. |
+| 2.5 | Markdown lessons, diagrams and exercises · [#86](https://github.com/h45-labs/cyguide/issues/86) | One or two complete modules rendered in Courses and Learning Mode without AI or network; revisit [#51](https://github.com/h45-labs/cyguide/issues/51) only when a concrete activity requires it. |
+
+### Subsequent milestones
+
+- **Bookmarks and learning progress.** Define what learners can save and what counts as completion. Verify local persistence and recovery before showing progress on Home.
+- **Authenticated remote providers and progress sync (deferred).** Optional authenticated course endpoints and cross-device progress synchronization, deferred until the open provider contract in [#83](https://github.com/h45-labs/cyguide/issues/83)–[#86](https://github.com/h45-labs/cyguide/issues/86) is proven.
+
+**Content foundation.** Use the [bundled offline exercises](../../content/README.md) to check short and long readings. In Phase 2.5, validate lesson layout, diagrams and exercises with one or two modules before expanding coverage.
 
 **UI delivery.** Follow the [UI standards and rollout](ui/README.md#rollout) within each stage. Track existing gaps and completion evidence in the [screen checklist](ui/verification.md#screen-checklist).
 
