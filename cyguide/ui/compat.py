@@ -22,21 +22,20 @@ runtime crash during mouse event dispatch and text selection on Markdown tables.
 3. Decommissioning Criteria:
    When upgrading Textual to a future version that includes defensive null checks in Screen._forward_event
    (e.g., `if container is not None and getattr(container, "is_attached", True):`), this module can be
-   safely reviewed and retired. Verify via `pytest tests/unit/test_textual_compat.py`.
+   safely reviewed and retired. Verify via `pytest tests/unit/ui/test_textual_compat.py`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from typing import Any, ClassVar
+from typing import Any
 
-from rich.color import Color
-from rich.segment import Segment, Segments
-from rich.style import Style
 from textual.app import App, ScreenStackError
 from textual.events import Event
 from textual.screen import Screen
-from textual.scrollbar import ScrollBar, ScrollBarRender
+
+from cyguide.ui.widgets.scrollbar import ThinScrollBarRender, setup_thin_scrollbars
 
 logger = logging.getLogger(__name__)
 
@@ -45,109 +44,18 @@ __all__ = ["setup_textual_compat", "setup_thin_scrollbars", "ThinScrollBarRender
 _COMPAT_INITIALIZED = False
 
 
-class ThinScrollBarRender(ScrollBarRender):
-    """Sleek, thin scrollbar renderer for Textual."""
-
-    HORIZONTAL_THUMB: ClassVar[str] = "▂"  # Lower 1/4 block: ~4.5px high
-    VERTICAL_THUMB: ClassVar[str] = "▌"  # Left 1/2 block: ~4.0px wide
-    BLANK_GLYPH: ClassVar[str] = " "
-
-    @classmethod
-    def render_bar(
-        cls,
-        size: int = 25,
-        virtual_size: float = 50,
-        window_size: float = 20,
-        position: float = 0,
-        thickness: int = 1,
-        vertical: bool = True,
-        back_color: Color | None = None,
-        bar_color: Color | None = None,
-    ) -> Segments:
-        """Render a thin, uniform scrollbar."""
-        back = back_color if back_color is not None else Color.parse("#14161b")
-        bar = bar_color if bar_color is not None else Color.parse("#38bdf8")
-        _Segment = Segment
-        _Style = Style
-        blank = cls.BLANK_GLYPH * thickness
-
-        foreground_meta = {"@mouse.down": "grab"}
-        upper = {"@mouse.down": "scroll_up"}
-        lower = {"@mouse.down": "scroll_down"}
-
-        if not (
-            window_size
-            and size
-            and virtual_size
-            and size != virtual_size
-            and window_size < virtual_size
-        ):
-            style = _Style(bgcolor=back)
-            segments = [_Segment(blank, style=style)] * int(size)
-            if vertical:
-                return Segments(segments, new_lines=True)
-            else:
-                return Segments((segments + [_Segment.line()]) * thickness, new_lines=False)
-
-        bar_ratio = virtual_size / size
-        thumb_size = max(1.0, window_size / bar_ratio)
-        position_ratio = position / (virtual_size - window_size)
-        pos = (size - thumb_size) * position_ratio
-
-        start_index = max(0, int(pos))
-        end_index = min(size, start_index + max(1, int(round(thumb_size))))
-
-        upper_back = _Segment(blank, _Style(bgcolor=back, meta=upper))
-        lower_back = _Segment(blank, _Style(bgcolor=back, meta=lower))
-
-        segments = [upper_back] * int(size)
-        segments[end_index:] = [lower_back] * (size - end_index)
-
-        thumb_char = cls.VERTICAL_THUMB if vertical else cls.HORIZONTAL_THUMB
-        thumb_str = thumb_char * thickness
-        thumb_seg = _Segment(thumb_str, _Style(color=bar, bgcolor=back, meta=foreground_meta))
-        segments[start_index:end_index] = [thumb_seg] * (end_index - start_index)
-
-        if vertical:
-            return Segments(segments, new_lines=True)
-        else:
-            return Segments((segments + [_Segment.line()]) * thickness, new_lines=False)
-
-
-def setup_thin_scrollbars() -> None:
-    """Register ThinScrollBarRender as Textual's global ScrollBar renderer."""
-    ScrollBar.renderer = ThinScrollBarRender
-
-
-def setup_textual_compat() -> None:
-    """Apply defensive hardening to Textual runtime.
-
-    Technical Debt Note:
-    This function hooks into private Textual APIs. It is safe and idempotent across invocations,
-    failing gracefully if Textual alters internal module layouts in future releases.
-    """
-    global _COMPAT_INITIALIZED
-    if _COMPAT_INITIALIZED:
-        return
-    _COMPAT_INITIALIZED = True
-
-    # 0. Register thin, consistent scrollbar renderer
+def _install_crash_traps() -> None:
+    """Centralized diagnostic crash recording into ~/.cyguide/logs/cyguide.log."""
     try:
-        setup_thin_scrollbars()
-    except Exception:
-        pass
-
-    # 0.1. Centralized diagnostic crash recording into ~/.cyguide/logs/cyguide.log
-    try:
-        from textual.app import App
-
         from cyguide.common.logging import install_textual_crash_traps
 
         install_textual_crash_traps(App)
     except Exception:
         pass
 
-    # 0.5. Defensive hardening against cancelled async callbacks (such as AwaitRemove) terminating the app
+
+def _patch_cancelled_async_callbacks() -> None:
+    """Defend against cancelled async callbacks (such as AwaitRemove) terminating the app."""
     try:
         from textual._callback import invoke
         from textual.await_remove import AwaitRemove
@@ -163,7 +71,8 @@ def setup_textual_compat() -> None:
                     with self.prevent(*callback._prevent):
                         await invoke(callback.callback)
                 except asyncio.CancelledError:
-                    # Cancelled next callback (e.g. cancelled AwaitRemove prune or task) must not terminate message pump
+                    # Cancelled next callback (e.g. cancelled AwaitRemove prune or task)
+                    # must not terminate message pump.
                     pass
                 except Exception as error:
                     self.app._handle_exception(error)
@@ -192,7 +101,9 @@ def setup_textual_compat() -> None:
     except (ImportError, AttributeError):
         pass
 
-    # 1. Prevent MarkdownTableContent grid container from triggering selection calculation.
+
+def _patch_markdown_table_selection() -> None:
+    """Prevent MarkdownTableContent grid container from triggering selection calculation."""
     # In Textual, composite widgets (DataTable, OptionList, Tree, ScrollBar) define ALLOW_SELECT = False
     # so selection is delegated to child cells rather than the grid container itself.
     try:
@@ -202,8 +113,9 @@ def setup_textual_compat() -> None:
     except (ImportError, AttributeError):
         pass
 
-    # 2. Defensively wrap Screen._forward_event against NoneType container/region crashes.
-    # Prevents unhandled process termination if an event lands on an unmounting or detached widget.
+
+def _patch_screen_forward_event() -> None:
+    """Defensively wrap Screen._forward_event against NoneType container/region crashes."""
     orig_forward_event = Screen._forward_event
 
     def safe_forward_event(self: Screen, event: Event) -> None:
@@ -230,12 +142,17 @@ def setup_textual_compat() -> None:
 
     Screen._forward_event = safe_forward_event
 
-    # 3. Restrict text selection to designated output panes and fix Rich Markdown selection rendering
+
+def _patch_text_selection_and_mouse_coalescing() -> None:
+    """Restrict text selection to designated output panes and fix Rich Markdown selection."""
     try:
         from rich.segment import Segment
         from rich.style import Style
         from rich.text import Text
+        from textual.events import MouseMove
         from textual.geometry import Offset
+        from textual.message import Message
+        from textual.screen import SelectState
         from textual.selection import Selection
         from textual.strip import Strip
         from textual.widget import Widget
@@ -447,8 +364,6 @@ def setup_textual_compat() -> None:
         Static.get_selection = selectable_static_get_selection
 
         # Clamp selection to the originating content widget to prevent leakage into UI chrome
-        from textual.screen import SelectState
-
         def robust_watch_select_state(self: Screen, select_state: SelectState | None) -> None:
             if select_state is None:
                 self._selecting = False
@@ -539,9 +454,6 @@ def setup_textual_compat() -> None:
         Screen._watch_selections = sync_watch_selections
 
         # Coalesce high-frequency mouse movements to prevent queue flooding and jitter
-        from textual.events import MouseMove
-        from textual.message import Message
-
         def mouse_move_can_replace(self: MouseMove, message: Message) -> bool:
             return (
                 isinstance(message, MouseMove)
@@ -556,15 +468,27 @@ def setup_textual_compat() -> None:
     except Exception:
         pass
 
-    # 4. Resolve Alt+[ and Alt+] (and curlies) key bindings and legacy ANSI escape sequence parsing.
+
+def _patch_key_bindings_and_xterm_parser() -> None:
+    """Resolve Alt+[/] and Ctrl+[/] key bindings and harden XTermParser."""
     # Root Cause:
     # 1) In Kitty/extended key protocol, terminals report 'alt+left_square_bracket' and 'alt+right_square_bracket',
     #    which Textual's KEY_ALIASES does not alias to 'alt+[' / 'alt+]'.
     # 2) Textual's App._check_bindings looks up only event.key directly without consulting aliases.
     # 3) In legacy ANSI parsing, XTermParser._sequence_to_key_events strips alt when name length > 1.
     try:
-        from textual._xterm_parser import XTermParser
-        from textual.events import _get_key_aliases
+        from functools import lru_cache
+
+        from textual._xterm_parser import (
+            FUNCTIONAL_KEYS,
+            MODIFIER_FUNCTIONAL_KEYS,
+            SPECIAL_KEY_TO_CHARACTER,
+            XTermParser,
+            _character_to_key,
+            _re_extended_key,
+        )
+        from textual.events import Key, _get_key_aliases
+        from textual.keys import Keys
 
         if (
             hasattr(_get_key_aliases, "__globals__")
@@ -646,7 +570,7 @@ def setup_textual_compat() -> None:
                         "alt+ctrl+]",
                         "ctrl+alt+]",
                         "alt+ctrl+}",
-                        "alt+ctrl+}",
+                        "ctrl+alt+}",
                         "ctrl+alt+right_square_bracket",
                     ],
                     "ctrl+alt+]": [
@@ -702,18 +626,6 @@ def setup_textual_compat() -> None:
             return False
 
         App._check_bindings = robust_check_bindings
-
-        from functools import lru_cache
-
-        from textual._xterm_parser import (
-            FUNCTIONAL_KEYS,
-            MODIFIER_FUNCTIONAL_KEYS,
-            SPECIAL_KEY_TO_CHARACTER,
-            _character_to_key,
-            _re_extended_key,
-        )
-        from textual.events import Key
-        from textual.keys import Keys
 
         @lru_cache(maxsize=1024)
         def patched_parse_extended_key(self: XTermParser, sequence: str) -> list[Key] | None:
@@ -808,9 +720,10 @@ def setup_textual_compat() -> None:
     except Exception:
         pass
 
-    # 5. Universal word deletion and navigation shortcuts for text input fields
+
+def _patch_input_word_deletion_bindings() -> None:
+    """Fix and complete universal word deletion shortcuts for Input and TextArea."""
     # Textual mistakenly bound ctrl+backspace/alt+backspace to delete_right_word instead of left.
-    # Fix and complete universal shortcuts (Ctrl+Backspace, Ctrl+Delete, Ctrl+W, Ctrl+H, Alt+Backspace, Alt+Delete).
     try:
         from textual.binding import Binding
         from textual.widgets import Input, TextArea
@@ -897,10 +810,10 @@ def setup_textual_compat() -> None:
     except Exception:
         pass
 
-    # 7. Protect Widget._message_loop_exit against asyncio.CancelledError during DOM teardown in Python 3.12+
-    try:
-        import asyncio
 
+def _patch_widget_message_loop_exit() -> None:
+    """Protect Widget._message_loop_exit against asyncio.CancelledError during DOM teardown."""
+    try:
         import textual.widget as _w
         from textual import events
         from textual.dom import DOMNode
@@ -935,10 +848,9 @@ def setup_textual_compat() -> None:
     except (ImportError, AttributeError):
         pass
 
-    # 8. Protect Screen.dismiss and App.pop_screen against double-dismissal and ScreenStackError.
-    # When keys (like F1, Escape, or Q) repeat rapidly or are held down, multiple Key events can be
-    # processed before a modal unmounts. Without idempotency guards, repeated dismiss() calls pop
-    # underlying screens (e.g. DashboardScreen) and crash the app with ScreenStackError.
+
+def _patch_screen_dismiss_and_pop() -> None:
+    """Protect Screen.dismiss and App.pop_screen against double-dismissal and ScreenStackError."""
     try:
         orig_screen_dismiss = Screen.dismiss
 
@@ -984,7 +896,9 @@ def setup_textual_compat() -> None:
     except (ImportError, AttributeError):
         pass
 
-    # 9. Register native CyGuide theme for TextArea widgets (Obsidian Slate with no cursor line highlight)
+
+def _register_cyguide_textarea_theme() -> None:
+    """Register native CyGuide theme for TextArea widgets."""
     try:
         import textual._text_area_theme as tat
         from rich.style import Style
@@ -1006,10 +920,9 @@ def setup_textual_compat() -> None:
     except Exception:
         pass
 
-    # 10. Protect rich._wrap.divide_line against zero or negative widths.
-    # In Textual, when containers or sidebars animate width to 0, widgets with padding
-    # calculate line wrap width as `width - line_pad * 2 <= 0`. Passing 0 or negative
-    # width to Rich causes `chop_cells` to raise unhandled `ValueError: range() arg 3 must not be zero`.
+
+def _patch_rich_divide_line() -> None:
+    """Protect rich._wrap.divide_line against zero or negative widths."""
     try:
         import rich._wrap as _rw
         import textual.content as _tc
@@ -1026,11 +939,9 @@ def setup_textual_compat() -> None:
     except Exception:
         pass
 
-    # 11. Defend against ScalarResolveError when animating auto dimensions.
-    # In Textual, when widgets transition styles (e.g. during focus changes, widget hiding,
-    # or sidebar collapse), the stylesheet creates ScalarAnimation for changed dimensions.
-    # If a widget's dimension is 'auto' (Unit.AUTO), resolving it in ScalarAnimation raises
-    # unhandled `ScalarResolveError: expected dimensions; found 'auto'` and crashes the process.
+
+def _patch_scalar_animation_auto_resolve() -> None:
+    """Defend against ScalarResolveError when animating auto dimensions."""
     try:
         from textual.css.scalar import Scalar, ScalarResolveError
         from textual.css.scalar_animation import ScalarAnimation
@@ -1103,12 +1014,9 @@ def setup_textual_compat() -> None:
     except Exception:
         pass
 
-    # 12. Optimize ToastRack notification display:
-    # - Normalize stray whitespace/excessive newlines in notification titles and messages.
-    # - Cap simultaneous notifications (3 on standard screens, 2 on compact height < 20).
-    # - Deduplicate rapid duplicate notifications (prune older identical notification if new one arrives).
-    # - Prune orphaned ToastHolder containers in ToastRack.show and hide rack when empty.
-    # - Ensure Toast._expire hides ToastRack when the last active notification is clicked/expired.
+
+def _patch_toast_notifications() -> None:
+    """Normalize, deduplicate, cap, and prune ToastRack notifications."""
     try:
         import functools
         import re
@@ -1200,7 +1108,9 @@ def setup_textual_compat() -> None:
     except Exception:
         pass
 
-    # Suppress all floating tooltip popups across all Textual screens
+
+def _disable_floating_tooltips() -> None:
+    """Suppress all floating tooltip popups across all Textual screens."""
     try:
         App._disable_tooltips = True
     except Exception:
@@ -1215,11 +1125,44 @@ def setup_textual_compat() -> None:
         from rich.text import Text
         from textual.widgets import Tooltip
 
-        Tooltip.DEFAULT_CSS = "Tooltip { display: none !important; width: 0 !important; height: 0 !important; border: none !important; margin: 0 !important; padding: 0 !important; background: transparent !important; }"
+        Tooltip.DEFAULT_CSS = (
+            "Tooltip { display: none !important; width: 0 !important; height: 0 !important; "
+            "border: none !important; margin: 0 !important; padding: 0 !important; "
+            "background: transparent !important; }"
+        )
         Tooltip.render = lambda self: Text("")
     except Exception:
         pass
 
 
-# Automatically initialize compatibility shims and themes on import
-setup_textual_compat()
+def setup_textual_compat() -> None:
+    """Apply defensive hardening to Textual runtime.
+
+    Technical Debt Note:
+    This function hooks into private Textual APIs. It is safe and idempotent across invocations,
+    failing gracefully if Textual alters internal module layouts in future releases.
+    """
+    global _COMPAT_INITIALIZED
+    if _COMPAT_INITIALIZED:
+        return
+    _COMPAT_INITIALIZED = True
+
+    try:
+        setup_thin_scrollbars()
+    except Exception:
+        pass
+
+    _install_crash_traps()
+    _patch_cancelled_async_callbacks()
+    _patch_markdown_table_selection()
+    _patch_screen_forward_event()
+    _patch_text_selection_and_mouse_coalescing()
+    _patch_key_bindings_and_xterm_parser()
+    _patch_input_word_deletion_bindings()
+    _patch_widget_message_loop_exit()
+    _patch_screen_dismiss_and_pop()
+    _register_cyguide_textarea_theme()
+    _patch_rich_divide_line()
+    _patch_scalar_animation_auto_resolve()
+    _patch_toast_notifications()
+    _disable_floating_tooltips()

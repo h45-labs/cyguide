@@ -758,3 +758,63 @@ def test_xterm_parser_feed_malformed_sequence_resilience():
     # Feed garbage sequences, unclosed escapes, null bytes, and out-of-range codepoints
     tokens = list(parser.feed("\x1b[;;;;\x1b[999999999999999999999999;foo:bar~"))
     assert isinstance(tokens, list)
+
+
+def test_imports_have_no_import_time_textual_mutations():
+    """Importing scrollbar and compat in a fresh process must not mutate Textual classes."""
+    import subprocess
+    import sys
+
+    script = """
+import textual.app
+import textual.screen
+import textual.scrollbar
+import textual.widget
+from textual.widgets._markdown import MarkdownTableContent
+
+orig_renderer = textual.scrollbar.ScrollBar.renderer
+orig_forward_event = textual.screen.Screen._forward_event
+orig_pop_screen = textual.app.App.pop_screen
+orig_dismiss = textual.screen.Screen.dismiss
+orig_widget_allow_select = textual.widget.Widget.ALLOW_SELECT
+orig_md_table_allow_select = getattr(MarkdownTableContent, "ALLOW_SELECT", True)
+
+import cyguide.ui.widgets.scrollbar as sb
+import cyguide.ui.compat as compat
+
+assert textual.scrollbar.ScrollBar.renderer is orig_renderer
+assert textual.screen.Screen._forward_event is orig_forward_event
+assert textual.app.App.pop_screen is orig_pop_screen
+assert textual.screen.Screen.dismiss is orig_dismiss
+assert textual.widget.Widget.ALLOW_SELECT is orig_widget_allow_select
+assert getattr(MarkdownTableContent, "ALLOW_SELECT", True) is orig_md_table_allow_select
+
+# Now explicitly initialize compat
+compat.setup_textual_compat()
+
+assert textual.scrollbar.ScrollBar.renderer is sb.ThinScrollBarRender
+assert textual.screen.Screen._forward_event is not orig_forward_event
+assert textual.app.App.pop_screen is not orig_pop_screen
+assert textual.screen.Screen.dismiss is not orig_dismiss
+assert textual.widget.Widget.ALLOW_SELECT is False
+assert MarkdownTableContent.ALLOW_SELECT is False
+
+# Calling setup_textual_compat() again must be idempotent (no double-wrapping)
+patched_forward = textual.screen.Screen._forward_event
+patched_pop = textual.app.App.pop_screen
+patched_dismiss = textual.screen.Screen.dismiss
+compat.setup_textual_compat()
+
+assert textual.screen.Screen._forward_event is patched_forward
+assert textual.app.App.pop_screen is patched_pop
+assert textual.screen.Screen.dismiss is patched_dismiss
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, (
+        f"Subprocess failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    )

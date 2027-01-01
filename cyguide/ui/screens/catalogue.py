@@ -10,9 +10,9 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import Screen
 from textual.widgets import Input, Label, ListItem, ListView, Static
 
-from cyguide.ui.compat import ThinScrollBarRender
 from cyguide.ui.widgets.panes import ScreenHeader, SearchWell
 from cyguide.ui.widgets.resizer import ResizeHandle
+from cyguide.ui.widgets.scrollbar import ThinScrollBarRender
 
 
 class FlushRightScrollBarRender(ThinScrollBarRender):

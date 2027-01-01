@@ -307,10 +307,6 @@ class RenameDialog(ModalScreen[str]):
             self.dismiss(None)
 
 
-from cyguide.ui.compat import setup_textual_compat
-
-setup_textual_compat()
-
 _RICH_SHORTCUTS = None
 
 
