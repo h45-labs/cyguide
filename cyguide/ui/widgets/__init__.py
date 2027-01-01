@@ -14,6 +14,7 @@ from cyguide.ui.widgets.resizer import ResizeHandle
 from cyguide.ui.widgets.scratchpad import ScratchpadController, ScratchpadPane
 from cyguide.ui.widgets.scrollbar import ThinScrollBarRender, setup_thin_scrollbars
 from cyguide.ui.widgets.terminal_stream import TerminalStreamPane
+from cyguide.ui.widgets.tutor_copilot import TutorCopilotController, TutorCopilotPane
 
 __all__ = [
     "CYGUIDE_MARKDOWN_THEME",
@@ -27,5 +28,7 @@ __all__ = [
     "ScratchpadPane",
     "TerminalStreamPane",
     "ThinScrollBarRender",
+    "TutorCopilotController",
+    "TutorCopilotPane",
     "setup_thin_scrollbars",
 ]

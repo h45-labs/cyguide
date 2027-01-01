@@ -168,3 +168,103 @@ def test_readable_at_24_columns():
     assert "ssh" in plain
     for line in plain.splitlines():
         assert len(line) <= 24
+
+
+def test_tutor_copilot_controller_throttled_streaming_and_smart_autoscroll():
+    from types import SimpleNamespace
+
+    from cyguide.ui.widgets.tutor_copilot import TutorCopilotController
+
+    updates: list[object] = []
+    scroll_calls: list[bool] = []
+    statuses: list[str] = []
+    buffer_state = {"text": ""}
+    now_clock = {"t": 100.0}
+
+    pane = SimpleNamespace(update=lambda content: updates.append(content))
+    scroll = SimpleNamespace(
+        is_vertical_scroll_end=True,
+        max_scroll_y=10,
+        scroll_offset=SimpleNamespace(y=10),
+        scroll_end=lambda animate=False: scroll_calls.append(animate),
+    )
+    status_label = SimpleNamespace(update=lambda text: statuses.append(text))
+
+    ctrl = TutorCopilotController(
+        get_pane=lambda: pane,
+        get_scroll=lambda: scroll,
+        get_status_label=lambda: status_label,
+        get_buffer=lambda: buffer_state["text"],
+        set_buffer=lambda val: buffer_state.__setitem__("text", val),
+        throttle_seconds=0.08,
+        clock=lambda: now_clock["t"],
+    )
+
+    base = ctrl.begin_run("### 💬 Question · `10:00:00`\n> **Hi**\n\n", status="Thinking…")
+    assert statuses[-1] == "Thinking…"
+    assert len(updates) == 1
+    assert scroll_calls == [False]
+
+    # Within 80ms window: throttled (no pane update), buffer still updated
+    now_clock["t"] = 100.05
+    rendered = ctrl.append_chunk("Hello", base_buffer=base, is_accumulated=True, status="Writing…")
+    assert rendered is False
+    assert buffer_state["text"].endswith("Hello")
+    assert len(updates) == 1
+    assert statuses[-1] == "Writing…"
+
+    # Past 80ms window and user scrolled up -> renders without forcing scroll_end
+    scroll.is_vertical_scroll_end = False
+    scroll.scroll_offset.y = 2
+    now_clock["t"] = 100.20
+    rendered = ctrl.append_chunk("Hello world", base_buffer=base, is_accumulated=True)
+    assert rendered is True
+    assert len(updates) == 2
+    assert len(scroll_calls) == 1
+
+    # finish_stream renders final state and clears status; smart-scrolls only when near bottom
+    scroll.scroll_offset.y = 9  # within 2 rows of max_scroll_y=10
+    ctrl.finish_stream(status="")
+    assert len(updates) == 3
+    assert len(scroll_calls) == 2
+    assert statuses[-1] == ""
+
+
+def test_tutor_copilot_controller_placeholder_and_run_error_lifecycle():
+    from types import SimpleNamespace
+
+    from cyguide.ui.widgets.tutor_copilot import TutorCopilotController
+
+    updates: list[object] = []
+    scroll_calls: list[bool] = []
+    buffer_state = {"text": ""}
+
+    pane = SimpleNamespace(update=lambda content: updates.append(content))
+    scroll = SimpleNamespace(
+        is_vertical_scroll_end=True,
+        max_scroll_y=0,
+        scroll_offset=SimpleNamespace(y=0),
+        scroll_end=lambda animate=False: scroll_calls.append(animate),
+    )
+
+    ctrl = TutorCopilotController(
+        get_pane=lambda: pane,
+        get_scroll=lambda: scroll,
+        get_buffer=lambda: buffer_state["text"],
+        set_buffer=lambda val: buffer_state.__setitem__("text", val),
+    )
+
+    ctrl.begin_run(
+        "## ▶ Run #1 · `13:00:00`\n> `nmap 10.0.0.1`\n\n", placeholder="\n*[Running scan...]*"
+    )
+    assert len(updates) == 1
+    assert "Running scan..." not in buffer_state["text"]
+
+    ctrl.show_run_error("*Scan blocked by security policy: SCOPE_BLOCKED.*\n")
+    assert "Scan blocked by security policy: SCOPE_BLOCKED." in buffer_state["text"]
+    assert len(updates) == 2
+
+    # Subsequent show_run_error is a no-op once placeholder is cleared
+    ctrl.show_run_error("*Duplicate error*\n")
+    assert "Duplicate error" not in buffer_state["text"]
+    assert len(updates) == 2

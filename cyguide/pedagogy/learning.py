@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shlex
 import time
 from dataclasses import dataclass, field
@@ -857,6 +858,40 @@ class LearningSession:
             f"> [!] Unknown command: `{cmd}`. Type `/help` to see available slash commands."
         )
         return TutorCommandResult(handled=True, command=cmd, message=unknown_msg)
+
+    @staticmethod
+    def build_lesson_tutor_prompt(
+        question: str,
+        course_book: Optional[CourseBook] = None,
+    ) -> str:
+        """Enrich a learner question with active course-lesson context when reading a course."""
+        if course_book is None:
+            return question
+        lesson = course_book.lesson
+        return (
+            f"Course: {course_book.course.title} — Lesson: {lesson.title}\n\n"
+            f"{lesson.body}\n\nLearner question: {question}"
+        )
+
+    @staticmethod
+    def suggest_checkpoint_name(
+        target: str = "",
+        now: Optional[datetime] = None,
+    ) -> str:
+        """Return a sanitized default `.cyglab` checkpoint filename for the active target."""
+        timestamp = (now or datetime.now()).strftime("%Y%m%d_%H%M%S")
+        clean_slug = (
+            re.sub(
+                r"[^a-zA-Z0-9_\-]",
+                "_",
+                target.replace("http://", "").replace("https://", "").strip("/"),
+            )
+            if target
+            else ""
+        )
+        if clean_slug:
+            return f"lab_{clean_slug}_{timestamp}.cyglab"
+        return f"lab_session_{timestamp}.cyglab"
 
     async def query_tutor(
         self,

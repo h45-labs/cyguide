@@ -3,7 +3,6 @@
 import asyncio
 import json
 import os
-import re
 from datetime import datetime
 from typing import Any, List, Optional
 
@@ -54,6 +53,7 @@ from cyguide.ui.widgets.resizer import (
 )
 from cyguide.ui.widgets.scratchpad import ScratchpadController, ScratchpadPane
 from cyguide.ui.widgets.tutor_composer import TutorComposer, TutorInput
+from cyguide.ui.widgets.tutor_copilot import TutorCopilotController, TutorCopilotPane
 from cyguide.ui.widgets.tutor_transcript import render_tutor_transcript
 
 DEFAULT_TUTOR_WELCOME_MARKDOWN = (
@@ -171,6 +171,21 @@ class LearningModeScreen(Screen):
         self._preferred_copilot_width: int = 44
         self._responsive_priority: str = "primary"
         self._tutor_expanded = False
+        self._tutor_copilot: Optional[TutorCopilotController] = None
+
+    def _get_tutor_copilot(self) -> TutorCopilotController:
+        """Return the lazily initialized TutorCopilotController for this screen."""
+        controller = getattr(self, "_tutor_copilot", None)
+        if controller is None:
+            controller = TutorCopilotController(
+                get_pane=lambda: self.query_one("#explanation_text", Static),
+                get_scroll=lambda: self.query_one("#explanation_scroll", VerticalScroll),
+                get_status_label=lambda: self.query_one("#explanation_status_label", Label),
+                get_buffer=lambda: self.explanation_buffer,
+                set_buffer=lambda val: setattr(self, "explanation_buffer", val),
+            )
+            self._tutor_copilot = controller
+        return controller
 
     @property
     def _scratchpad_loading(self) -> bool:
@@ -413,17 +428,9 @@ class LearningModeScreen(Screen):
             with Vertical(id="learning_copilot_pane"):
                 with TabbedContent(id="copilot_tabs", initial="copilot_tab_ai"):
                     with TabPane("Tutor", id="copilot_tab_ai"):
-                        with VerticalScroll(id="explanation_scroll"):
-                            yield Static(
-                                render_markdown(DEFAULT_TUTOR_WELCOME_MARKDOWN),
-                                id="explanation_text",
-                            )
-                        with Vertical(id="tutor_prompt"):
-                            yield TutorComposer(id="chat_dock")
-                            with Horizontal(id="tutor_meta"):
-                                yield Label("No model", id="copilot_model_badge", markup=False)
-                                yield Label("", id="explanation_status_label")
-                                yield Button("Send", id="ask_btn", classes="pane_action_btn")
+                        yield TutorCopilotPane(
+                            welcome_markdown=DEFAULT_TUTOR_WELCOME_MARKDOWN,
+                        )
 
                     with TabPane("Notes", id="copilot_tab_notes"):
                         with Horizontal(classes="pane_toolbar", id="notes_toolbar"):
@@ -1383,7 +1390,6 @@ class LearningModeScreen(Screen):
     async def action_save_checkpoint(self) -> None:
         """Prompt to save current universal learning laboratory state to a .cyglab archive."""
         tool_name = self.active_tool or "lab"
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
         target = ""
         flags = ""
@@ -1400,19 +1406,7 @@ class LearningModeScreen(Screen):
         except Exception:
             pass
 
-        clean_slug = (
-            re.sub(
-                r"[^a-zA-Z0-9_\-]",
-                "_",
-                target.replace("http://", "").replace("https://", "").strip("/"),
-            )
-            if target
-            else ""
-        )
-        if clean_slug:
-            default_name = f"lab_{clean_slug}_{timestamp}.cyglab"
-        else:
-            default_name = f"lab_session_{timestamp}.cyglab"
+        default_name = self.session.suggest_checkpoint_name(target)
 
         try:
             notes = self.query_one("#learning_scratchpad_textarea", TextArea).text
@@ -1693,9 +1687,6 @@ class LearningModeScreen(Screen):
         except Exception:
             pass
 
-        explanation_pane = self.query_one("#explanation_text", Static)
-        explanation_scroll = self.query_one("#explanation_scroll", VerticalScroll)
-
         flags_val = ""
         try:
             params, _ = self.flag_editor.get_command_params()
@@ -1751,23 +1742,18 @@ class LearningModeScreen(Screen):
                 self.notify(f"AI Explanations {status}", title="AI Tutor")
 
             if cmd_result.message:
-                self.explanation_buffer = (
-                    self.explanation_buffer + f"\n\n***\n\n{cmd_result.message}\n"
+                header = (
+                    f"\n\n***\n\n{cmd_result.message}\n"
                     if self.explanation_buffer
                     else f"{cmd_result.message}\n"
                 )
-                explanation_pane.update(render_tutor_transcript(self.explanation_buffer))
-                explanation_scroll.scroll_end(animate=False)
+                self._get_tutor_copilot().begin_run(header)
             return
 
         # If slash command produced a generated prompt (e.g. /summary, /flags), or is standard text
         question = cmd_result.message if cmd_result else raw_input
-        if self._course_book is not None and not cmd_result:
-            lesson = self._course_book.lesson
-            question = (
-                f"Course: {self._course_book.course.title} — Lesson: {lesson.title}\n\n"
-                f"{lesson.body}\n\nLearner question: {question}"
-            )
+        if not cmd_result:
+            question = self.session.build_lesson_tutor_prompt(question, self._course_book)
         worker = self.query_ai_tutor(question, user_display=raw_input)
         await worker.wait()
 
@@ -1780,74 +1766,39 @@ class LearningModeScreen(Screen):
         except Exception:
             pass
 
-        explanation_pane = self.query_one("#explanation_text", Static)
-        explanation_scroll = self.query_one("#explanation_scroll", VerticalScroll)
+        copilot = self._get_tutor_copilot()
 
         # Quote every line so a pasted Markdown divider stays inside this turn.
         display_prompt = (user_display or question).replace("\n", "\n> ")
         now_ts = datetime.now().strftime("%H:%M:%S")
         card_header = f"### 💬 Question · `{now_ts}`\n> **{display_prompt}**\n\n"
-        base_buffer = (
-            self.explanation_buffer + f"\n\n***\n\n{card_header}"
-            if self.explanation_buffer
-            else card_header
-        )
+        header = f"\n\n***\n\n{card_header}" if self.explanation_buffer else card_header
 
         if not getattr(self, "ai_explanations_enabled", True):
-            try:
-                self.query_one("#explanation_status_label", Label).update("AI paused")
-            except Exception:
-                pass
+            copilot.set_status("AI paused")
             self.notify(
                 "AI Tutor is turned off. Toggle it ON to ask questions.", severity="warning"
             )
             return
 
-        status = self.query_one("#explanation_status_label", Label)
-        status.update("Thinking…")
-        self.explanation_buffer = base_buffer
-        try:
-            explanation_pane.update(render_tutor_transcript(self.explanation_buffer))
-        except Exception:
-            pass
-        explanation_scroll.scroll_end(animate=False)
-
-        import time
-
-        last_update = 0.0
+        base_buffer = copilot.begin_run(header, status="Thinking…")
         try:
             async for update in self.session.stream_tutor_response(question):
-                status.update("Writing…")
-                self.explanation_buffer = base_buffer + update.accumulated
-                now = time.time()
-                if now - last_update > 0.08:
-                    try:
-                        explanation_pane.update(render_tutor_transcript(self.explanation_buffer))
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception:
-                        pass
-                    if explanation_scroll.is_vertical_scroll_end or (
-                        explanation_scroll.max_scroll_y - explanation_scroll.scroll_offset.y <= 2
-                    ):
-                        explanation_scroll.scroll_end(animate=False)
-                    last_update = now
+                copilot.append_chunk(
+                    update.accumulated,
+                    base_buffer=base_buffer,
+                    is_accumulated=True,
+                    status="Writing…",
+                )
                 if update.is_error:
                     self.notify("Error getting explanation", severity="error")
                 await asyncio.sleep(0)
         except asyncio.CancelledError:
             pass
         finally:
-            status.update("" if self.ai_explanations_enabled else "Paused")
-            try:
-                explanation_pane.update(render_tutor_transcript(self.explanation_buffer))
-            except Exception:
-                pass
-            was_at_end = explanation_scroll.is_vertical_scroll_end or (
-                explanation_scroll.max_scroll_y - explanation_scroll.scroll_offset.y <= 2
+            copilot.finish_stream(
+                status="" if self.ai_explanations_enabled else "Paused",
             )
-            if was_at_end:
-                explanation_scroll.scroll_end(animate=False)
 
     def _strip_scanner_noise(self, raw_text: str) -> str:
         """Filter out repetitive scanner banner headers, ASCII art, and progress bars before LLM prompting."""
@@ -1938,8 +1889,7 @@ class LearningModeScreen(Screen):
         raw_flags_str = params.get("raw_flags", "")
 
         output_terminal = self.query_one("#raw_output_terminal", TerminalStreamPane)
-        explainer_pane = self.query_one("#explanation_text", Static)
-        explainer_scroll = self.query_one("#explanation_scroll", VerticalScroll)
+        copilot = self._get_tutor_copilot()
 
         from cyguide.coordination.ether.execution import ActionValidationError
         from cyguide.pedagogy.learning import (
@@ -1954,11 +1904,6 @@ class LearningModeScreen(Screen):
 
         try:
             base_expl_buffer = self.explanation_buffer
-            briefing_text = ""
-            tutor_run_placeholder_active = False
-            import time
-
-            last_expl_update = time.time()
 
             async for event in self.session.run_scan(
                 target=target_ip,
@@ -2001,18 +1946,10 @@ class LearningModeScreen(Screen):
                             if self.explanation_buffer
                             else f"## ▶ Run #{event.run_count} · `{event.timestamp}`\n> `{event.cmd_str}`\n\n"
                         )
-                        self.explanation_buffer += expl_header
-                        tutor_run_placeholder_active = True
-                        try:
-                            explainer_pane.update(
-                                render_tutor_transcript(
-                                    self.explanation_buffer + "\n*[Running scan...]*"
-                                )
-                            )
-                        except Exception:
-                            pass
-                        explainer_scroll.scroll_end(animate=False)
-                        base_expl_buffer = self.explanation_buffer
+                        base_expl_buffer = copilot.begin_run(
+                            expl_header,
+                            placeholder="\n*[Running scan...]*",
+                        )
 
                 elif isinstance(event, ScanOutputChunkEvent):
                     output_terminal.write(event.chunk)
@@ -2029,51 +1966,27 @@ class LearningModeScreen(Screen):
                         pass
 
                 elif isinstance(event, BriefingStartedEvent):
-                    tutor_run_placeholder_active = False
-                    try:
-                        self.query_one("#explanation_status_label", Label).update("")
-                    except Exception:
-                        pass
-                    try:
-                        explainer_pane.update(render_markdown(base_expl_buffer + event.placeholder))
-                    except Exception:
-                        pass
-                    explainer_scroll.scroll_end(animate=False)
+                    copilot.show_placeholder(
+                        event.placeholder,
+                        base_buffer=base_expl_buffer,
+                        status="",
+                        raw_markdown=True,
+                    )
 
                 elif isinstance(event, BriefingChunkEvent):
-                    tutor_run_placeholder_active = False
-                    briefing_text += event.chunk
-                    self.explanation_buffer = base_expl_buffer + briefing_text
-                    now = time.time()
-                    if now - last_expl_update > 0.08:
-                        try:
-                            explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
-                        except asyncio.CancelledError:
-                            raise
-                        except Exception:
-                            pass
-                        was_at_end = explainer_scroll.is_vertical_scroll_end or (
-                            explainer_scroll.max_scroll_y - explainer_scroll.scroll_offset.y <= 2
-                        )
-                        if was_at_end:
-                            explainer_scroll.scroll_end(animate=False)
-                        last_expl_update = time.time()
+                    copilot.append_chunk(event.chunk)
                     await asyncio.sleep(0)
 
                 elif isinstance(event, BriefingCompletedEvent):
-                    tutor_run_placeholder_active = False
-                    self.explanation_buffer = base_expl_buffer + event.full_text
-                    try:
-                        explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
-                    except Exception:
-                        pass
-                    explainer_scroll.scroll_end(animate=False)
+                    copilot.finish_stream(
+                        event.full_text,
+                        base_buffer=base_expl_buffer,
+                        status=None,
+                        force_scroll=True,
+                    )
 
             if not getattr(self, "ai_explanations_enabled", True):
-                try:
-                    self.query_one("#explanation_status_label", Label).update("AI paused")
-                except Exception:
-                    pass
+                copilot.set_status("AI paused")
                 self.notify(
                     "AI Explanation is turned off. Scan briefing skipped.", severity="information"
                 )
@@ -2084,33 +1997,15 @@ class LearningModeScreen(Screen):
             self.session.log_buffer.append(err_msg)
             output_terminal.write(err_msg)
             output_terminal.flush()
-            if tutor_run_placeholder_active:
-                self.explanation_buffer += f"*Scan blocked by security policy: {str(e)}.*\n"
-                try:
-                    explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
-                except Exception:
-                    pass
-                explainer_scroll.scroll_end(animate=False)
+            copilot.show_run_error(f"*Scan blocked by security policy: {str(e)}.*\n")
         except asyncio.CancelledError:
-            if tutor_run_placeholder_active:
-                self.explanation_buffer += "*Scan stopped before completion.*\n"
-                try:
-                    explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
-                except Exception:
-                    pass
-                explainer_scroll.scroll_end(animate=False)
+            copilot.show_run_error("*Scan stopped before completion.*\n")
         except Exception as e:
             err_msg = f"\n[!] Error: {str(e)}\n"
             self.session.log_buffer.append(err_msg)
             output_terminal.write(err_msg)
             output_terminal.flush()
-            if tutor_run_placeholder_active:
-                self.explanation_buffer += f"*Scan failed: {str(e)}.*\n"
-                try:
-                    explainer_pane.update(render_tutor_transcript(self.explanation_buffer))
-                except Exception:
-                    pass
-                explainer_scroll.scroll_end(animate=False)
+            copilot.show_run_error(f"*Scan failed: {str(e)}.*\n")
         finally:
             self.reset_ui_after_run()
 

@@ -425,3 +425,32 @@ def test_resolve_tool_context_uses_categories_fallback_and_active_tool():
     category2, adapter2 = session._resolve_tool_context("custom")
     assert category2 == "webapp"
     assert adapter2 is custom_adapter
+
+
+def test_build_lesson_tutor_prompt_enriches_with_course_context_and_passthrough():
+    """Course-lesson prompt enrichment lives on LearningSession, not UI screens."""
+    from datetime import datetime
+
+    session = LearningSession(store=None, registry=ToolRegistry(), execution=None)
+    assert session.build_lesson_tutor_prompt("What is SYN?") == "What is SYN?"
+
+    book = SimpleNamespace(
+        course=SimpleNamespace(title="Network Recon 101"),
+        lesson=SimpleNamespace(
+            title="TCP Handshake",
+            body="A SYN packet starts the three-way handshake.",
+        ),
+    )
+    enriched = session.build_lesson_tutor_prompt("What is SYN?", course_book=book)
+    assert "Course: Network Recon 101 — Lesson: TCP Handshake" in enriched
+    assert "A SYN packet starts the three-way handshake." in enriched
+    assert "Learner question: What is SYN?" in enriched
+
+    fixed_now = datetime(2027, 1, 1, 15, 30, 45)
+    assert (
+        session.suggest_checkpoint_name("https://example.com/api/", now=fixed_now)
+        == "lab_example_com_api_20270101_153045.cyglab"
+    )
+    assert (
+        session.suggest_checkpoint_name("", now=fixed_now) == "lab_session_20270101_153045.cyglab"
+    )
