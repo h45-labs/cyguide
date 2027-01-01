@@ -25,7 +25,7 @@ Coordination & Pedagogy (cyguide/coordination/, cyguide/pedagogy/)
   ↓
 Upstream Headless Engine (ether-core: ether.*, tools/*)
 ```
-- **Presentation Rules (`cyguide/ui/`):** Route all actions through `PowerWorkspaceFacade` or `LearningSession`. Keep subprocess spawning, SQLite queries, disk I/O, and LLM prompt construction out of widgets.
+- **Presentation Rules (`cyguide/ui/`):** Route all actions through `PowerWorkspaceFacade`, `LearningSession`, or `DashboardService` (`cyguide/coordination/dashboard.py`), and keep checkpoint persistence (`cyguide/coordination/checkpoints.py`), config management (`cyguide/coordination/config_service.py`), report generation (`cyguide/coordination/reporter.py`), app runtime coordination (`cyguide/coordination/runtime.py`), and course loading (`CourseSource` in `cyguide/pedagogy/courses.py`) behind their coordination/pedagogy seams. Keep subprocess spawning, SQLite queries, disk I/O, and LLM prompt construction out of widgets.
 - **Established Seams:**
   - `InvestigationSession` (`cyguide/coordination/session.py`): unifies Power Mode and Learning Mode lifecycles.
   - `ExplainerBackend` (`cyguide/pedagogy/explainer.py`): streams AI responses across local Ollama and cloud providers.
@@ -35,14 +35,14 @@ Upstream Headless Engine (ether-core: ether.*, tools/*)
 ### File Protection Tiers
 | Tier | Scope | Policy |
 | :--- | :--- | :--- |
-| **Tier 1** | `ether-core` (`ether.*`, `tools/*`) | Upstream engine; extend in `oss/ether`, never duplicate inside `cyguide/`. |
-| **Tier 2** | `cyguide/coordination/*`, `cyguide/pedagogy/*` | Deep facades, tutor, and UI bridges; preserve narrow interfaces. |
-| **Tier 3** | `cyguide/ui/`, `docs/`, `scripts/`, `tests/` | Screens, widgets, styles, tests, and tooling. |
+| **Upstream** | `ether-core` (`ether.*`, `tools/*`) | Upstream engine; extend in `oss/ether`, never duplicate inside `cyguide/`. |
+| **Tier 1** | `cyguide/paths.py`, `cyguide/coordination/*`, `cyguide/pedagogy/*` | Core pedagogical, path, and facade contracts (`.github/CODEOWNERS`); preserve narrow interfaces. |
+| **Tier 2** | `cyguide/ui/`, `docs/`, `scripts/`, `tests/` | Screens, widgets, styles, tests, and tooling. |
 
 ## 3. CyGuide-Specific Security & UI Performance
 - **Env Scrubbing:** `sanitize_subprocess_env()` strips `CYGUIDE_*`, LLM API keys, `AWS_*`, `GITHUB_*`, `VAULT_TOKEN`, and SSH keys.
 - **Prompt Boundaries:** Wrap untrusted scanner output in `<untrusted_scan_output>...</untrusted_scan_output>` and escape any closing `</untrusted_scan_output>` before prompt interpolation.
-- **Textual 60 FPS Rules:** Use bounded ring buffers (`collections.deque(maxlen=5000)`), set `markup=False` on raw stdout widgets, micro-batch stream repaints (~20–30 FPS), yield with `await asyncio.sleep(0)` / `0.01`, run long tasks in `@work(exclusive=True)`, wrap optional desktop imports (e.g. `pyperclip`) in `try/except ImportError`, and use Textual CSS (`text-style: italic`).
+- **Textual 60 FPS Rules:** Use bounded ring buffers (`collections.deque(maxlen=5000)`), set `markup=False` on raw stdout widgets, micro-batch stream repaints (~20–30 FPS), yield with `await asyncio.sleep(0)` / `0.01`, run long tasks in `@work(exclusive=True)`, wrap optional desktop imports in `try/except ImportError`, and use Textual CSS (`text-style: italic`).
 
 ## 4. Verification Gates & Hermetic Tests
 Run `uv sync --extra dev` from `oss/cyguide` to install the pinned Ether source. Use `.venv/bin/` for the checks below. Run `.venv/bin/python -m pytest` as well, since the marker groups omit unmarked tests. For packaging, dependency changes or release work, follow [integration and rollback](docs/developer/ROADMAP.md#integration-and-rollback).
@@ -54,10 +54,4 @@ Run `uv sync --extra dev` from `oss/cyguide` to install the pinned Ether source.
 - **Hermetic Isolation:** Rely on `isolate_cyguide_data_dir`, `GraphStore(":memory:")` (closed in teardown), `FakeCommandRunner`, and `FastMockExplainer`. Keep tests free of `~/.cyguide` writes, live network calls, or real scanner binaries.
 
 ## 5. Domain Vocabulary
-- **Workspace:** Top-level container grouping related sessions.
-- **Session:** Immutable persistent investigation timeline in SQLite (graph + event log).
-- **ExecutionSession:** Runtime manager for process lifecycles and output streaming.
-- **ActionGateway:** Deep security module managing `GatePolicy`, SSRF defense, and input validation.
-- **Finding:** Canonicalized intelligence unit inheriting `BaseFinding`.
-- **Action:** Recorded invocation of a security tool or shell command.
-- **ExplanationTutor:** AI guidance subsystem providing contextual mentorship.
+See [`GLOSSARY.md`](GLOSSARY.md) as the single source of truth for CyGuide domain terms (Home, Learn, Practice, Workspace, Session, Action, Finding, Entity graph). Interactive `PowerWorkspaceFacade` instances default to `GatePolicy.UNRESTRICTED` while preserving explicit `GatePolicy.SAFE` and `EngagementScope` enforcement when configured.

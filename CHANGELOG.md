@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Unified Algorithmic Deep Module**: Bitwise Patricia Radix Trie (`IPRadixTrie`), Disjoint-Set Union (`DisjointSet`), MinHash locality-sensitive hashing (`MinHash`), dynamic programming 0/1 Knapsack token optimizer (`knapsack_01`), and probabilistic query filter (`BloomFilter`) provided by upstream `ether` and re-exported in `cyguide.common`.
+- **Graph Intelligence Engine**: In-memory graph analytics engine (`GraphAnalyticsEngine`) from upstream `ether` (integrated via `cyguide.coordination.power_facade`) computing Brandes betweenness centrality for choke-point detection, Tarjan's strongly connected components (SCC) for cyclic attack loops, shortest attack path traversals, and blast-radius compromise calculations.
+- **Headless CLI 2.0 (`cyg`)**: Fully decoupled POSIX command architecture with domain subcommands (`workspace`, `session`, `tool`, `lab`, `doctor`) supporting rich terminal formatting and universal `--json` serialization for automated pipelines.
+- **Embedded Mock Practice Server**: Local loopback web server (`cyg lab start`) and `.cyglab` universal checkpoint archives for hermetic, verifiable offline training exercises.
+- **Streamlined Test Architecture**: Universal adapter fuzzing, AST architectural layer DAG guards, and property-based mathematical verification suites.
+
+### Changed
+- **Phase 1 UI Sign-Off**: Completed personal UI review across Home, Learn, Practice, Power Mode, Learning Mode, and Settings with inline checkpoint management (`#71`–`#76`).
+- **Phase 1.5 Architecture & UI Modularization (`#77`–`#81`)**:
+  - Extracted coordination and reporting seams: `cyguide/coordination/checkpoints.py`, `cyguide/coordination/config_service.py`, `cyguide/coordination/reporter.py`, and `cyguide/coordination/runtime.py`.
+  - Extracted `cyguide/ui/widgets/command_palette.py` and `cyguide/ui/widgets/scrollbar.py`, split screen stylesheets into `cyguide/ui/styles/*.tcss`, and aligned screen filenames (`home.py`, `dashboard.py`).
+  - Removed the unused `pyperclip` dependency and import-time compatibility patches.
+  - Defaulted interactive `PowerWorkspaceFacade` execution policy to `GatePolicy.UNRESTRICTED` while preserving explicit `GatePolicy.SAFE` / `EngagementScope` enforcement.
+  - Enforced Phase 1.5 AST architecture guards and consolidated verification suites (`#81`).
+
+---
+
 ## [1.11.0](https://github.com/h45-labs/cyguide/compare/v1.10.1...v1.11.0) (2026-11-21)
 
 
@@ -18,15 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Bug Fixes
 
 * **docker:** remove obsolete assets/wordlists copy instruction ([#32](https://github.com/h45-labs/cyguide/issues/32)) ([350c1cb](https://github.com/h45-labs/cyguide/commit/350c1cba376c00baf221304e64b1922083eff33f))
-
-## [Unreleased]
-
-### Added
-- **Unified Algorithmic Deep Module**: Bitwise Patricia Radix Trie (`IPRadixTrie`) for $\mathcal{O}(W)$ longest-prefix matching, Disjoint-Set Union (`DisjointSet`), MinHash locality-sensitive hashing, dynamic programming 0/1 Knapsack token optimizer (`knapsack_01`), and probabilistic query filter (`BloomFilter`) consolidated in `cyguide.common.algorithms`.
-- **Graph Intelligence Engine**: In-memory graph analytics engine (`GraphAnalyticsEngine`) computing Brandes betweenness centrality for choke-point detection, Tarjan's strongly connected components (SCC) for cyclic attack loops, shortest attack path traversals, and blast-radius compromise calculations.
-- **Headless CLI 2.0 (`cyg`)**: Fully decoupled POSIX command architecture with domain subcommands (`workspace`, `session`, `tool`, `lab`, `doctor`) supporting rich terminal formatting and universal `--json` serialization for automated pipelines.
-- **Embedded Mock Practice Server**: Local loopback web server (`cyg lab start`) and `.cyglab` universal checkpoint archives for hermetic, verifiable offline training exercises.
-- **Streamlined Test Architecture**: Universal adapter fuzzing, AST architectural layer DAG guards, and property-based mathematical verification suites.
 
 ---
 

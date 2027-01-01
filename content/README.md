@@ -1,6 +1,6 @@
 # Learning content
 
-Run `cyg` and press **C** from Home or **Ctrl+O** from Learn to browse Courses. Press **Enter** to read the bundled exercises.
+Run `cyg` and press **C** from Home to browse Courses (in Learning Mode, **Ctrl+O** loads a checkpoint). Press **Enter** to read the bundled exercises.
 They work offline. Each exercise asks the reader to interpret a record and
 includes a worked answer. The reader never prepares a command.
 

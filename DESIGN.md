@@ -39,7 +39,7 @@ The [implementation standards](docs/developer/ui/README.md) define behaviour and
 
 ## Colors
 
-The [Textual stylesheets](cyguide/ui/styles/base.tcss) implement the roles above. Use a dollar prefix in TCSS. For example, `border: round $border-focus;` gives the keyboard destination a cyan edge. [Rich text helpers](cyguide/ui/presentation.py) handle styled content such as the signature.
+The [Textual stylesheets](cyguide/ui/styles/) implement the roles above: [base.tcss](cyguide/ui/styles/base.tcss) holds the palette tokens and shared primitives, while per-screen `.tcss` files hold layout and screen rules. Use a dollar prefix in TCSS. For example, `border: round $border-focus;` gives the keyboard destination a cyan edge. [Rich text helpers](cyguide/ui/presentation.py) handle styled content such as the signature.
 
 | Role | Use |
 | --- | --- |
