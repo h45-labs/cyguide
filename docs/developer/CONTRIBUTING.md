@@ -27,13 +27,13 @@ To protect architectural boundaries and stability, CyGuide follows a tiered gove
 * `ether.*` and `tools/*` live in [Ether](https://github.com/h45-labs/ether). Extend them upstream; never duplicate engine modules or adapters inside `cyguide/`.
 
 ### CODEOWNERS Protected (`@h45sh` Review Required)
-* `cyguide/paths.py`: Centralized application data path resolution.
+* `cyguide/paths.py`: Centralized application data path resolution (`StoragePaths`).
 * `cyguide/coordination/`: `checkpoints.py`, `config_service.py`, `dashboard.py`, `diagnostics.py`, `power_facade.py`, `reporter.py`, `runtime.py`, `session.py`, `workspace_repository.py`, and `ether/` integration bridges.
 * `cyguide/pedagogy/`: `context_builder.py`, `courses.py`, `explainer.py`, `lab_server.py`, `learning.py`, `llm_provider.py`, and `study.py`.
 * `.github/workflows/`, `.github/SECURITY.md`, `.github/CODEOWNERS`, `Dockerfile`, and `pyproject.toml`.
 
 ### Presentation, CLI, Docs & Tooling
-* `cyguide/ui/`: Textual CSS styling (`styles/*.tcss`), compatibility and presentation helpers (`compat.py`, `dialogs.py`, `presentation.py`), layouts, screens, and widgets (`widgets/command_palette.py`, `widgets/scrollbar.py`, and supporting controls).
+* `cyguide/ui/`: Textual CSS styling (`styles/*.tcss`), compatibility and presentation helpers (`compat.py`, `dialogs.py`, `presentation.py`), layouts, screens, and widgets (`widgets/panes.py`, `widgets/scratchpad.py`, `widgets/tutor_copilot.py`, `widgets/command_palette.py`, `widgets/scrollbar.py`, and supporting controls).
 * `cyguide/cli/`: CLI router, context, formatters, and subcommands.
 * `docs/`, `scripts/`, and `tests/`.
 

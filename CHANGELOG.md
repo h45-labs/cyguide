@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed the unused `pyperclip` dependency and import-time compatibility patches.
   - Defaulted interactive `PowerWorkspaceFacade` execution policy to `GatePolicy.UNRESTRICTED` while preserving explicit `GatePolicy.SAFE` / `EngagementScope` enforcement.
   - Enforced Phase 1.5 AST architecture guards and consolidated verification suites (`#81`).
+  - Deepened core seams post-Phase 1.5: centralized `StoragePaths.for_database` (removed unused `migrations.py` shim), extracted `PracticeBoardState` and dashboard detail snapshots, unified Ollama/cloud probing and atomic config-apply in `config_service.py`/`runtime.py`, extracted shared `ScratchpadPane` and `TutorCopilotPane` widgets plus responsive layout helpers in `widgets/panes.py`, and moved session tab restoration and command flag preparation into `PowerWorkspaceFacade`.
+  - Consolidated the test suite (44.5% fewer Textual pilot boots) and unified documentation to a single-source-of-truth layout.
 
 ---
 
