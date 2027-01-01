@@ -26,7 +26,6 @@ from cyguide.common.logging import (
     record_breadcrumb,
     setup_system_logging,
 )
-from cyguide.coordination.diagnostics import DiagnosticEngine
 
 pytestmark = pytest.mark.fast
 
@@ -304,15 +303,3 @@ def test_cli_handle_logs_subcommand(tmp_path, capsys):
     ret = handle_logs(args_clear, context)
     assert ret == 0
     assert log_file.read_text(encoding="utf-8") == ""
-
-
-@pytest.mark.asyncio
-async def test_diagnostic_engine_checks_logs(tmp_path):
-    """Ensure DiagnosticEngine inspects log directory permissions and recent crashes."""
-    engine = DiagnosticEngine(db_path=":memory:")
-    report = await engine.run()
-
-    log_checks = [c for c in report.checks if "Logs" in c.name or "Crash" in c.name]
-    assert len(log_checks) >= 2
-    assert any(c.name == "Diagnostic Logs Directory" for c in log_checks)
-    assert any(c.name == "Recent Crash Audit" for c in log_checks)

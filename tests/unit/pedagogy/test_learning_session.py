@@ -353,7 +353,19 @@ async def test_learning_session_execution_event_stream():
     store = GraphStore(":memory:")
     await store.initialize()
     reg = ToolRegistry()
-    reg.load_tools()
+    manifest = Manifest(
+        meta={
+            "name": "whois",
+            "description": "Domain registration lookup",
+            "version": "1.0",
+            "categories": ["osint"],
+            "binary": "whois",
+            "one_line_summary": "WHOIS lookup utility",
+        },
+        input={"accepts": ["dns.domain"]},
+        output={"produces": ["dns.domain"]},
+    )
+    reg.tools["whois"] = {"manifest": manifest, "adapter": MagicMock()}
 
     session = LearningSession(store=store, registry=reg, execution=None)
     session.active_tool = "whois"

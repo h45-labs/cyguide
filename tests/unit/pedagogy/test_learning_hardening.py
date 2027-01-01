@@ -120,56 +120,109 @@ async def test_chat_prompt_allows_greetings():
 
 
 @pytest.mark.asyncio
-async def test_learning_slash_commands_and_copy():
-    """Verify that Ollama-style slash commands and copy actions execute correctly in Learning Mode."""
+async def test_learning_slash_commands_welcome_and_sidebar():
+    """Verify welcome guide lifecycle, slash commands, copy actions, and sidebar collapse/hover styling."""
+    from rich.console import Console
+    from textual.widgets import Static
+
     from cyguide.app import CyGuideApp
+    from cyguide.ui.widgets import TerminalStreamPane
 
     app = CyGuideApp(db_path=":memory:")
-    async with app.run_test() as pilot:
+    async with app.run_test(size=(120, 45)) as pilot:
         app.learning_mode_tool = "nmap"
-        app.switch_screen("learning_mode")
+        await app.push_screen("learning_mode")
         await pilot.pause()
 
         screen = app.screen
+
+        # 1. Raw output terminal contains tool welcome instructions and hidden shortcuts
+        terminal = screen.query_one("#raw_output_terminal", TerminalStreamPane)
+        term_text = terminal.get_text()
+        assert "Quick Start Guide" in term_text
+        assert "Alt+[" in term_text
+        assert "Alt+]" in term_text
+
+        # Verify bottom footer panel contains the core navigation bindings
+        binding_keys = [
+            getattr(b, "key", b[0] if isinstance(b, tuple) else "") for b in screen.BINDINGS
+        ]
+        assert "ctrl+b" in binding_keys
+        assert "ctrl+alt+b" in binding_keys
+
+        # 1b. Explanation tab contains Lesson help prompt
+        explanation_widget = screen.query_one("#explanation_text", Static)
+        markup = getattr(explanation_widget.content, "markup", str(explanation_widget.content))
+        assert "Lesson help" in markup
+
+        # 2. Asking a tutor question populates explanation buffer and updates view
+        await screen.query_ai_tutor("what is this tool?").wait()
+        await pilot.pause()
+        assert "what is this tool?" in screen.explanation_buffer
+
+        console = Console(width=80)
+        rendered_text = "".join(
+            seg.text for seg in console.render(explanation_widget.content, console.options)
+        )
+        assert "Quick Start Guide" not in rendered_text
+        assert "what is this tool?" in rendered_text
+
+        # 3. Slash commands (/help, /model, /recipes, unknown, /clear)
         chat_input = screen.query_one("#chat_input")
 
-        # 1. Test /help command
         chat_input.value = "/help"
         await screen.submit_chat_question().wait()
         assert "CyGuide Learning Mode Commands" in screen.explanation_buffer
         assert "/summary" in screen.explanation_buffer
 
-        # 2. Test /model command
         chat_input.value = "/model"
         await screen.submit_chat_question().wait()
         assert "AI Tutor Status" in screen.explanation_buffer
         assert "nmap" in screen.explanation_buffer
 
-        # 3. Test /recipes command
         chat_input.value = "/recipes"
         await screen.submit_chat_question().wait()
         assert "Available Recipes" in screen.explanation_buffer
 
-        # 4. Test unknown slash command
         chat_input.value = "/unknown_foo"
         await screen.submit_chat_question().wait()
         assert "Unknown command: `/unknown_foo`" in screen.explanation_buffer
 
-        # 5. Test /clear command
         chat_input.value = "/clear"
         await screen.submit_chat_question().wait()
         assert screen.explanation_buffer == ""
 
-        # 6. Test copy actions
+        # 4. Copy actions
         screen.explanation_buffer = "Sample AI Explanation"
         screen.log_buffer = ["Raw log 1\n", "Raw log 2\n"]
-
-        # action_copy_explanation
         screen.action_copy_explanation()
-        # action_copy_output
         screen.action_copy_output()
-        # action_copy_selection
         screen.action_copy_selection()
+
+        # 5. Clear notes button hover styling: border must remain empty/none
+        copilot_tabs = screen.query_one("#copilot_tabs")
+        copilot_tabs.active = "copilot_tab_notes"
+        await pilot.pause()
+
+        clear_btn = screen.query_one("#clear_notes_btn")
+        assert clear_btn.styles.border.top[0] == ""
+
+        await pilot.hover("#clear_notes_btn")
+        await pilot.pause()
+        assert clear_btn.styles.border.top[0] == "", "Hovered button must not gain border: round"
+        assert clear_btn.styles.border.bottom[0] == ""
+
+        # 6. Toggle sidebar collapse / expand
+        sidebar = screen.query_one("#lesson_config_pane")
+        assert not sidebar.has_class("collapsed")
+
+        await pilot.press("ctrl+b")
+        await pilot.pause()
+        assert sidebar.has_class("collapsed")
+
+        await pilot.press("ctrl+b")
+        await pilot.pause()
+        assert not sidebar.has_class("collapsed")
 
 
 @pytest.fixture
@@ -203,12 +256,12 @@ def recipe_app(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_learning_recipes_tab_and_circular_navigation(recipe_app, monkeypatch):
-    """Verify single-line recipe items, dedicated Recipes tab, recipe cards, and 3-tab navigation."""
+async def test_learning_recipes_tab_navigation_and_done_key(recipe_app, monkeypatch):
+    """Verify single-line recipe items, Recipes tab, 3-tab circular navigation, and local 'm' done key."""
     from textual.widgets import Button, TabbedContent
 
     app = recipe_app
-    async with app.run_test(size=(120, 45)) as pilot:
+    async with app.run_test(size=(132, 42)) as pilot:
         app.learning_mode_tool = "nmap"
         await app.push_screen("learning_mode")
         await pilot.pause()
@@ -280,6 +333,19 @@ async def test_learning_recipes_tab_and_circular_navigation(recipe_app, monkeypa
         await screen.submit_chat_question().wait()
         await pilot.pause()
         assert tabs.active == "tab_recipes"
+
+        # 7. Test 'm' done key is local to recipe list and never triggers run_scan
+        launch = Mock()
+        monkeypatch.setattr(screen, "run_scan", launch)
+        recipe_list.focus()
+        before = screen.flag_editor.get_command_params()
+        await pilot.press("m")
+        assert app.dashboard_service.completed_recipes("nmap") == {"Versions"}
+        assert "✓" in str(screen.query_one("#recipe_card_0 .recipe_card_title").render())
+        assert screen.flag_editor.get_command_params() == before
+        await pilot.press("ctrl+i", "m")
+        assert app.dashboard_service.completed_recipes("nmap") == {"Versions"}
+        launch.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -518,112 +584,3 @@ async def test_learning_ask_ai_and_run_buttons(recipe_app):
             "Previous explanation must NOT be wiped when AI is ON!"
         )
         assert f"Run #{screen.run_count}" in screen.explanation_buffer
-
-
-@pytest.mark.asyncio
-async def test_learning_mode_welcome_guide_lifecycle():
-    """Verify freshly opened Learning Mode shows instructions and shortcuts in Explanation tab and clears when command/question runs."""
-    from cyguide.app import CyGuideApp
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=(120, 45)) as pilot:
-        app.learning_mode_tool = "nmap"
-        await app.push_screen("learning_mode")
-        await pilot.pause()
-
-        screen = app.screen
-        from textual.widgets import Static
-
-        from cyguide.ui.widgets import TerminalStreamPane
-
-        # 1. Raw output terminal contains tool welcome instructions and hidden shortcuts
-        terminal = screen.query_one("#raw_output_terminal", TerminalStreamPane)
-        term_text = terminal.get_text()
-        assert "Quick Start Guide" in term_text
-        assert "Alt+[" in term_text
-        assert "Alt+]" in term_text
-
-        # Verify bottom footer panel contains the core navigation bindings
-        binding_keys = [
-            getattr(b, "key", b[0] if isinstance(b, tuple) else "") for b in screen.BINDINGS
-        ]
-        assert "ctrl+b" in binding_keys
-        assert "ctrl+alt+b" in binding_keys
-
-        # 1b. Explanation tab contains Lesson help prompt
-        explanation_widget = screen.query_one("#explanation_text", Static)
-        markup = getattr(explanation_widget.content, "markup", str(explanation_widget.content))
-        assert "Lesson help" in markup
-
-        # 2. Asking a tutor question populates explanation buffer and updates view
-        await screen.query_ai_tutor("what is this tool?").wait()
-        await pilot.pause()
-        assert "what is this tool?" in screen.explanation_buffer
-
-        from rich.console import Console
-
-        console = Console(width=80)
-        rendered_text = "".join(
-            seg.text for seg in console.render(explanation_widget.content, console.options)
-        )
-        assert "Quick Start Guide" not in rendered_text
-        assert "what is this tool?" in rendered_text
-
-
-@pytest.mark.asyncio
-async def test_learning_screen_sidebar_collapse_toggle():
-    """Verify ctrl+b collapses and expands learning mode sidebar smoothly and preserves button styles."""
-    from cyguide.app import CyGuideApp
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test() as pilot:
-        await pilot.pause()
-        app.learning_mode_tool = "nmap"
-        await app.push_screen("learning_mode")
-        await pilot.pause()
-
-        # Check clear_notes_btn hover styling: border must remain empty/none
-        copilot_tabs = app.screen.query_one("#copilot_tabs")
-        copilot_tabs.active = "copilot_tab_notes"
-        await pilot.pause()
-
-        clear_btn = app.screen.query_one("#clear_notes_btn")
-        assert clear_btn.styles.border.top[0] == ""
-
-        await pilot.hover("#clear_notes_btn")
-        await pilot.pause()
-        assert clear_btn.styles.border.top[0] == "", "Hovered button must not gain border: round"
-        assert clear_btn.styles.border.bottom[0] == ""
-
-        # Toggle sidebar collapse / expand
-        sidebar = app.screen.query_one("#lesson_config_pane")
-        assert not sidebar.has_class("collapsed")
-
-        await pilot.press("ctrl+b")
-        await pilot.pause()
-        assert sidebar.has_class("collapsed")
-
-        await pilot.press("ctrl+b")
-        await pilot.pause()
-        assert not sidebar.has_class("collapsed")
-
-
-@pytest.mark.asyncio
-async def test_recipe_done_key_is_local_to_list_and_never_runs_recipe(recipe_app, monkeypatch):
-    async with recipe_app.run_test(size=(132, 42)) as pilot:
-        recipe_app.learning_mode_tool = "nmap"
-        await recipe_app.push_screen("learning_mode")
-        await pilot.pause()
-        screen = recipe_app.screen
-        launch = Mock()
-        monkeypatch.setattr(screen, "run_scan", launch)
-        sidebar = screen.query_one("#recipe_list")
-        sidebar.focus()
-        before = screen.flag_editor.get_command_params()
-        await pilot.press("m")
-        assert recipe_app.dashboard_service.completed_recipes("nmap") == {"Versions"}
-        assert "✓" in str(screen.query_one("#recipe_card_0 .recipe_card_title").render())
-        assert screen.flag_editor.get_command_params() == before
-        await pilot.press("ctrl+i", "m")
-        assert recipe_app.dashboard_service.completed_recipes("nmap") == {"Versions"}
-        launch.assert_not_called()

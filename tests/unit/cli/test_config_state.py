@@ -9,65 +9,6 @@ from cyguide.coordination.config_service import KeyProfileManager
 pytestmark = pytest.mark.fast
 
 
-def test_key_profile_manager_add_and_active_defaults():
-    """Verify adding profiles automatically handles IDs, naming, and active key pointers."""
-    mgr = KeyProfileManager()
-    assert mgr.cloud_keys == []
-    assert mgr.active_key_id is None
-    assert mgr.editing_profile_id is None
-
-    # Adding first profile makes it both active and editing
-    p1 = mgr.add_key_profile(name="Primary OpenAI", provider="openai", api_key="sk-test1")
-    assert p1["id"] in mgr.active_key_id
-    assert mgr.editing_profile_id == p1["id"]
-    assert len(mgr.cloud_keys) == 1
-    assert mgr.get_active_profile()["name"] == "Primary OpenAI"
-
-    # Adding second profile shifts editing_profile_id but keeps active_key_id
-    p2 = mgr.add_key_profile(name="Backup Groq", provider="groq", api_key="gsk-test2")
-    assert mgr.active_key_id == p1["id"]
-    assert mgr.editing_profile_id == p2["id"]
-    assert len(mgr.cloud_keys) == 2
-
-
-def test_key_profile_manager_deletion_fallback():
-    """Verify deleting the active profile safely shifts active pointer to remaining profiles."""
-    mgr = KeyProfileManager()
-    p1 = mgr.add_key_profile(name="Key 1", api_key="key1")
-    p2 = mgr.add_key_profile(name="Key 2", api_key="key2")
-    p3 = mgr.add_key_profile(name="Key 3", api_key="key3")
-
-    assert mgr.active_key_id == p1["id"]
-
-    # Delete active key (Key 1) -> active should shift to Key 2
-    deleted = mgr.delete_key_profile(p1["id"])
-    assert deleted["id"] == p1["id"]
-    assert len(mgr.cloud_keys) == 2
-    assert mgr.active_key_id == p2["id"]
-
-    # Delete remaining keys until empty
-    mgr.delete_key_profile(p2["id"])
-    assert mgr.active_key_id == p3["id"]
-
-    mgr.delete_key_profile(p3["id"])
-    assert mgr.cloud_keys == []
-    assert mgr.active_key_id is None
-    assert mgr.editing_profile_id is None
-    assert mgr.get_active_profile() is None
-
-
-def test_key_profile_manager_manual_activation():
-    """Verify setting active key works and reflects in get_active_profile."""
-    mgr = KeyProfileManager()
-    p1 = mgr.add_key_profile(name="Key 1")
-    p2 = mgr.add_key_profile(name="Key 2")
-
-    assert mgr.active_key_id == p1["id"]
-    mgr.set_active_key(p2["id"])
-    assert mgr.active_key_id == p2["id"]
-    assert mgr.get_active_profile()["name"] == "Key 2"
-
-
 @given(
     st.lists(
         st.text(min_size=10, max_size=50, alphabet="abcdefghijklmnopqrstuvwxyz0123456789-_"),

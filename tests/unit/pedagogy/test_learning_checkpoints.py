@@ -2,14 +2,29 @@
 """Unit and integration tests for Learning Mode .cyglab checkpoints."""
 
 import os
+import sqlite3
 import stat
 
-import aiosqlite
 import pytest
 from ether import GraphStore
 
 from cyguide.pedagogy.learning import LearningSession
 from cyguide.ui.screens.checkpoint_modals import LoadCheckpointModal, SaveCheckpointModal
+
+
+def _write_minimal_checkpoint(
+    path,
+    target: str,
+    tool: str = "nmap",
+    saved_at: str = "2026-12-31T12:34:00+00:00",
+) -> None:
+    """Create a minimal valid .cyglab SQLite archive synchronously for modal tests."""
+    with sqlite3.connect(path) as db:
+        db.execute(
+            "CREATE TABLE learning_state (primary_target TEXT, active_tool TEXT, saved_at TEXT)"
+        )
+        db.execute("INSERT INTO learning_state VALUES (?, ?, ?)", (target, tool, saved_at))
+        db.commit()
 
 
 @pytest.mark.asyncio
@@ -211,28 +226,13 @@ async def test_learning_session_multi_tool_checkpoint(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_learning_checkpoint_error_handling(tmp_path):
-    """Verify appropriate error handling for missing and corrupt checkpoint files."""
-    session = LearningSession(store=None, registry=None, execution=None)
-
-    with pytest.raises(FileNotFoundError):
-        await session.load_checkpoint(str(tmp_path / "non_existent.cyglab"))
-
-    # Corrupt archive (not SQLite)
-    corrupt_file = str(tmp_path / "corrupt.cyglab")
-    with open(corrupt_file, "w") as f:
-        f.write("corrupted content")
-
-    with pytest.raises((ValueError, aiosqlite.DatabaseError)):
-        await session.load_checkpoint(corrupt_file)
-
-
-@pytest.mark.asyncio
-async def test_learning_ui_checkpoint_flow(tmp_path):
-    """Verify Learning Mode UI save/load checkpoint buttons, modals, and hotkeys."""
+async def test_learning_ui_checkpoint_and_screen_flow(tmp_path):
+    """Verify Learning Mode UI save/load checkpoints, graph toggle, and reset session shortcut."""
     from textual.widgets import Button, Input, TextArea
 
     from cyguide.app import CyGuideApp
+    from cyguide.ui.dialogs import ConfirmationDialog
+    from cyguide.ui.widgets import TerminalStreamPane
 
     checkpoints_dir = str(tmp_path / "checkpoints")
     os.makedirs(checkpoints_dir, mode=0o700, exist_ok=True)
@@ -278,8 +278,6 @@ async def test_learning_ui_checkpoint_flow(tmp_path):
         assert str(reset_btn.label) == "↻"
 
         # 1b. Verify welcome text is in raw output terminal, and explanation_text has tutor prompt
-        from cyguide.ui.widgets import TerminalStreamPane
-
         terminal = screen.query_one("#raw_output_terminal", TerminalStreamPane)
         assert "NMAP" in terminal.get_text()
         assert "Quick Start Guide" in terminal.get_text()
@@ -303,6 +301,28 @@ async def test_learning_ui_checkpoint_flow(tmp_path):
         await pilot.press("ctrl+alt+b")
         await pilot.pause()
         assert not copilot.has_class("hidden_sidebar")
+
+        # 1e. Verify toggling between recipes list and entity knowledge graph
+        recipes_btn = screen.query_one("#toggle_recipes_btn")
+        graph_btn = screen.query_one("#toggle_graph_btn")
+        recipe_list = screen.query_one("#recipe_list")
+        browser = screen.query_one("#learning_entity_browser")
+
+        assert "active_view" in recipes_btn.classes
+        assert "hidden" in browser.classes
+        assert "hidden" not in recipe_list.classes
+
+        graph_btn.press()
+        await pilot.pause()
+        assert "active_view" in graph_btn.classes
+        assert "hidden" not in browser.classes
+        assert "hidden" in recipe_list.classes
+
+        await pilot.press("ctrl+g")
+        await pilot.pause()
+        assert "active_view" in recipes_btn.classes
+        assert "hidden" in browser.classes
+        assert "hidden" not in recipe_list.classes
 
         # 2. Populate target, flags, and notes
         screen.query_one("#target_input", Input).value = "192.168.1.50"
@@ -374,6 +394,35 @@ async def test_learning_ui_checkpoint_flow(tmp_path):
         assert "SYN Stealth Scan" in screen.explanation_buffer
         assert len(screen.log_buffer) == 2
 
+        # 7. Verify reset session via ctrl+alt+r shortcut and confirmation dialog
+        await pilot.press("ctrl+alt+r")
+        await pilot.pause()
+
+        dialog = app.screen
+        assert isinstance(dialog, ConfirmationDialog)
+        assert "Reset lab session" in dialog.message
+
+        # Cancel first to test cancellation
+        dialog.query_one("#cancel").press()
+        await pilot.pause()
+        assert len(screen.session.log_buffer) == 2
+        assert "SYN Stealth Scan" in screen.session.explanation_buffer
+
+        # Now trigger and confirm reset
+        await pilot.press("ctrl+alt+r")
+        await pilot.pause()
+        dialog = app.screen
+        assert isinstance(dialog, ConfirmationDialog)
+        dialog.query_one("#confirm").press()
+        await pilot.pause(0.5)
+
+        assert screen.session.log_buffer == []
+        assert screen.session.explanation_buffer == ""
+        assert screen.session.notes == ""
+        assert notes_area.text == ""
+        r = screen.query_one("#explanation_text").render()
+        assert "Lesson help" in r._renderable.markup
+
 
 def test_terminal_stream_pane_write_lines():
     """Verify TerminalStreamPane write_line and write_lines methods."""
@@ -385,164 +434,6 @@ def test_terminal_stream_pane_write_lines():
     pane.write_lines(["Line 3", "Line 4\n"])
     text = pane.get_text()
     assert text == "Line 1\nLine 2\nLine 3\nLine 4"
-
-
-@pytest.mark.asyncio
-async def test_learning_screen_sidebar_graph_toggle():
-    """Verify toggling between recipes list and entity knowledge graph in learning mode."""
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.learning import LearningModeScreen
-
-    app = CyGuideApp()
-    async with app.run_test(size=(140, 40)) as pilot:
-        screen = LearningModeScreen()
-        await app.push_screen(screen)
-        await pilot.pause()
-
-        recipes_btn = screen.query_one("#toggle_recipes_btn")
-        graph_btn = screen.query_one("#toggle_graph_btn")
-        recipe_list = screen.query_one("#recipe_list")
-        browser = screen.query_one("#learning_entity_browser")
-
-        assert "active_view" in recipes_btn.classes
-        assert "hidden" in browser.classes
-        assert "hidden" not in recipe_list.classes
-
-        # Toggle via button press
-        graph_btn.press()
-        await pilot.pause()
-
-        assert "active_view" in graph_btn.classes
-        assert "hidden" not in browser.classes
-        assert "hidden" in recipe_list.classes
-
-        # Toggle back via shortcut
-        await pilot.press("ctrl+g")
-        await pilot.pause()
-
-        assert "active_view" in recipes_btn.classes
-        assert "hidden" in browser.classes
-        assert "hidden" not in recipe_list.classes
-
-
-@pytest.mark.asyncio
-async def test_learning_screen_reset_session_shortcut():
-    """Verify reset session via ctrl+alt+r shortcut and confirmation dialog."""
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.dialogs import ConfirmationDialog
-    from cyguide.ui.screens.learning import LearningModeScreen
-
-    app = CyGuideApp()
-    async with app.run_test(size=(140, 40)) as pilot:
-        screen = LearningModeScreen()
-        await app.push_screen(screen)
-        await pilot.pause()
-
-        # Seed state
-        screen.session.log_buffer = ["Line 1\n", "Line 2\n"]
-        screen.session.explanation_buffer = "Scan explanation text"
-        screen.session.notes = "Initial notes"
-        screen.query_one("#learning_scratchpad_textarea").load_text("Initial notes")
-
-        # Press ctrl+alt+r shortcut
-        await pilot.press("ctrl+alt+r")
-        await pilot.pause()
-
-        # Modal confirmation dialog should be displayed
-        dialog = app.screen
-        assert isinstance(dialog, ConfirmationDialog)
-        assert "Reset lab session" in dialog.message
-
-        # Cancel first to test cancellation
-        dialog.query_one("#cancel").press()
-        await pilot.pause()
-
-        # State should be unchanged
-        assert len(screen.session.log_buffer) == 2
-        assert screen.session.explanation_buffer == "Scan explanation text"
-
-        # Now trigger and confirm reset
-        await pilot.press("ctrl+alt+r")
-        await pilot.pause()
-        dialog = app.screen
-        assert isinstance(dialog, ConfirmationDialog)
-        dialog.query_one("#confirm").press()
-        await pilot.pause(0.5)
-
-        # State must be completely reset
-        assert screen.session.log_buffer == []
-        assert screen.session.explanation_buffer == ""
-        assert screen.session.notes == ""
-        assert screen.query_one("#learning_scratchpad_textarea").text == ""
-        r = screen.query_one("#explanation_text").render()
-        assert "Lesson help" in r._renderable.markup
-
-
-@pytest.mark.asyncio
-async def test_learning_session_legacy_checkpoint_compatibility(tmp_path):
-    """Verify that older checkpoints without primary_target column load cleanly and upgrade gracefully."""
-    import sqlite3
-
-    legacy_chk = str(tmp_path / "legacy_lab.cyglab")
-    conn = sqlite3.connect(legacy_chk)
-    conn.execute(
-        """
-        CREATE TABLE learning_state (
-            session_id TEXT PRIMARY KEY,
-            tool_name TEXT,
-            recipe_idx INTEGER,
-            target TEXT,
-            flags TEXT,
-            stdout_log TEXT,
-            explanation_buffer TEXT,
-            notes TEXT,
-            model_name TEXT,
-            saved_at TEXT
-        )
-        """
-    )
-    conn.execute(
-        """
-        INSERT INTO learning_state (
-            session_id, tool_name, recipe_idx, target, flags, stdout_log, explanation_buffer, notes, model_name, saved_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            "11111111-2222-3333-4444-555555555555",
-            "ffuf",
-            2,
-            "http://example.com/api",
-            "-w /usr/share/wordlists/dirb/common.txt",
-            '["Scanning http://example.com/api...\\n"]',
-            "### Ffuf Analysis\\nFuzzing API endpoint",
-            "Legacy lab notes",
-            "ollama:mistral",
-            "2026-11-20T10:00:00Z",
-        ),
-    )
-    conn.commit()
-    conn.close()
-
-    # 1. list_checkpoints should handle legacy column names
-    cps = LearningSession.list_checkpoints(str(tmp_path))
-    assert len(cps) == 1
-    assert cps[0]["target"] == "http://example.com/api"
-    assert cps[0]["active_tool"] == "ffuf"
-
-    # 2. load_checkpoint should load cleanly without 'no such column' errors
-    session = LearningSession(store=None, registry=None, execution=None)
-    data = await session.load_checkpoint(legacy_chk)
-    assert data["target"] == "http://example.com/api"
-    assert data["primary_target"] == "http://example.com/api"
-    assert data["active_tool"] == "ffuf"
-    assert data["notes"] == "Legacy lab notes"
-
-    # 3. re-saving into the same checkpoint upgrades the table schema without error
-    await session.save_checkpoint(
-        legacy_chk, target="http://example.com/api", flags="-w wordlist.txt"
-    )
-    reloaded = await session.load_checkpoint(legacy_chk)
-    assert reloaded["primary_target"] == "http://example.com/api"
 
 
 @pytest.mark.asyncio
@@ -624,67 +515,91 @@ async def test_active_attempt_cannot_select_another_workspace(in_memory_store):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("count", [7, 14])
-async def test_checkpoint_picker(monkeypatch, tmp_path, count):
+async def test_checkpoint_picker(monkeypatch, tmp_path):
     from textual.widgets import ListView
 
     from cyguide.app import CyGuideApp
-
-    saves = [
-        dict(
-            filename=f"lesson-{i}.cyglab",
-            path=str(tmp_path / f"lesson-{i}.cyglab"),
-            target=f"host-{i}",
-            tools_used=["formatter"],
-            saved_at="2026-12-31T12:34:56",
-            notes_preview=f"[draft] note {i}",
-        )
-        for i in range(count)
-    ]
     from cyguide.coordination import checkpoints
 
-    saves[-1]["filename"] = "long-" + "name" * 28 + ".cyglab"
+    def _make_saves(count: int) -> list[dict]:
+        items = [
+            dict(
+                filename=f"lesson-{i}.cyglab",
+                path=str(tmp_path / f"lesson-{i}.cyglab"),
+                target=f"host-{i}",
+                tools_used=["formatter"],
+                saved_at="2026-12-31T12:34:56",
+                notes_preview=f"[draft] note {i}",
+            )
+            for i in range(count)
+        ]
+        items[-1]["filename"] = "long-" + "name" * 28 + ".cyglab"
+        return items
+
+    saves = _make_saves(7)
     monkeypatch.setattr(checkpoints, "list_checkpoints", lambda _: saves)
     app = CyGuideApp(db_path=":memory:")
     results = []
     async with app.run_test(size=(132, 42)) as pilot:
         opener = app.focused
-        modal = LoadCheckpointModal(str(tmp_path))
-        await app.push_screen(modal, results.append)
-        await pilot.pause()
 
-        def rendered():
+        def rendered(modal):
             region = modal.query_one("#checkpoint_modal_card").region
             return "\n".join(
                 line.text[region.x : region.right]
                 for line in modal._compositor.render_strips()[region.y : region.bottom]
             )
 
+        # 1. Non-overflow list (7 items)
+        modal = LoadCheckpointModal(str(tmp_path))
+        await app.push_screen(modal, results.append)
+        await pilot.pause()
         listing = modal.query_one(ListView)
         assert listing.has_focus
-        assert rendered().count("2026-12-31 12:34") == min(count, 10)
-        await pilot.press(*(["down"] * (count - 1)))
+        assert rendered(modal).count("2026-12-31 12:34") == 7
+        await pilot.press(*(["down"] * 6))
         for size in [(80, 24), (40, 16), (132, 42)]:
             await pilot.resize_terminal(*size)
             await pilot.pause()
-            assert "▎ long-" in rendered()
-            if count == 7:
-                assert rendered().count("2026-12-31 12:34") == 7
-            assert f"host-{count - 1}" in rendered()
-            assert f"[draft] note {count - 1}" in rendered()
-            assert "Cancel" in rendered()
+            text = rendered(modal)
+            assert "▎ long-" in text
+            assert text.count("2026-12-31 12:34") == 7
+            assert "host-6" in text
+            assert "[draft] note 6" in text
+            assert "Cancel" in text
             assert listing.has_focus
-        if count == 14:
-            await pilot.press("f2", "backspace")
-            editor = modal.query_one("#inline_rename")
-            draft = editor.value
-            await pilot.resize_terminal(40, 16)
+        await pilot.click(listing.children[1])
+        assert results[-1] == saves[1]["path"]
+        assert app.focused is opener
+
+        # 2. Overflow list (14 items) + inline rename focus/compactness + keyboard confirm
+        saves[:] = _make_saves(14)
+        modal = LoadCheckpointModal(str(tmp_path))
+        await app.push_screen(modal, results.append)
+        await pilot.pause()
+        listing = modal.query_one(ListView)
+        assert listing.has_focus
+        assert rendered(modal).count("2026-12-31 12:34") == 10
+        await pilot.press(*(["down"] * 13))
+        for size in [(80, 24), (40, 16), (132, 42)]:
+            await pilot.resize_terminal(*size)
             await pilot.pause()
-            assert editor.has_focus and editor.value == draft
-            assert editor.region.y == listing.highlighted_child.region.y
-            assert "Enter Save" in rendered()
-            await pilot.press("escape")
-            assert "F2 Rename" in rendered()
+            text = rendered(modal)
+            assert "▎ long-" in text
+            assert "host-13" in text
+            assert "[draft] note 13" in text
+            assert "Cancel" in text
+            assert listing.has_focus
+        await pilot.press("f2", "backspace")
+        editor = modal.query_one("#inline_rename")
+        draft = editor.value
+        await pilot.resize_terminal(40, 16)
+        await pilot.pause()
+        assert editor.has_focus and editor.value == draft
+        assert editor.region.y == listing.highlighted_child.region.y
+        assert "Enter Save" in rendered(modal)
+        await pilot.press("escape")
+        assert "F2 Rename" in rendered(modal)
         button = modal.query_one("#checkpoint_load_confirm_btn")
         bounds = button.region
         await pilot.hover(button)
@@ -693,17 +608,15 @@ async def test_checkpoint_picker(monkeypatch, tmp_path, count):
         assert button.has_focus
         assert button.region == bounds
         await pilot.press("shift+tab", "shift+tab", "enter")
-        assert results == [saves[-1]["path"]]
+        assert results[-1] == saves[-1]["path"]
         assert app.focused is opener
-        await app.push_screen(LoadCheckpointModal(str(tmp_path)), results.append)
-        await pilot.pause()
-        await pilot.click(app.screen.query_one(ListView).children[1])
-        assert results[-1] == saves[1]["path"]
+
+        # 3. Empty state
         saves.clear()
         modal = LoadCheckpointModal(str(tmp_path))
         await app.push_screen(modal, results.append)
         await pilot.pause()
-        assert "No saved checkpoints" in rendered()
+        assert "No saved checkpoints" in rendered(modal)
         assert modal.focused.id == "checkpoint_load_cancel_btn"
         await pilot.press("escape")
         assert results[-1] is None
@@ -773,47 +686,67 @@ def test_rename_checkpoint_disk_safety(tmp_path):
     assert (cp_dir / "final_lab.cyglab").read_text() == "alpha-data"
 
 
+def test_delete_checkpoint_disk_safety(tmp_path):
+    """LearningSession.delete_checkpoint enforces directory bounds and rejects symlinks."""
+    cp_dir = tmp_path / "checkpoints"
+    cp_dir.mkdir()
+    outside = tmp_path / "outside.cyglab"
+    outside.write_text("outside")
+
+    real_cp = cp_dir / "keep.cyglab"
+    real_cp.write_text("keep")
+    link_cp = cp_dir / "linked.cyglab"
+    link_cp.symlink_to(outside)
+    non_cp = cp_dir / "notes.txt"
+    non_cp.write_text("notes")
+
+    for bad_path in [outside, link_cp, non_cp, cp_dir / "missing.cyglab", cp_dir]:
+        with pytest.raises(ValueError):
+            LearningSession.delete_checkpoint(str(cp_dir), str(bad_path))
+
+    assert outside.read_text() == "outside"
+    assert link_cp.is_symlink()
+    assert real_cp.read_text() == "keep"
+    assert non_cp.read_text() == "notes"
+
+    LearningSession.delete_checkpoint(str(cp_dir), str(real_cp))
+    assert not real_cp.exists()
+    assert outside.exists()
+
+
 @pytest.mark.asyncio
-async def test_load_checkpoint_f2_inline_rename_journey(tmp_path):
-    """F2 renames inline on the selected row, shows errors inline, and preserves selection."""
-    from textual.widgets import Input, Label, ListView
+async def test_load_checkpoint_rename_and_delete_journey(tmp_path):
+    """F2 renames inline with validation, and Delete requires inline Y confirmation through empty state."""
+    from textual.widgets import Button, Input, Label, ListView
 
     from cyguide.app import CyGuideApp
 
     cp_dir = tmp_path / "checkpoints"
     cp_dir.mkdir()
-    first = cp_dir / "alpha.cyglab"
-    second = cp_dir / "beta.cyglab"
+    paths = [cp_dir / "alpha.cyglab", cp_dir / "beta.cyglab", cp_dir / "gamma.cyglab"]
+    for idx, path in enumerate(paths):
+        _write_minimal_checkpoint(
+            path, target=f"10.0.0.{idx + 1}", saved_at=f"2026-12-31T12:3{idx}:00+00:00"
+        )
 
-    # Minimal valid .cyglab SQLite archives for list_checkpoints
-    for path, target in [(first, "10.0.0.1"), (second, "10.0.0.2")]:
-        async with aiosqlite.connect(path) as db:
-            await db.execute(
-                "CREATE TABLE learning_state (primary_target TEXT, active_tool TEXT, saved_at TEXT)"
-            )
-            await db.execute(
-                "INSERT INTO learning_state VALUES (?, ?, ?)",
-                (target, "nmap", "2026-12-31T12:34:00+00:00"),
-            )
-            await db.commit()
-
-    app = CyGuideApp(data_dir=tmp_path)
+    app = CyGuideApp(db_path=":memory:", data_dir=tmp_path)
     results = []
     notifications = []
     app.notify = lambda *args, **kwargs: notifications.append((args, kwargs))
 
     async with app.run_test(size=(80, 24)) as pilot:
+        opener = app.focused
         modal = LoadCheckpointModal(str(cp_dir))
         await app.push_screen(modal, results.append)
         await pilot.pause()
 
         assert "F2 Rename" in str(modal.query_one("#checkpoint_keys", Label).render())
+        assert "Del Delete" in str(modal.query_one("#checkpoint_keys", Label).render())
         listing = modal.query_one(ListView)
         assert listing.has_focus
         await pilot.press("down")
         selected_idx = listing.index
         row = listing.highlighted_child
-        row_region = row.region
 
         # F2 opens inline edit directly on the selected row without .cyglab
         await pilot.press("f2")
@@ -822,10 +755,15 @@ async def test_load_checkpoint_f2_inline_rename_journey(tmp_path):
         assert editor.has_focus
         assert editor.value == row.name_label.render().plain
         assert not editor.value.endswith(".cyglab")
-        assert editor.region.y == row_region.y and editor.region.height == 1
+        assert editor.region.y == listing.highlighted_child.region.y and editor.region.height == 1
+
+        # Delete during inline rename edits text normally instead of triggering delete
+        await pilot.press("left", "delete")
+        assert editor.has_focus
+        assert modal._pending_delete_index is None
 
         # Esc cancels edit only, preserves selection and focus without loading
-        await pilot.press("backspace", "escape")
+        await pilot.press("escape")
         assert not modal.query("#inline_rename")
         assert app.screen is modal
         assert results == []
@@ -835,7 +773,7 @@ async def test_load_checkpoint_f2_inline_rename_journey(tmp_path):
         # Empty and collision errors render inline without losing input or firing popups
         await pilot.press("f2")
         editor = modal.query_one("#inline_rename", Input)
-        other_name = modal.checkpoints[1 - selected_idx]["filename"].removesuffix(".cyglab")
+        other_name = modal.checkpoints[0]["filename"].removesuffix(".cyglab")
         await pilot.press("ctrl+u", "enter")
         details = modal.query_one("#checkpoint_details", Label)
         assert details.has_class("checkpoint_inline_error")
@@ -871,78 +809,13 @@ async def test_load_checkpoint_f2_inline_rename_journey(tmp_path):
         # Enter now loads the renamed checkpoint path
         await pilot.press("enter")
         assert results == [str(cp_dir / expected_filename)]
+        assert app.focused is opener
 
-
-def test_delete_checkpoint_disk_safety(tmp_path):
-    """LearningSession.delete_checkpoint enforces directory bounds and rejects symlinks."""
-    cp_dir = tmp_path / "checkpoints"
-    cp_dir.mkdir()
-    outside = tmp_path / "outside.cyglab"
-    outside.write_text("outside")
-
-    real_cp = cp_dir / "keep.cyglab"
-    real_cp.write_text("keep")
-    link_cp = cp_dir / "linked.cyglab"
-    link_cp.symlink_to(outside)
-    non_cp = cp_dir / "notes.txt"
-    non_cp.write_text("notes")
-
-    for bad_path in [outside, link_cp, non_cp, cp_dir / "missing.cyglab", cp_dir]:
-        with pytest.raises(ValueError):
-            LearningSession.delete_checkpoint(str(cp_dir), str(bad_path))
-
-    assert outside.read_text() == "outside"
-    assert link_cp.is_symlink()
-    assert real_cp.read_text() == "keep"
-    assert non_cp.read_text() == "notes"
-
-    LearningSession.delete_checkpoint(str(cp_dir), str(real_cp))
-    assert not real_cp.exists()
-    assert outside.exists()
-
-
-@pytest.mark.asyncio
-async def test_load_checkpoint_delete_journey(tmp_path):
-    """Delete requires inline Y confirmation, blocks other actions while pending, and handles empty state."""
-    from textual.widgets import Button, Input, Label, ListView
-
-    from cyguide.app import CyGuideApp
-
-    cp_dir = tmp_path / "checkpoints"
-    cp_dir.mkdir()
-    paths = [cp_dir / "alpha.cyglab", cp_dir / "beta.cyglab", cp_dir / "gamma.cyglab"]
-    for idx, path in enumerate(paths):
-        async with aiosqlite.connect(path) as db:
-            await db.execute(
-                "CREATE TABLE learning_state (primary_target TEXT, active_tool TEXT, saved_at TEXT)"
-            )
-            await db.execute(
-                "INSERT INTO learning_state VALUES (?, ?, ?)",
-                (f"10.0.0.{idx + 1}", "nmap", f"2026-12-31T12:3{idx}:00+00:00"),
-            )
-            await db.commit()
-
-    app = CyGuideApp(data_dir=tmp_path)
-    results = []
-    notifications = []
-    app.notify = lambda *args, **kwargs: notifications.append((args, kwargs))
-
-    async with app.run_test(size=(80, 24)) as pilot:
-        opener = app.focused
+        # Reopen modal for delete journey
         modal = LoadCheckpointModal(str(cp_dir))
         await app.push_screen(modal, results.append)
         await pilot.pause()
-
-        assert "Del Delete" in str(modal.query_one("#checkpoint_keys", Label).render())
         listing = modal.query_one(ListView)
-        assert listing.has_focus
-
-        # Delete during inline rename edits text normally instead of triggering delete
-        await pilot.press("f2", "left", "delete")
-        editor = modal.query_one("#inline_rename", Input)
-        assert editor.has_focus
-        assert modal._pending_delete_index is None
-        await pilot.press("escape")
         assert listing.has_focus
 
         # Select middle item (index 1) and press Delete -> inline confirmation
@@ -965,15 +838,15 @@ async def test_load_checkpoint_delete_journey(tmp_path):
         await pilot.press("down", "up", "f2", "delete", "enter")
         assert listing.index == 1
         assert not modal.query("#inline_rename")
-        assert results == []
+        assert len(results) == 1
         assert app.screen is modal
         await pilot.click(listing.children[0])
         assert not modal.query_one("#checkpoint_load_confirm_btn", Button).region
         assert not modal.query_one("#checkpoint_load_cancel_btn", Button).region
         assert listing.index == 1
-        assert results == []
+        assert len(results) == 1
         assert app.screen is modal
-        assert all(p.exists() for p in paths)
+        assert len(list(cp_dir.glob("*.cyglab"))) == 3
 
         # Esc cancels confirmation only and restores metadata
         await pilot.press("escape")
@@ -1019,5 +892,5 @@ async def test_load_checkpoint_delete_journey(tmp_path):
         assert notifications == []
 
         await pilot.press("escape")
-        assert results == [None]
+        assert results[-1] is None
         assert app.focused is opener

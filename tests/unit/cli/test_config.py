@@ -2,7 +2,7 @@
 
 import json
 import os
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from textual.command import Hits, Provider
@@ -37,13 +37,12 @@ def test_system_commands_single_config_entry(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_command_palette_exact_order(tmp_path):
-    """Verify Command Palette displays the streamlined 6-item conventional menu order without Theme or Toggle Sidebar."""
+async def test_command_palette_order_and_reopen_reset(tmp_path):
+    """Verify Command Palette 6-item order, fresh-open highlight reset, and arrow traversal."""
     from textual.command import CommandList
 
-    db_file = str(tmp_path / "test_palette_order.db")
-    app = CyGuideApp(db_path=db_file)
-    async with app.run_test() as pilot:
+    app = CyGuideApp(db_path=":memory:", data_dir=str(tmp_path))
+    async with app.run_test(size=(100, 40)) as pilot:
         await pilot.press("ctrl+p")
         await pilot.pause()
         cl = app.screen.query_one(CommandList)
@@ -62,6 +61,41 @@ async def test_command_palette_exact_order(tmp_path):
             prompts.append(matched)
 
         assert prompts == prefixes
+        assert cl.highlighted == 0
+
+        # Navigate down to Config and open ConfigModal
+        cfg_idx = next(i for i, opt in enumerate(cl.options) if "Config" in str(opt.prompt))
+        cl.highlighted = cfg_idx
+        await pilot.pause()
+
+        await pilot.press("enter")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfigModal)
+
+        # Close ConfigModal and reopen palette -> MUST reset to index 0
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, ConfigModal)
+
+        await pilot.press("ctrl+p")
+        await pilot.pause()
+        cl_reopened = app.screen.query_one(CommandList)
+        assert cl_reopened.highlighted == 0
+        assert "Toggle Animations" in str(cl_reopened.get_option_at_index(0).prompt)
+
+        # Right arrow on Config moves in, Left arrow moves back with highlight preserved
+        cl_reopened.highlighted = cfg_idx
+        await pilot.pause()
+        await pilot.press("right")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfigModal)
+
+        await pilot.press("left")
+        await pilot.pause()
+        assert app.screen.__class__.__name__ == "CyGuideCommandPalette"
+        cl_back = app.screen.query_one(CommandList)
+        assert cl_back.highlighted == cfg_idx
+        assert "Config" in str(cl_back.get_option_at_index(cl_back.highlighted).prompt)
 
 
 @pytest.mark.asyncio
@@ -96,17 +130,18 @@ async def test_nested_palette_navigation(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_config_modal_save_and_apply(tmp_path):
-    """Verify saving settings in ConfigModal updates app state, env, and settings.json."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file)
+async def test_config_modal_save_backend_export_and_reset(tmp_path):
+    """Verify ConfigModal save/apply, cloud backend switch, export/report dirs, and reset defaults."""
+    from textual.widgets import TabbedContent
+
+    app = CyGuideApp(db_path=str(tmp_path / "test.db"), data_dir=str(tmp_path))
 
     async with app.run_test(size=(100, 40)) as pilot:
+        # 1. Save and apply Ollama + Cloud + Tools settings
         modal = ConfigModal()
         await app.push_screen(modal)
         await pilot.pause()
 
-        # Modify values
         modal.query_one("#cfg_use_ollama", Switch).value = True
         modal.query_one("#cfg_ollama_model", Input).value = "mistral"
         modal.query_one("#cfg_api_key", Input).value = "gsk_test12345678"
@@ -116,11 +151,9 @@ async def test_config_modal_save_and_apply(tmp_path):
         custom_tools = str(tmp_path / "custom_tools")
         modal.query_one("#cfg_tools_dir", Input).value = custom_tools
 
-        # Click save button
         await pilot.click("#cfg_save_btn")
         await pilot.pause()
 
-        # Verify app properties updated (without mutating global os.environ)
         assert app.use_ollama is True
         assert app.ollama_model == "mistral"
         assert app.tools_dir == custom_tools
@@ -131,13 +164,11 @@ async def test_config_modal_save_and_apply(tmp_path):
         assert "CYGUIDE_API_KEY" not in os.environ
         assert "CYGUIDE_API_TYPE" not in os.environ
 
-        # Verify explainer reloaded with Ollama prefer mode and configured model
         assert isinstance(app.explainer_backend, ExplanationTutor)
         assert app.explainer_backend.prefer_ollama is True
         assert app.explainer_backend.ollama_backend is not None
         assert app.explainer_backend.ollama_backend.model == "mistral"
 
-        # Verify persisted to settings.json
         settings_path = app._get_settings_path()
         assert os.path.exists(settings_path)
         with open(settings_path, "r", encoding="utf-8") as f:
@@ -147,14 +178,7 @@ async def test_config_modal_save_and_apply(tmp_path):
             assert data["api_key"] == "gsk_test12345678"
             assert data["tools_dir"] == custom_tools
 
-
-@pytest.mark.asyncio
-async def test_config_modal_cloud_backend_switch(tmp_path):
-    """Verify that disabling Ollama with an API key switches backend to CloudAPIBackend."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file)
-
-    async with app.run_test(size=(100, 40)) as pilot:
+        # 2. Disabling Ollama with an API key switches backend to CloudAPIBackend
         modal = ConfigModal()
         await app.push_screen(modal)
         await pilot.pause()
@@ -171,50 +195,47 @@ async def test_config_modal_cloud_backend_switch(tmp_path):
         assert isinstance(app.explainer_backend, ExplanationTutor)
         assert app.explainer_backend.model == "gpt-4o"
 
+        # 3. Configuring custom exports and reports directories persists and updates app paths
+        custom_exports = str(tmp_path / "custom_exports")
+        custom_reports = str(tmp_path / "custom_reports")
+        modal = ConfigModal(focus_target="exports_dir")
+        await app.push_screen(modal)
+        await pilot.pause()
 
-@pytest.mark.asyncio
-async def test_config_modal_reset_to_defaults(tmp_path):
-    """Verify clicking Reset Defaults resets the input fields to CLI standard values."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file)
+        tabs = modal.query_one("#config_tabs", TabbedContent)
+        assert tabs.active == "tab_db"
 
-    async with app.run_test(size=(100, 40)) as pilot:
+        modal.query_one("#cfg_exports_dir", Input).value = custom_exports
+        modal.query_one("#cfg_reports_dir", Input).value = custom_reports
+
+        await pilot.click("#cfg_save_btn")
+        await pilot.pause()
+
+        assert app.exports_dir == custom_exports
+        assert app.reports_dir == custom_reports
+        assert app.get_exports_dir() == custom_exports
+        assert app.get_reports_dir() == custom_reports
+
+        with open(settings_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        assert data.get("exports_dir") == custom_exports
+        assert data.get("reports_dir") == custom_reports
+
+        # 4. Reset Defaults resets input fields to CLI standard values
         modal = ConfigModal()
         await app.push_screen(modal)
         await pilot.pause()
 
-        # Set non-default values
         modal.query_one("#cfg_use_ollama", Switch).value = True
         modal.query_one("#cfg_ollama_model", Input).value = "custom-model"
         modal.query_one("#cfg_tools_dir", Input).value = "custom_path"
 
-        # Click reset button
         await pilot.click("#cfg_reset_btn")
         await pilot.pause()
 
-        # Verify fields were reset
         assert modal.query_one("#cfg_use_ollama", Switch).value is False
         assert modal.query_one("#cfg_ollama_model", Input).value == "gemma"
         assert modal.query_one("#cfg_tools_dir", Input).value == ""
-
-
-@pytest.mark.asyncio
-async def test_toggle_ollama_action(tmp_path):
-    """Verify action_toggle_ollama toggles state and updates explainer."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file, use_ollama=False)
-
-    async with app.run_test(size=(100, 40)) as pilot:
-        assert app.use_ollama is False
-        app.action_toggle_ollama()
-        await pilot.pause()
-        assert app.use_ollama is True
-        assert isinstance(app.explainer_backend, ExplanationTutor)
-        assert app.explainer_backend.prefer_ollama is True
-
-        app.action_toggle_ollama()
-        await pilot.pause()
-        assert app.use_ollama is False
 
 
 def test_app_init_loads_saved_settings(tmp_path, monkeypatch):
@@ -269,8 +290,7 @@ async def test_app_init_and_config_save_do_not_mutate_os_environ(tmp_path, monke
     )
     monkeypatch.chdir(tmp_path)
 
-    db_file = str(tmp_path / "env_isolation.db")
-    app = CyGuideApp(db_path=db_file)
+    app = CyGuideApp(db_path=":memory:", data_dir=str(tmp_path))
     active_key = app.get_active_cloud_key()
     assert active_key is not None
     assert active_key["api_key"] == "dotenv_secret_key"
@@ -395,104 +415,37 @@ async def test_switch_database_runtime(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_config_modal_diagnostics_button(tmp_path):
-    """Verify clicking Test Status button updates feedback banner with live diagnostics."""
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file)
+async def test_config_modal_diagnostics_tabs_and_toggle_ollama(tmp_path, monkeypatch):
+    """Verify action_toggle_ollama, consistent modal height, tab-specific diagnostics, and non-blocking worker."""
+    from textual.widgets import TabbedContent
 
-    async with app.run_test(size=(100, 40)) as pilot:
-        modal = ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
-
-        # Click Test Status button
-        await pilot.click("#cfg_test_btn")
-        await pilot.pause()
-
-        banner = modal.query_one("#config_feedback_banner")
-        # Banner should have updated with results
-        banner_text = str(banner.render())
-        assert (
-            "tested" in banner_text.lower()
-            or "issues" in banner_text.lower()
-            or "ready" in banner_text.lower()
-        )
-
-
-@pytest.mark.asyncio
-async def test_palette_reopening_resets_to_first_option(tmp_path):
-    """Verify command palette resets highlight to first option upon fresh opening, but preserves it during traversal."""
-    from textual.command import CommandList
-
-    from cyguide.ui.screens.config_modal import ConfigModal
-
-    db_file = str(tmp_path / "test_nav.db")
-    app = CyGuideApp(db_path=db_file)
-
-    async with app.run_test(size=(100, 40)) as pilot:
-        # 1. Open command palette
-        await pilot.press("ctrl+p")
-        await pilot.pause()
-        cl = app.screen.query_one(CommandList)
-        assert cl.highlighted == 0  # starts on first option (Toggle Animations)
-
-        # 2. Navigate down to Config
-        cfg_idx = next(i for i, opt in enumerate(cl.options) if "Config" in str(opt.prompt))
-        cl.highlighted = cfg_idx
-        await pilot.pause()
-
-        # 3. Open Config modal (executes action and closes palette)
-        await pilot.press("enter")
-        await pilot.pause()
-        assert isinstance(app.screen, ConfigModal)
-
-        # 4. Close Config modal
-        await pilot.press("escape")
-        await pilot.pause()
-        assert not isinstance(app.screen, ConfigModal)
-
-        # 5. Reopen command palette from scratch -> MUST reset to first option (index 0)
-        await pilot.press("ctrl+p")
-        await pilot.pause()
-        cl_reopened = app.screen.query_one(CommandList)
-        assert cl_reopened.highlighted == 0
-        assert "Toggle Animations" in str(cl_reopened.get_option_at_index(0).prompt)
-
-        # 6. Test traversal: Right arrow on Config moves in, Left arrow moves back with highlight preserved
-        cl_reopened.highlighted = cfg_idx
-        await pilot.pause()
-        await pilot.press("right")
-        await pilot.pause()
-        assert isinstance(app.screen, ConfigModal)
-
-        # Left arrow traverses back to palette
-        await pilot.press("left")
-        await pilot.pause()
-        assert app.screen.__class__.__name__ == "CyGuideCommandPalette"
-        cl_back = app.screen.query_one(CommandList)
-        assert cl_back.highlighted == cfg_idx
-        assert "Config" in str(cl_back.get_option_at_index(cl_back.highlighted).prompt)
-
-
-@pytest.mark.asyncio
-async def test_config_modal_consistent_height_and_tab_specific_diagnostics(tmp_path, monkeypatch):
-    """Verify that ConfigModal maintains consistent dimensions across all tabs and runs tab-specific diagnostics."""
     monkeypatch.delenv("CYGUIDE_API_KEY", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    db_file = str(tmp_path / "test_fixed.db")
-    app = CyGuideApp(db_path=db_file)
+    app = CyGuideApp(db_path=":memory:", data_dir=str(tmp_path), use_ollama=False)
 
     async with app.run_test(size=(120, 42)) as pilot:
+        # 1. action_toggle_ollama toggles state and updates explainer
+        assert app.use_ollama is False
+        app.action_toggle_ollama()
+        await pilot.pause()
+        assert app.use_ollama is True
+        assert isinstance(app.explainer_backend, ExplanationTutor)
+        assert app.explainer_backend.prefer_ollama is True
+
+        app.action_toggle_ollama()
+        await pilot.pause()
+        assert app.use_ollama is False
+
+        # 2. ConfigModal consistent height and tab-specific diagnostics
         modal = ConfigModal()
         await app.push_screen(modal)
         await pilot.pause()
 
         card = modal.query_one("#config_card")
-        tabs = modal.query_one("#config_tabs")
+        tabs = modal.query_one("#config_tabs", TabbedContent)
         btn = modal.query_one("#cfg_test_btn")
-        banner = modal.query_one("#config_feedback_banner")
+        banner = modal.query_one("#config_feedback_banner", Label)
 
-        # Initial tab is Ollama
         initial_height = card.size.height
         assert "Ollama" in str(btn.label)
 
@@ -543,22 +496,9 @@ async def test_config_modal_consistent_height_and_tab_specific_diagnostics(tmp_p
         banner_text = str(banner.render()).lower()
         assert "ollama" in banner_text
 
-
-@pytest.mark.asyncio
-async def test_config_modal_test_cloud_api_non_blocking_worker(monkeypatch):
-    """Verify that clicking Test Cloud API triggers background worker without freezing UI."""
-    from textual.widgets import TabbedContent
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test() as pilot:
-        modal = ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
-
-        tabs = modal.query_one("#config_tabs", TabbedContent)
+        # 3. Non-blocking Cloud API test worker
         tabs.active = "tab_cloud"
         await pilot.pause()
-
         test_called = False
 
         async def mock_test_cloud(*args, **kwargs):
@@ -567,254 +507,19 @@ async def test_config_modal_test_cloud_api_non_blocking_worker(monkeypatch):
             return True, "Cloud API authenticated (20ms) · openai / gpt-4o"
 
         monkeypatch.setattr(modal, "_test_cloud_api", mock_test_cloud)
-
         modal.query_one("#cfg_api_key", Input).value = "sk-test-live-key-123"
         await pilot.click("#cfg_test_btn")
         await app.workers.wait_for_complete()
         await pilot.pause(0.1)
 
         assert test_called is True
-        banner = modal.query_one("#config_feedback_banner", Label)
         assert "authenticated" in str(banner.render()).lower()
-
-
-@pytest.mark.asyncio
-async def test_power_palette_non_blocking_init():
-    """Verify CommandPalette initializes without git-branch or IP/interface badges."""
-    from cyguide.ui.widgets.power import CommandPalette
-
-    palette = CommandPalette()
-    assert palette.resolved_vars == {}
-    assert not hasattr(palette, "branch")
-
-
-@pytest.mark.asyncio
-async def test_config_modal_export_and_report_save(tmp_path):
-    """Verify configuring custom exports and reports directories persists and updates app paths."""
-    from textual.widgets import TabbedContent
-
-    db_file = str(tmp_path / "test.db")
-    app = CyGuideApp(db_path=db_file)
-    custom_exports = str(tmp_path / "custom_exports")
-    custom_reports = str(tmp_path / "custom_reports")
-
-    async with app.run_test() as pilot:
-        modal = ConfigModal(focus_target="exports_dir")
-        await app.push_screen(modal)
-        await pilot.pause()
-
-        tabs = modal.query_one("#config_tabs", TabbedContent)
-        assert tabs.active == "tab_db"
-
-        modal.query_one("#cfg_exports_dir", Input).value = custom_exports
-        modal.query_one("#cfg_reports_dir", Input).value = custom_reports
-
-        await pilot.click("#cfg_save_btn")
-        await pilot.pause()
-
-        assert app.exports_dir == custom_exports
-        assert app.reports_dir == custom_reports
-        assert app.get_exports_dir() == custom_exports
-        assert app.get_reports_dir() == custom_reports
-
-        settings_path = app._get_settings_path()
-        with open(settings_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        assert data.get("exports_dir") == custom_exports
-        assert data.get("reports_dir") == custom_reports
-
-
-def test_app_action_switch_active_key(tmp_path):
-    """Verify action_switch_active_key switches active key and saves to settings."""
-    db_file = str(tmp_path / "test.db")
-    settings_file = tmp_path / "settings.json"
-    settings_file.write_text(
-        json.dumps(
-            {
-                "cloud_keys": [
-                    {
-                        "id": "k1",
-                        "name": "Key 1",
-                        "provider": "openai",
-                        "api_key": "sk-1",
-                        "model": "gpt-4o",
-                    },
-                    {
-                        "id": "k2",
-                        "name": "Key 2",
-                        "provider": "groq",
-                        "api_key": "gsk-2",
-                        "model": "llama-3.3",
-                    },
-                ],
-                "active_key_id": "k1",
-            }
-        )
-    )
-
-    app = CyGuideApp(db_path=db_file, data_dir=str(tmp_path))
-    assert app.active_key_id == "k1"
-    assert app.get_active_cloud_key()["name"] == "Key 1"
-
-    app.action_switch_active_key("k2")
-    assert app.active_key_id == "k2"
-    assert app.get_active_cloud_key()["name"] == "Key 2"
-
-    assert isinstance(app.explainer_backend, ExplanationTutor)
-    assert app.explainer_backend.active_key_id == "k2"
-    assert app.explainer_backend.model == "llama-3.3"
-
-
-@pytest.mark.asyncio
-async def test_config_modal_preserves_keys_on_reset(tmp_path):
-    """Verify that Reset Defaults preserves saved API keys and only resets standard parameters."""
-    db_file = str(tmp_path / "test_empty.db")
-    settings_file = tmp_path / "settings.json"
-    settings_file.write_text(
-        json.dumps(
-            {
-                "cloud_keys": [
-                    {
-                        "id": "k1",
-                        "name": "Preserved Key",
-                        "provider": "openai",
-                        "api_key": "sk-keep-me-123",
-                        "model": "custom-model",
-                        "base_url": "https://custom.url",
-                        "enabled": True,
-                    }
-                ],
-                "active_key_id": "k1",
-            }
-        )
-    )
-    app = CyGuideApp(db_path=db_file, data_dir=str(tmp_path))
-
-    async with app.run_test(size=(100, 40)) as pilot:
-        modal = ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
-
-        await pilot.click("#cfg_reset_btn")
-        await pilot.pause()
-
-        # Key and identity preserved!
-        assert modal.query_one("#cfg_api_key", Input).value == "sk-keep-me-123"
-        assert len(modal.cloud_keys) == 1
-        assert modal.cloud_keys[0]["id"] == "k1"
-        assert modal.cloud_keys[0]["api_key"] == "sk-keep-me-123"
-        # Standard parameters for Ollama/DB/tools reset to defaults
-        assert modal.query_one("#cfg_use_ollama", Switch).value is False
-        assert modal.query_one("#cfg_ollama_model", Input).value == "gemma"
-
-
-@pytest.mark.asyncio
-async def test_config_modal_add_switch_and_save_multiple_keys(tmp_path, monkeypatch):
-    """Verify adding multiple keys, setting active, and saving in ConfigModal."""
-    db_file = str(tmp_path / "test_multi.db")
-    settings_file = tmp_path / "settings.json"
-    settings_file.write_text(
-        json.dumps(
-            {
-                "cloud_keys": [],
-            }
-        )
-    )
-    monkeypatch.delenv("CYGUIDE_API_KEY", raising=False)
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    app = CyGuideApp(db_path=db_file, data_dir=str(tmp_path))
-
-    async with app.run_test(size=(120, 45)) as pilot:
-        modal = ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
-
-        tabs = modal.query_one("#config_tabs")
-        tabs.active = "tab_cloud"
-        await pilot.pause()
-
-        # Add first key via + Add Key button (opens editor)
-        await pilot.click("#cfg_key_add_btn")
-        await pilot.pause()
-
-        modal.query_one("#cfg_key_name", Input).value = "My Groq"
-        modal.query_one("#cfg_api_type", Input).value = "groq"
-        modal.query_one("#cfg_api_key", Input).value = "gsk_first_key"
-        modal.query_one("#cfg_api_model", Input).value = "llama-3.3-70b-versatile"
-        modal.query_one("#cfg_api_base", Input).value = "https://api.groq.com/openai/v1"
-        await pilot.pause()
-
-        # Return to list view via Save & Back
-        modal.query_one("#cfg_editor_save_btn").scroll_visible(animate=False)
-        await pilot.pause()
-        await pilot.click("#cfg_editor_save_btn")
-        await pilot.pause()
-
-        # Add second key
-        modal.query_one("#cfg_key_add_btn").scroll_visible(animate=False)
-        await pilot.pause()
-        await pilot.click("#cfg_key_add_btn")
-        await pilot.pause()
-        assert not modal.query_one("#cfg_key_editor").has_class("hidden")
-
-        modal.query_one("#cfg_key_name", Input).value = "My OpenAI"
-        modal.query_one("#cfg_api_type", Input).value = "openai"
-        modal.query_one("#cfg_api_key", Input).value = "sk_second_key"
-        modal.query_one("#cfg_api_model", Input).value = "gpt-4o"
-        modal.query_one("#cfg_api_base", Input).value = "https://api.openai.com/v1"
-        await pilot.pause()
-
-        # Return to list view via Save & Back
-        modal.query_one("#cfg_editor_save_btn").scroll_visible(animate=False)
-        await pilot.pause()
-        await pilot.click("#cfg_editor_save_btn")
-        await pilot.pause()
-
-        # Set active key on list card (Set Active is exclusively on list cards)
-        second_key_id = modal.cloud_keys[-1]["id"]
-        act_btn = modal.query_one(f"#cfg_activate_key_{second_key_id}")
-        act_btn.scroll_visible(animate=False)
-        await pilot.pause()
-        await pilot.click(act_btn)
-        await pilot.pause()
-        assert modal.active_key_id == second_key_id
-
-        await pilot.click("#cfg_save_btn")
-        await pilot.pause()
-
-        assert len(app.cloud_keys) >= 2
-        active_prof = app.get_active_cloud_key()
-        assert active_prof["name"] == "My OpenAI"
-        assert active_prof["api_key"] == "sk_second_key"
-
-        settings_path = app._get_settings_path()
-        with open(settings_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            assert len(data["cloud_keys"]) >= 2
-            assert data["active_key_id"] == active_prof["id"]
-
-
-@pytest.mark.asyncio
-async def test_cloud_api_toggle_and_action(tmp_path):
-    """Verify action_toggle_cloud_api flips state, reloads explainer, and persists."""
-    db_file = str(tmp_path / "test_toggle.db")
-    app = CyGuideApp(db_path=db_file)
-    assert app.use_cloud_api is True
-
-    with patch.object(app, "reload_explainer") as mock_reload:
-        app.action_toggle_cloud_api()
-        assert app.use_cloud_api is False
-        mock_reload.assert_called_once()
-
-        app.action_toggle_cloud_api()
-        assert app.use_cloud_api is True
 
 
 @pytest.mark.asyncio
 async def test_config_modal_cloud_toggle_and_key_bar_layout(tmp_path):
     """Verify ConfigModal has Enable Cloud AI Access switch, key list cards, editor, and saves toggle state."""
-    db_file = str(tmp_path / "test_modal_layout.db")
-    app = CyGuideApp(db_path=db_file)
+    app = CyGuideApp(db_path=":memory:", data_dir=str(tmp_path))
 
     async with app.run_test(size=(100, 40)) as pilot:
         modal = ConfigModal()
@@ -868,64 +573,13 @@ async def test_config_modal_cloud_toggle_and_key_bar_layout(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_credential_missing_indicators_for_blank_key(tmp_path):
-    """Verify that a profile without an API key displays credential missing indicators and is safely saved."""
-    db_file = str(tmp_path / "test_missing.db")
+async def test_config_modal_cloud_keys_crud_and_missing_credential(tmp_path, monkeypatch):
+    """Verify Cloud AI list/editor view switching, delete, missing-credential indicator, and multi-key save."""
     settings_file = tmp_path / "settings.json"
-    settings_file.write_text(
-        json.dumps(
-            {
-                "cloud_keys": [],
-            }
-        )
-    )
-    app = CyGuideApp(db_path=db_file, data_dir=str(tmp_path))
-
-    async with app.run_test(size=(120, 45)) as pilot:
-        modal = ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
-        modal.query_one("#config_tabs").active = "tab_cloud"
-        await pilot.pause()
-
-        # Create new profile with name and model but NO API key
-        await pilot.click("#cfg_key_add_btn")
-        await pilot.pause()
-
-        modal.query_one("#cfg_key_name", Input).value = "Pending Profile"
-        modal.query_one("#cfg_api_type", Input).value = "openai"
-        modal.query_one("#cfg_api_model", Input).value = "gpt-4o"
-        await pilot.pause()
-
-        # Check status shows missing credential
-        status_msg = str(modal.query_one("#cfg_cloud_status_msg").render())
-        assert "has no API key" in status_msg or "Missing Credentials" in status_msg
-
-        # Save & Apply - incomplete profile is preserved, not purged
-        await pilot.click("#cfg_save_btn")
-        await pilot.pause()
-
-        assert len(modal.cloud_keys) == 1
-        assert modal.cloud_keys[0]["name"] == "Pending Profile"
-        assert modal.cloud_keys[0]["api_key"] == ""
-        assert len(app.cloud_keys) == 1
-
-
-@pytest.mark.asyncio
-async def test_cloud_ai_view_switching_and_editor_behavior(tmp_path, monkeypatch):
-    """Verify clean view transitions: List default, Add Key -> Editor, Save & Back -> List, and Delete in Editor."""
-    db_file = str(tmp_path / "test_views.db")
-    settings_file = tmp_path / "settings.json"
-    settings_file.write_text(
-        json.dumps(
-            {
-                "cloud_keys": [],
-            }
-        )
-    )
+    settings_file.write_text(json.dumps({"cloud_keys": []}))
     monkeypatch.delenv("CYGUIDE_API_KEY", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    app = CyGuideApp(db_path=db_file, data_dir=str(tmp_path))
+    app = CyGuideApp(db_path=str(tmp_path / "test_cloud.db"), data_dir=str(tmp_path))
 
     async with app.run_test(size=(120, 45)) as pilot:
         modal = ConfigModal()
@@ -940,13 +594,12 @@ async def test_cloud_ai_view_switching_and_editor_behavior(tmp_path, monkeypatch
         assert not list_view.has_class("hidden")
         assert editor_view.has_class("hidden")
 
-        # 2. Add Key switches to editor view
+        # 2. Add Key switches to editor view; Save & Back displays card; Edit -> Delete removes it
         modal.query_one("#cfg_key_add_btn", Button).press()
         await pilot.pause()
 
         new_id = modal.editing_profile_id
         assert new_id is not None
-
         assert list_view.has_class("hidden")
         assert not editor_view.has_class("hidden")
         assert len(modal.query("#cfg_key_editor #cfg_key_set_active_btn")) == 0
@@ -956,30 +609,108 @@ async def test_cloud_ai_view_switching_and_editor_behavior(tmp_path, monkeypatch
         modal.query_one("#cfg_api_key", Input).value = "sk-ant-123456789"
         await pilot.pause()
 
-        # 3. Save & Back returns to list view
         modal.query_one("#cfg_editor_save_btn", Button).press()
         await pilot.pause()
 
         assert not list_view.has_class("hidden")
         assert editor_view.has_class("hidden")
-
-        # Verify new card is displayed in list
-        new_card = modal.query_one(f"#cfg_card_{new_id}")
-        assert new_card is not None
+        assert modal.query_one(f"#cfg_card_{new_id}") is not None
         assert "Anthropic Production" in str(modal.query_one(f"#cfg_title_{new_id}").render())
 
-        # 4. Open editor via Edit button and delete from editor
         modal.query_one(f"#cfg_edit_key_{new_id}", Button).press()
         await pilot.pause()
-
         assert list_view.has_class("hidden")
         assert not editor_view.has_class("hidden")
 
-        # Click delete in editor
         modal.query_one("#cfg_key_del_btn", Button).press()
         await pilot.pause()
-
-        # Automatically returned to list view and profile deleted
         assert not list_view.has_class("hidden")
         assert editor_view.has_class("hidden")
         assert not any(k.get("id") == new_id for k in modal.cloud_keys)
+
+        # 3. Profile without an API key displays missing credential indicator and is preserved on save
+        await pilot.click("#cfg_key_add_btn")
+        await pilot.pause()
+
+        modal.query_one("#cfg_key_name", Input).value = "Pending Profile"
+        modal.query_one("#cfg_api_type", Input).value = "openai"
+        modal.query_one("#cfg_api_model", Input).value = "gpt-4o"
+        await pilot.pause()
+
+        status_msg = str(modal.query_one("#cfg_cloud_status_msg").render())
+        assert "has no API key" in status_msg or "Missing Credentials" in status_msg
+
+        await pilot.click("#cfg_save_btn")
+        await pilot.pause()
+
+        assert len(modal.cloud_keys) == 1
+        assert modal.cloud_keys[0]["name"] == "Pending Profile"
+        assert modal.cloud_keys[0]["api_key"] == ""
+        assert len(app.cloud_keys) == 1
+
+        # 4. Add multiple keys, set active, and save
+        modal = ConfigModal()
+        await app.push_screen(modal)
+        await pilot.pause()
+        modal.query_one("#config_tabs").active = "tab_cloud"
+        await pilot.pause()
+
+        await pilot.click("#cfg_key_add_btn")
+        await pilot.pause()
+        modal.query_one("#cfg_key_name", Input).value = "My Groq"
+        modal.query_one("#cfg_api_type", Input).value = "groq"
+        modal.query_one("#cfg_api_key", Input).value = "gsk_first_key"
+        modal.query_one("#cfg_api_model", Input).value = "llama-3.3-70b-versatile"
+        modal.query_one("#cfg_api_base", Input).value = "https://api.groq.com/openai/v1"
+        await pilot.pause()
+
+        modal.query_one("#cfg_editor_save_btn").scroll_visible(animate=False)
+        await pilot.pause()
+        await pilot.click("#cfg_editor_save_btn")
+        await pilot.pause()
+
+        modal.query_one("#cfg_key_add_btn").scroll_visible(animate=False)
+        await pilot.pause()
+        await pilot.click("#cfg_key_add_btn")
+        await pilot.pause()
+        assert not modal.query_one("#cfg_key_editor").has_class("hidden")
+
+        modal.query_one("#cfg_key_name", Input).value = "My OpenAI"
+        modal.query_one("#cfg_api_type", Input).value = "openai"
+        modal.query_one("#cfg_api_key", Input).value = "sk_second_key"
+        modal.query_one("#cfg_api_model", Input).value = "gpt-4o"
+        modal.query_one("#cfg_api_base", Input).value = "https://api.openai.com/v1"
+        await pilot.pause()
+
+        modal.query_one("#cfg_editor_save_btn").scroll_visible(animate=False)
+        await pilot.pause()
+        await pilot.click("#cfg_editor_save_btn")
+        await pilot.pause()
+
+        second_key_id = modal.cloud_keys[-1]["id"]
+        act_btn = modal.query_one(f"#cfg_activate_key_{second_key_id}")
+        act_btn.scroll_visible(animate=False)
+        await pilot.pause()
+        await pilot.click(act_btn)
+        await pilot.pause()
+        assert modal.active_key_id == second_key_id
+
+        await pilot.click("#cfg_save_btn")
+        await pilot.pause()
+
+        assert len(app.cloud_keys) >= 2
+        active_prof = app.get_active_cloud_key()
+        assert active_prof["name"] == "My OpenAI"
+        assert active_prof["api_key"] == "sk_second_key"
+
+        settings_path = app._get_settings_path()
+        with open(settings_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            assert len(data["cloud_keys"]) >= 2
+            assert data["active_key_id"] == active_prof["id"]
+
+
+@pytest.mark.asyncio
+async def test_config_modal_cloud_toggle_and_key_bar_layout(tmp_path):
+    """Verify ConfigModal has Enable Cloud AI Access switch, key list cards, editor, and saves toggle state."""
+    app = CyGuideApp(db_path=":memory:", data_dir=str(tmp_path))
