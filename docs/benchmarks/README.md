@@ -10,8 +10,8 @@ From the checkout, run `uv sync --extra dev` then `.venv/bin/python scripts/gene
 
 | Specification | Value |
 | :--- | :--- |
-| **Report Date** | `2026-12-28 01:14:13 UTC` |
-| **Git Commit** | `d722cab` |
+| **Report Date** | `2027-01-01 10:08:35 UTC` |
+| **Git Commit** | `f0e3517` |
 | **Platform / OS** | `Linux` (`Linux-7.3.6-17-omarchy-x86_64-with-glibc2.44`) |
 | **CPU Architecture** | `x86_64` |
 | **Python Version** | `3.12.12` |
@@ -21,10 +21,10 @@ From the checkout, run `uv sync --extra dev` then `.venv/bin/python scripts/gene
 
 | Measurement | Result | Target | Fails CI | Status |
 | --- | --- | --- | --- | --- |
-| CyGuide app import | 789.06 ms | ≤ 850 | > 1,200 | PASS |
-| Terminal stream (500k) | 94,930.10 lines/s | ≥ 70,000 | < 50,000 | PASS |
-| Ether GraphStore (10k) | 2,430.83 entities/s | ≥ 1,600 | < 1,200 | PASS |
-| EntityBrowser rebuild (10k) | 83.76 ms | ≤ 100 | > 160 | PASS |
+| CyGuide app import | 792.06 ms | ≤ 850 | > 1,200 | PASS |
+| Terminal stream (500k) | 102,252.51 lines/s | ≥ 70,000 | < 50,000 | PASS |
+| Ether GraphStore (10k) | 2,591.98 entities/s | ≥ 1,600 | < 1,200 | PASS |
+| EntityBrowser rebuild (10k) | 46.60 ms | ≤ 100 | > 160 | PASS |
 
 ## 3. Startup & Import Breakdown
 
@@ -32,18 +32,18 @@ Subsystem import latencies measured in isolated fresh Python processes:
 
 | Module / Layer | Import Latency | Description |
 | :--- | :--- | :--- |
-| `pydantic` | **88.2 ms** | Dependency / Subsystem |
-| `rich` | **44.8 ms** | Dependency / Subsystem |
-| `textual` | **176.3 ms** | Dependency / Subsystem |
-| `aiosqlite` | **94.1 ms** | Dependency / Subsystem |
-| `httpx` | **189.0 ms** | Dependency / Subsystem |
-| `dnspython` | **135.0 ms** | Dependency / Subsystem |
-| `cyguide.paths` | **38.4 ms** | Dependency / Subsystem |
-| `ether.schemas.network` | **427.7 ms** | Dependency / Subsystem |
-| `ether.graph.store` | **433.9 ms** | Dependency / Subsystem |
-| `cyguide.ui.widgets.power` | **724.0 ms** | Dependency / Subsystem |
-| `cyguide.app (FULL APP)` | **789.1 ms** | Full Application Entrypoint |
-| `cyg --version` (CLI Check) | **575.2 ms** | Fast CLI parser path |
+| `pydantic` | **95.0 ms** | Dependency / Subsystem |
+| `rich` | **40.2 ms** | Dependency / Subsystem |
+| `textual` | **172.4 ms** | Dependency / Subsystem |
+| `aiosqlite` | **107.3 ms** | Dependency / Subsystem |
+| `httpx` | **185.3 ms** | Dependency / Subsystem |
+| `dnspython` | **135.7 ms** | Dependency / Subsystem |
+| `cyguide.paths` | **38.3 ms** | Dependency / Subsystem |
+| `ether.schemas.network` | **417.1 ms** | Dependency / Subsystem |
+| `ether.graph.store` | **473.5 ms** | Dependency / Subsystem |
+| `cyguide.ui.widgets.power` | **703.0 ms** | Dependency / Subsystem |
+| `cyguide.app (FULL APP)` | **792.1 ms** | Full Application Entrypoint |
+| `cyg --version` (CLI Check) | **604.2 ms** | Fast CLI parser path |
 
 ## 4. Terminal stream ingestion
 
@@ -51,10 +51,10 @@ Simulates rapid subprocess output stream chunks flushed to `TerminalStreamPane` 
 
 | Stream Lines | Elapsed Time | Throughput | Peak Memory | Ring Buffer Size | Buffer policy |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **50,000** | 0.51 s | **98,529 lines/s** | 8.50 MB | 5000 lines | 5,000-line cap |
-| **100,000** | 1.04 s | **96,450 lines/s** | 16.84 MB | 5000 lines | 5,000-line cap |
-| **250,000** | 2.74 s | **91,137 lines/s** | 42.05 MB | 5000 lines | 5,000-line cap |
-| **500,000** | 5.27 s | **94,930 lines/s** | 84.07 MB | 5000 lines | 5,000-line cap |
+| **50,000** | 0.49 s | **101,017 lines/s** | 8.50 MB | 5000 lines | 5,000-line cap |
+| **100,000** | 0.99 s | **101,129 lines/s** | 16.84 MB | 5000 lines | 5,000-line cap |
+| **250,000** | 2.47 s | **101,102 lines/s** | 42.04 MB | 5000 lines | 5,000-line cap |
+| **500,000** | 4.89 s | **102,253 lines/s** | 84.07 MB | 5000 lines | 5,000-line cap |
 
 > [!TIP]
 > The cap applies to retained lines. Peak traced allocation includes temporary data and can grow with input size.
@@ -65,21 +65,21 @@ Evaluates atomic batch ingestion, query performance, and database serialization:
 
 | Entity Count | Batch Ingest (100) | Ingest Rate | Query Nodes | Query Edges | Export DB | Import DB | SQLite Size |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1,000** | 0.36 s | **2,751/s** | 18.5 ms | 3.2 ms | 147.3 ms | **118.1 ms** | 4.21 MB |
-| **5,000** | 2.02 s | **2,477/s** | 72.1 ms | 10.0 ms | 762.5 ms | **612.0 ms** | 22.32 MB |
-| **10,000** | 4.11 s | **2,431/s** | 130.4 ms | 19.8 ms | 1465.5 ms | **1393.0 ms** | 44.54 MB |
+| **1,000** | 0.30 s | **3,286/s** | 14.9 ms | 2.7 ms | 139.8 ms | **108.2 ms** | 4.22 MB |
+| **5,000** | 1.83 s | **2,729/s** | 69.4 ms | 9.9 ms | 727.1 ms | **588.2 ms** | 22.32 MB |
+| **10,000** | 3.86 s | **2,592/s** | 131.1 ms | 19.6 ms | 1406.5 ms | **1301.3 ms** | 44.52 MB |
 
 ### Single Transaction vs. Atomic Micro-Batching (250 findings)
-- **Individual `upsert_finding` calls**: 0.52 s (484 findings/s) — Contention & per-row transaction commits.
-- **Batch `upsert_findings_batch`**: 0.053 s (4,724 findings/s) — **9.8x Faster**.
+- **Individual `upsert_finding` calls**: 0.49 s (512 findings/s) — Contention & per-row transaction commits.
+- **Batch `upsert_findings_batch`**: 0.055 s (4,581 findings/s) — **8.9x Faster**.
 
 ## 6. Ether model creation and synthetic regex matching
 
 | Operation | Count | Elapsed Time | Throughput |
 | :--- | :--- | :--- | :--- |
-| `NetworkHost.create` | 50,000 | 0.91 s | **55,166 models/s** |
-| `WebEndpoint.create` | 50,000 | 1.64 s | **30,543 models/s** |
-| Pre-compiled Regex Line Parsing | 50,000 | 0.021 s | **2,371,394 lines/s** |
+| `NetworkHost.create` | 50,000 | 0.82 s | **61,343 models/s** |
+| `WebEndpoint.create` | 50,000 | 1.71 s | **29,304 models/s** |
+| Pre-compiled Regex Line Parsing | 50,000 | 0.020 s | **2,493,303 lines/s** |
 
 ## 7. EntityBrowser DOM Virtualization & Search
 
@@ -87,10 +87,10 @@ Tests category capping (`MAX_DISPLAY_PER_CATEGORY=200`) and live search performa
 
 | Graph Entities | Initial Tree Render | Filter Query (`10.0.1`) | Fast-Path (Identical Data) | Root branches after filter |
 | :--- | :--- | :--- | :--- | :--- |
-| **1,000** | 16.1 ms | 8.6 ms | 0.01 ms | 1 |
-| **5,000** | 29.2 ms | 47.2 ms | 0.01 ms | 1 |
-| **10,000** | 83.8 ms | 78.4 ms | 0.01 ms | 1 |
-| **25,000** | 166.2 ms | 194.8 ms | 0.01 ms | 1 |
+| **1,000** | 16.4 ms | 8.0 ms | 0.01 ms | 1 |
+| **5,000** | 30.1 ms | 38.5 ms | 0.01 ms | 1 |
+| **10,000** | 46.6 ms | 74.4 ms | 0.01 ms | 1 |
+| **25,000** | 99.5 ms | 262.3 ms | 0.01 ms | 1 |
 
 ## 8. Branch Execution Matrix (53 operations)
 
@@ -98,59 +98,59 @@ Systematic microsecond-level timing and throughput across the measured client op
 
 | # | Category | Operation | Branch / Condition | Latency | Throughput |
 | :---: | :--- | :--- | :--- | :---: | :---: |
-| `01` | **CLI: Root** | `Version Flag` | --version (exit) | **7.22 ms** | 138 ops/s |
-| `02` | **CLI: Workspace** | `workspace list` | Text format (Rich Table) | **15.75 ms** | 63 ops/s |
-| `03` | **CLI: Workspace** | `workspace list` | JSON format (--json) | **13.16 ms** | 76 ops/s |
-| `04` | **CLI: Workspace** | `workspace create` | Text format | **66.84 ms** | 15 ops/s |
-| `05` | **CLI: Workspace** | `workspace create` | JSON format (--json) | **11.66 ms** | 86 ops/s |
-| `06` | **CLI: Session** | `session list` | Text format (Rich Table) | **15.50 ms** | 65 ops/s |
-| `07` | **CLI: Session** | `session list` | JSON format (--json) | **11.76 ms** | 85 ops/s |
-| `08` | **CLI: Session** | `session export` | SQLite .db export | **23.17 ms** | 43 ops/s |
-| `09` | **CLI: Session** | `session export` | Markdown report (-r) | **14.59 ms** | 69 ops/s |
-| `10` | **CLI: Session** | `session import` | Import into workspace | **17.48 ms** | 57 ops/s |
-| `11` | **CLI: Tool** | `tool list` | Text format (Rich Table) | **283.64 ms** | 4 ops/s |
-| `12` | **CLI: Tool** | `tool list` | JSON format (--json) | **170.33 ms** | 6 ops/s |
-| `13` | **CLI: Tool** | `tool info nmap` | JSON metadata inspection | **36.93 ms** | 27 ops/s |
-| `14` | **CLI: Doctor** | `doctor --json` | Full system &amp; tool diagnostics | **229.84 ms** | 4 ops/s |
-| `15` | **CLI: Lab** | `lab list` | JSON format (--json) | **8.16 ms** | 122 ops/s |
-| `16` | **Engine: Registry** | `load_tools` | All 36 Tool Manifests | **0.522 ms** | 1,916 ops/s |
-| `17` | **Engine: Gateway** | `is_blocked_destination` | Valid Domain / IP | **0.013 ms** | 77,756 ops/s |
-| `18` | **Engine: Gateway** | `is_blocked_destination` | Blocked Link-Local IPv4 (169.254.x.x) | **0.000 ms** | 3,199,990 ops/s |
-| `19` | **Engine: Gateway** | `is_blocked_destination` | Blocked Hex Encoded IP (0xa9fea9fe) | **0.000 ms** | 2,178,198 ops/s |
-| `20` | **Engine: Gateway** | `is_blocked_destination` | Blocked Decimal IP (2852039166) | **0.001 ms** | 1,973,091 ops/s |
-| `21` | **Engine: Gateway** | `is_blocked_destination` | Blocked Cloud Metadata DNS | **0.000 ms** | 2,256,786 ops/s |
-| `22` | **Engine: Gateway** | `interpolate_variables` | Parameter &amp; Variable Interpolation | **0.001 ms** | 789,927 ops/s |
-| `23` | **Engine: Gateway** | `sanitize_subprocess_env` | Scrubbing Sensitive Secrets | **0.029 ms** | 33,923 ops/s |
-| `24` | **Engine: Store** | `store.initialize()` | SQLite Schema &amp; WAL Migration | **5.75 ms** | 174 ops/s |
-| `25` | **Engine: Store** | `upsert_finding (single)` | Individual Auto-Commit (100 nodes) | **2.03 ms** | 493 ops/s |
-| `26` | **Engine: Store** | `upsert_findings_batch` | Atomic Batch Ingestion (1,000 nodes) | **0.330 ms** | 3,026 ops/s |
-| `27` | **Engine: Store** | `upsert_findings_batch` | Idempotent Merge (Existing Node) | **5.09 ms** | 197 ops/s |
-| `28` | **Engine: Store** | `get_all_nodes` | Fetch 1100 nodes (50 iters) | **14.93 ms** | 67 ops/s |
-| `29` | **Engine: Store** | `get_all_edges` | Fetch 0 edges (50 iters) | **0.152 ms** | 6,560 ops/s |
-| `30` | **Engine: Store** | `append_event` | Append-Only Event Log (100 rows) | **0.492 ms** | 2,031 ops/s |
-| `31` | **Engine: Store** | `get_event_log` | Retrieve 1202 events | **44.73 ms** | 22 ops/s |
-| `32` | **Engine: Store** | `Forensic Lock` | Dispatch Rejection on CLOSED session | **0.946 ms** | 1,057 ops/s |
-| `33` | **Engine: Store** | `export_session` | Zero-Copy ATTACH DATABASE Export | **145.92 ms** | 7 ops/s |
-| `34` | **Engine: Store** | `import_session` | Zero-Copy ATTACH DATABASE Import | **101.64 ms** | 10 ops/s |
-| `35` | **Discovery** | `list_tools` | Registered tool summaries | **4.00 ms** | 250 ops/s |
-| `36` | **Discovery** | `learning_tools` | Learning catalog | **0.004 ms** | 271,815 ops/s |
-| `37` | **Discovery** | `learning_tools` | Filter catalog by name | **0.345 ms** | 2,898 ops/s |
-| `38` | **Modeling: Canon** | `canonicalize_host` | Host Lowercase &amp; Localhost Normalization | **0.000 ms** | 4,835,323 ops/s |
-| `39` | **Modeling: Canon** | `canonicalize_url` | URL Lowercase, Port Strip &amp; Query Sort | **0.005 ms** | 194,675 ops/s |
-| `40` | **Modeling: PIK** | `generate_node_id` | Sorted PIK Dict -&gt; SHA-256 Node ID | **0.001 ms** | 1,308,710 ops/s |
-| `41` | **Modeling: Pydantic** | `NetworkHost.create` | Host Schema Validation | **0.013 ms** | 76,243 ops/s |
-| `42` | **Modeling: Pydantic** | `NetworkService.create` | Service Schema Validation | **0.014 ms** | 71,100 ops/s |
-| `43` | **Modeling: Pydantic** | `WebEndpoint.create` | Web Endpoint Schema Validation | **0.020 ms** | 48,991 ops/s |
-| `44` | **Modeling: Pydantic** | `VulnerabilityFound.create` | Vulnerability Schema Validation | **0.013 ms** | 75,072 ops/s |
-| `45` | **UI: Stream** | `TerminalStreamPane.write` | 50,000 Lines (Ring Buffer max=5k) | **0.007 ms** | 139,812 ops/s |
-| `46` | **UI: EntityBrowser** | `refresh_entities (cold)` | Build DOM tree from 2000 entities | **15.81 ms** | 63 ops/s |
-| `47` | **UI: EntityBrowser** | `refresh_entities (search)` | Filtered search query across tree | **15.68 ms** | 64 ops/s |
-| `48` | **UI: EntityBrowser** | `refresh_entities (fast)` | Fast-Path Cached Identical Hash | **0.005 ms** | 189,645 ops/s |
-| `49` | **AI: Context** | `resolve_entity_variables` | Resolve $TARGET, $IP, $PORT from PIK | **4.26 ms** | 235 ops/s |
-| `50` | **AI: Security** | `Neutralize Tag Breakout` | Escape &lt;/untrusted_scan_output&gt; Injection | **0.001 ms** | 1,773,977 ops/s |
-| `51` | **AI: Explainer** | `stream_explanation` | Mock LLM Token Stream Generation | **0.033 ms** | 30,133 ops/s |
-| `52` | **Reporting** | `render_markdown` | Executive Markdown Report (50 nodes) | **0.466 ms** | 2,146 ops/s |
-| `53` | **Reporting** | `extract_structured_findings_summary` | Aggregate findings by schema type (50 nodes) | **0.185 ms** | 5,395 ops/s |
+| `01` | **CLI: Root** | `Version Flag` | --version (exit) | **7.43 ms** | 135 ops/s |
+| `02` | **CLI: Workspace** | `workspace list` | Text format (Rich Table) | **15.56 ms** | 64 ops/s |
+| `03` | **CLI: Workspace** | `workspace list` | JSON format (--json) | **11.31 ms** | 88 ops/s |
+| `04` | **CLI: Workspace** | `workspace create` | Text format | **13.70 ms** | 73 ops/s |
+| `05` | **CLI: Workspace** | `workspace create` | JSON format (--json) | **12.08 ms** | 83 ops/s |
+| `06` | **CLI: Session** | `session list` | Text format (Rich Table) | **17.18 ms** | 58 ops/s |
+| `07` | **CLI: Session** | `session list` | JSON format (--json) | **11.18 ms** | 89 ops/s |
+| `08` | **CLI: Session** | `session export` | SQLite .db export | **23.53 ms** | 42 ops/s |
+| `09` | **CLI: Session** | `session export` | Markdown report (-r) | **16.69 ms** | 60 ops/s |
+| `10` | **CLI: Session** | `session import` | Import into workspace | **16.79 ms** | 60 ops/s |
+| `11` | **CLI: Tool** | `tool list` | Text format (Rich Table) | **339.86 ms** | 3 ops/s |
+| `12` | **CLI: Tool** | `tool list` | JSON format (--json) | **182.12 ms** | 5 ops/s |
+| `13` | **CLI: Tool** | `tool info nmap` | JSON metadata inspection | **36.30 ms** | 28 ops/s |
+| `14` | **CLI: Doctor** | `doctor --json` | Full system &amp; tool diagnostics | **228.42 ms** | 4 ops/s |
+| `15` | **CLI: Lab** | `lab list` | JSON format (--json) | **8.73 ms** | 115 ops/s |
+| `16` | **Engine: Registry** | `load_tools` | All 36 Tool Manifests | **0.505 ms** | 1,981 ops/s |
+| `17` | **Engine: Gateway** | `is_blocked_destination` | Valid Domain / IP | **0.013 ms** | 79,054 ops/s |
+| `18` | **Engine: Gateway** | `is_blocked_destination` | Blocked Link-Local IPv4 (169.254.x.x) | **0.000 ms** | 3,713,524 ops/s |
+| `19` | **Engine: Gateway** | `is_blocked_destination` | Blocked Hex Encoded IP (0xa9fea9fe) | **0.000 ms** | 3,021,988 ops/s |
+| `20` | **Engine: Gateway** | `is_blocked_destination` | Blocked Decimal IP (2852039166) | **0.001 ms** | 1,536,762 ops/s |
+| `21` | **Engine: Gateway** | `is_blocked_destination` | Blocked Cloud Metadata DNS | **0.001 ms** | 1,650,075 ops/s |
+| `22` | **Engine: Gateway** | `interpolate_variables` | Parameter &amp; Variable Interpolation | **0.001 ms** | 798,772 ops/s |
+| `23` | **Engine: Gateway** | `sanitize_subprocess_env` | Scrubbing Sensitive Secrets | **0.029 ms** | 34,819 ops/s |
+| `24` | **Engine: Store** | `store.initialize()` | SQLite Schema &amp; WAL Migration | **7.38 ms** | 135 ops/s |
+| `25` | **Engine: Store** | `upsert_finding (single)` | Individual Auto-Commit (100 nodes) | **1.91 ms** | 523 ops/s |
+| `26` | **Engine: Store** | `upsert_findings_batch` | Atomic Batch Ingestion (1,000 nodes) | **0.312 ms** | 3,201 ops/s |
+| `27` | **Engine: Store** | `upsert_findings_batch` | Idempotent Merge (Existing Node) | **5.32 ms** | 188 ops/s |
+| `28` | **Engine: Store** | `get_all_nodes` | Fetch 1100 nodes (50 iters) | **18.95 ms** | 53 ops/s |
+| `29` | **Engine: Store** | `get_all_edges` | Fetch 0 edges (50 iters) | **0.228 ms** | 4,384 ops/s |
+| `30` | **Engine: Store** | `append_event` | Append-Only Event Log (100 rows) | **0.841 ms** | 1,190 ops/s |
+| `31` | **Engine: Store** | `get_event_log` | Retrieve 1202 events | **15.32 ms** | 65 ops/s |
+| `32` | **Engine: Store** | `Forensic Lock` | Dispatch Rejection on CLOSED session | **1.67 ms** | 600 ops/s |
+| `33` | **Engine: Store** | `export_session` | Zero-Copy ATTACH DATABASE Export | **195.56 ms** | 5 ops/s |
+| `34` | **Engine: Store** | `import_session` | Zero-Copy ATTACH DATABASE Import | **143.70 ms** | 7 ops/s |
+| `35` | **Discovery** | `list_tools` | Registered tool summaries | **5.50 ms** | 182 ops/s |
+| `36` | **Discovery** | `learning_tools` | Learning catalog | **0.004 ms** | 231,117 ops/s |
+| `37` | **Discovery** | `learning_tools` | Filter catalog by name | **0.386 ms** | 2,594 ops/s |
+| `38` | **Modeling: Canon** | `canonicalize_host` | Host Lowercase &amp; Localhost Normalization | **0.000 ms** | 3,837,911 ops/s |
+| `39` | **Modeling: Canon** | `canonicalize_url` | URL Lowercase, Port Strip &amp; Query Sort | **0.006 ms** | 178,288 ops/s |
+| `40` | **Modeling: PIK** | `generate_node_id` | Sorted PIK Dict -&gt; SHA-256 Node ID | **0.001 ms** | 1,335,152 ops/s |
+| `41` | **Modeling: Pydantic** | `NetworkHost.create` | Host Schema Validation | **0.013 ms** | 74,211 ops/s |
+| `42` | **Modeling: Pydantic** | `NetworkService.create` | Service Schema Validation | **0.017 ms** | 58,171 ops/s |
+| `43` | **Modeling: Pydantic** | `WebEndpoint.create` | Web Endpoint Schema Validation | **0.020 ms** | 48,811 ops/s |
+| `44` | **Modeling: Pydantic** | `VulnerabilityFound.create` | Vulnerability Schema Validation | **0.015 ms** | 66,505 ops/s |
+| `45` | **UI: Stream** | `TerminalStreamPane.write` | 50,000 Lines (Ring Buffer max=5k) | **0.007 ms** | 141,995 ops/s |
+| `46` | **UI: EntityBrowser** | `refresh_entities (cold)` | Build DOM tree from 2000 entities | **17.49 ms** | 57 ops/s |
+| `47` | **UI: EntityBrowser** | `refresh_entities (search)` | Filtered search query across tree | **16.93 ms** | 59 ops/s |
+| `48` | **UI: EntityBrowser** | `refresh_entities (fast)` | Fast-Path Cached Identical Hash | **0.005 ms** | 188,076 ops/s |
+| `49` | **AI: Context** | `resolve_entity_variables` | Resolve $TARGET, $IP, $PORT from PIK | **4.35 ms** | 230 ops/s |
+| `50` | **AI: Security** | `Neutralize Tag Breakout` | Escape &lt;/untrusted_scan_output&gt; Injection | **0.001 ms** | 1,217,691 ops/s |
+| `51` | **AI: Explainer** | `stream_explanation` | Mock LLM Token Stream Generation | **0.031 ms** | 32,732 ops/s |
+| `52` | **Reporting** | `render_markdown` | Executive Markdown Report (50 nodes) | **0.774 ms** | 1,292 ops/s |
+| `53` | **Reporting** | `extract_structured_findings_summary` | Aggregate findings by schema type (50 nodes) | **0.265 ms** | 3,775 ops/s |
 
 
 ---
