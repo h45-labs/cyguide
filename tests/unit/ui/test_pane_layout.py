@@ -100,33 +100,30 @@ def test_resolve_two_pane_layout_80_and_growth():
 
 
 @pytest.mark.asyncio
-async def test_learning_80x24_hides_tutor_keeps_center_40():
-    """At 80x24, Tutor auto-hides first so central lesson/output stays >= 40 columns."""
+async def test_learning_reopen_resize_actions_and_width_budget():
+    """Verify 80x24 reopen exclusivity, width-budget clamping, and 120x32/132x42 expansion."""
     app = PaneLayoutTestApp()
-    async with app.run_test(size=(80, 24)) as pilot:
-        await pilot.pause()
+    async with app.run_test(size=(120, 32)) as pilot:
         screen = app.screen
         config_pane = screen.query_one("#lesson_config_pane")
         center_pane = screen.query_one("#lesson_execution_pane")
         copilot_pane = screen.query_one("#learning_copilot_pane")
         copilot_resizer = screen.query_one("#learning_copilot_resizer")
 
+        # Expanding Tutor with both panes open at 120x32 preserves >= 40 center width
+        await pilot.press("ctrl+alt+[", "ctrl+alt+[")
+        assert center_pane.region.width >= 40
+        assert copilot_pane.region.width == 52
+        await pilot.resize_terminal(132, 42)
+        assert config_pane.region.width == 32
+
+        # Resize to 80x24: Tutor auto-hides, Config stays visible, center >= 40
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
         assert not config_pane.has_class("collapsed")
         assert copilot_pane.has_class("hidden_sidebar")
         assert copilot_resizer.has_class("hidden")
         assert center_pane.region.width >= 40
-
-
-@pytest.mark.asyncio
-async def test_learning_reopen_optional_panes_at_most_one_at_80x24():
-    """Keyboard reopening Tutor/Config at 80x24 keeps at most one optional pane and center >= 40."""
-    app = PaneLayoutTestApp()
-    async with app.run_test(size=(80, 24)) as pilot:
-        await pilot.pause()
-        screen = app.screen
-        config_pane = screen.query_one("#lesson_config_pane")
-        center_pane = screen.query_one("#lesson_execution_pane")
-        copilot_pane = screen.query_one("#learning_copilot_pane")
 
         # Reopen Tutor via Ctrl+Alt+B -> Tutor opens, Config auto-hides
         await pilot.press("ctrl+alt+b")
@@ -147,6 +144,24 @@ async def test_learning_reopen_optional_panes_at_most_one_at_80x24():
         await pilot.pause()
         assert not copilot_pane.has_class("hidden_sidebar")
         assert config_pane.has_class("collapsed")
+        assert center_pane.region.width >= 40
+
+        # Switch to Config and try expanding config sidebar repeatedly at 80x24
+        await pilot.press("ctrl+b")
+        await pilot.pause()
+        for _ in range(5):
+            await pilot.press("ctrl+]")
+            await pilot.pause()
+        assert int(config_pane.styles.width.value) <= 39
+        assert center_pane.region.width >= 40
+
+        # Switch to Tutor and try expanding copilot repeatedly at 80x24
+        await pilot.press("ctrl+alt+b")
+        await pilot.pause()
+        for _ in range(5):
+            await pilot.press("ctrl+alt+[")
+            await pilot.pause()
+        assert int(copilot_pane.styles.width.value) <= 39
         assert center_pane.region.width >= 40
 
 
@@ -189,34 +204,6 @@ async def test_learning_narrow_hides_both_and_restores_on_growth():
         assert not copilot_pane.has_class("hidden_sidebar")
 
 
-@pytest.mark.asyncio
-async def test_learning_resize_actions_honor_width_budget():
-    """Keyboard sidebar/copilot expand actions respect the width budget so center stays >= 40."""
-    app = PaneLayoutTestApp()
-    async with app.run_test(size=(80, 24)) as pilot:
-        await pilot.pause()
-        screen = app.screen
-        config_pane = screen.query_one("#lesson_config_pane")
-        center_pane = screen.query_one("#lesson_execution_pane")
-        copilot_pane = screen.query_one("#learning_copilot_pane")
-
-        # Try expanding config sidebar repeatedly at 80x24
-        for _ in range(5):
-            await pilot.press("ctrl+]")
-            await pilot.pause()
-        assert int(config_pane.styles.width.value) <= 39
-        assert center_pane.region.width >= 40
-
-        # Switch to Tutor and try expanding copilot repeatedly at 80x24
-        await pilot.press("ctrl+alt+b")
-        await pilot.pause()
-        for _ in range(5):
-            await pilot.press("ctrl+alt+[")
-            await pilot.pause()
-        assert int(copilot_pane.styles.width.value) <= 39
-        assert center_pane.region.width >= 40
-
-
 def test_shortcut_hints_are_clear():
     """Verify shortcut hints for Sidebar/Config and Copilot/Tutor are documented."""
     assert "Ctrl+B" in DEFAULT_TUTOR_WELCOME_MARKDOWN
@@ -229,15 +216,3 @@ def test_shortcut_hints_are_clear():
     assert "toggle_sidebar" in binding_actions
     assert "toggle_copilot" in binding_actions
     assert "focus_tutor" in binding_actions
-
-
-@pytest.mark.asyncio
-async def test_expanding_tutor_with_both_panes_open_preserves_lesson_width():
-    app = PaneLayoutTestApp()
-    async with app.run_test(size=(120, 32)) as pilot:
-        screen = app.screen
-        await pilot.press("ctrl+alt+[", "ctrl+alt+[")
-        assert screen.query_one("#lesson_execution_pane").region.width >= 40
-        assert screen.query_one("#learning_copilot_pane").region.width == 52
-        await pilot.resize_terminal(132, 42)
-        assert screen.query_one("#lesson_config_pane").region.width == 32

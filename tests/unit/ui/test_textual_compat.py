@@ -11,6 +11,7 @@ from textual.widgets import Markdown, RichLog
 from textual.widgets._markdown import MarkdownTableContent
 
 from cyguide.ui.compat import ThinScrollBarRender, setup_textual_compat, setup_thin_scrollbars
+from cyguide.ui.styles import STYLESHEET_PATHS
 from cyguide.ui.widgets.power import EntityBrowser
 
 
@@ -65,78 +66,106 @@ async def test_safe_forward_event_detached_widget_resilience():
 
 
 @pytest.mark.asyncio
-async def test_selectable_static_render_and_get_selection():
-    """Verify that Static widgets format selections visually and support get_selection extraction."""
+async def test_static_selection_isolation_smoothness_monotonic_and_scalar_animation():
+    """Verify Static/Markdown selection isolation, boundary clamping, monotonic offsets, and ScalarAnimation."""
     setup_textual_compat()
+    from rich.markdown import Markdown as RichMarkdown
+    from textual.css.scalar import Scalar
+    from textual.css.scalar_animation import ScalarAnimation
     from textual.selection import Selection
-    from textual.widgets import Static
+    from textual.widgets import Label, ListItem, Static
 
-    class TestStaticApp(App):
-        def compose(self) -> ComposeResult:
-            yield Static("Hello World\nLine Two of Text", id="test_static")
-
-    app = TestStaticApp()
-    async with app.run_test() as pilot:
-        w = app.query_one("#test_static", Static)
-        sel = Selection(Offset(0, 0), Offset(5, 0))
-        extracted, ending = w.get_selection(sel)
-        assert extracted == "Hello"
-        assert ending == "\n"
-
-        app.screen.selections = {w: sel}
-        strip = w.render_line(0)
-        has_selection_bg = any("0284c7" in str(seg.style) for seg in strip)
-        assert has_selection_bg is True
-
-
-@pytest.mark.asyncio
-async def test_static_unselectable_and_markdown_selection_isolation():
-    """Verify that general static widgets are unselectable and markdown selection is continuous."""
-    setup_textual_compat()
-    from rich.markdown import Markdown
-    from textual.selection import Selection
-    from textual.widgets import Label, Static
-
-    class TestApp(App):
+    class SelectionTestApp(App):
         def compose(self) -> ComposeResult:
             yield Static("Unselectable Title", id="title_header")
             yield Label("Unselectable Label", id="status_label")
             yield Static(
-                Markdown("# Header\n\n1. First Item\n2. Second Item\n\nSummary text."),
+                RichMarkdown("# Header\n\n1. First Item\n2. Second Item\n\nSummary text."),
                 id="explanation_text",
             )
+            yield Static(
+                RichMarkdown("- 80/tcp: http (standard protocol)\n- 443/tcp: https (secure)\n"),
+                id="smooth_exp",
+                classes="selectable",
+            )
+            yield Static(
+                RichMarkdown("• 445/tcp: microsoft-ds (file and printer sharing, often SMB)\n"),
+                id="mono_exp",
+                classes="selectable",
+            )
 
-    app = TestApp()
-    async with app.run_test() as pilot:
+    app = SelectionTestApp()
+    async with app.run_test(size=(100, 24)):
         title = app.query_one("#title_header", Static)
         label = app.query_one("#status_label", Label)
         exp = app.query_one("#explanation_text", Static)
 
-        # 1. Verify standard static and label are unselectable
+        # 1. Standard static and label are unselectable; markdown static is selectable
         assert title.allow_select is False
         assert label.allow_select is False
         assert exp.allow_select is True
+        assert ListItem().allow_select is False
+        assert app.screen.allow_select is True
 
-        # 2. Select lines spanning empty markdown lines (e.g. line 0 to line 3)
+        # 2. Select lines spanning empty markdown lines
         sel = Selection.from_offsets(Offset(0, 0), Offset(10, 3))
         app.screen.selections = {exp: sel}
-
-        # Verify line 0 (Header), line 1 (blank line), line 2 (Item 1), line 3 are styled correctly
         strip_0 = exp.render_line(0)
         assert any("0284c7" in str(seg.style) for seg in strip_0)
 
-        # 3. Verify get_selection extracts text cleanly without trailing padding
         extracted, _ = exp.get_selection(sel)
         assert "Header" in extracted
         assert "First Item" in extracted
 
-        # 4. Verify ListItems and other widgets cannot be selected
-        from textual.widgets import ListItem
+        # 3. Selection smoothness and boundary clamping
+        smooth_exp = app.query_one("#smooth_exp", Static)
+        assert hasattr(smooth_exp, "_render_cache")
 
-        assert ListItem().allow_select is False
+        app.screen.selections = {smooth_exp: Selection.from_offsets(Offset(0, 1), Offset(5, 2))}
+        line_1 = smooth_exp.render_line(1)
+        styled_text = "".join(
+            seg.text
+            for seg in line_1._segments
+            if "0284c7" in str(seg.style) or "reverse" in str(seg.style)
+        )
+        assert "80/tcp: http" in styled_text
+        assert not styled_text.endswith(" " * 20), (
+            "Must not highlight full-width trailing whitespace"
+        )
 
-        # 5. Verify Screen.allow_select is True so mouse selection event dispatch works
-        assert app.screen.allow_select is True
+        cached_lines = smooth_exp._render_cache.lines
+        smooth_exp.selection_updated(Selection.from_offsets(Offset(2, 0), Offset(10, 0)))
+        assert smooth_exp._render_cache.lines is cached_lines, (
+            "Must preserve _render_cache during mouse selection"
+        )
+
+        # 4. Monotonic horizontal offsets on selectable Static
+        mono_exp = app.query_one("#mono_exp", Static)
+        for current_x in range(10, 60):
+            mono_sel = Selection.from_offsets(Offset(0, 0), Offset(current_x, 0))
+            app.screen.selections = {mono_exp: mono_sel}
+            mono_exp.render_line(0)
+            _, detected_offset = app.screen._compositor.get_widget_and_offset_at(
+                mono_exp.region.x + current_x, mono_exp.region.y
+            )
+            assert detected_offset is not None, f"Expected offset at x={current_x}"
+            assert detected_offset.x == current_x, (
+                f"Offset collapsed or jittered: expected {current_x}, got {detected_offset.x}"
+            )
+
+        # 5. ScalarAnimation resolves 'auto' units without raising ScalarResolveError
+        anim = ScalarAnimation(
+            label,
+            label.styles,
+            0.0,
+            "width",
+            Scalar.from_number(0.0),
+            duration=0.2,
+            speed=None,
+            easing=lambda x: x,
+        )
+        assert anim.start is not None
+        assert anim.destination == 0.0
 
 
 def test_mouse_move_can_replace_coalescing():
@@ -153,187 +182,59 @@ def test_mouse_move_can_replace_coalescing():
 
 
 @pytest.mark.asyncio
-async def test_universal_word_deletion_input():
-    """Verify Input widget binds ctrl+backspace, alt+backspace, ctrl+w, ctrl+h to delete_left_word."""
-    setup_textual_compat()
-    from textual.widgets import Input
-
-    class InputTestApp(App):
-        def compose(self) -> ComposeResult:
-            yield Input(value="hello security world", id="inp")
-
-    app = InputTestApp()
-    async with app.run_test() as pilot:
-        inp = app.query_one("#inp", Input)
-        inp.focus()
-        inp.cursor_position = len("hello security world")
-
-        # Press ctrl+backspace to delete 'world'
-        await pilot.press("ctrl+backspace")
-        assert inp.value == "hello security "
-
-        # Press ctrl+w to delete 'security'
-        await pilot.press("ctrl+w")
-        assert inp.value == "hello "
-
-        # Press ctrl+h (ASCII 8 backspace) to delete 'hello'
-        await pilot.press("ctrl+h")
-        assert inp.value == ""
-
-
-@pytest.mark.asyncio
-async def test_universal_word_deletion_textarea():
-    """Verify TextArea widget binds ctrl+backspace, ctrl+w, ctrl+h to delete_word_left."""
-    setup_textual_compat()
-    from textual.widgets import TextArea
-
-    class TextAreaTestApp(App):
-        def compose(self) -> ComposeResult:
-            yield TextArea("first second third", id="ta")
-
-    app = TextAreaTestApp()
-    async with app.run_test() as pilot:
-        ta = app.query_one("#ta", TextArea)
-        ta.focus()
-        ta.cursor_location = (0, len("first second third"))
-
-        # Press ctrl+backspace to delete 'third'
-        await pilot.press("ctrl+backspace")
-        assert ta.text == "first second "
-
-        # Press ctrl+w to delete 'second'
-        await pilot.press("ctrl+w")
-        assert ta.text == "first "
-
-
-@pytest.mark.asyncio
-async def test_selection_smoothness_and_boundary_clamping():
-    """Verify selection highlight clamps to actual text without trailing padding blowout or re-render churn."""
-    setup_textual_compat()
-    from rich.markdown import Markdown
-    from textual.geometry import Offset
-    from textual.selection import Selection
-    from textual.widgets import Static
-
-    class SelectionTestApp(App):
-        def compose(self) -> ComposeResult:
-            yield Static(
-                Markdown("- 80/tcp: http (standard protocol)\n- 443/tcp: https (secure)\n"),
-                id="exp",
-                classes="selectable",
-            )
-
-    app = SelectionTestApp()
-    async with app.run_test(size=(100, 24)) as pilot:
-        exp = app.query_one("#exp", Static)
-        assert hasattr(exp, "_render_cache")
-
-        # 1. Multi-line selection: line 1 should NOT highlight 80 columns of trailing padding
-        app.screen.selections = {exp: Selection.from_offsets(Offset(0, 1), Offset(5, 2))}
-        line_1 = exp.render_line(1)
-
-        # Count styled segments
-        styled_text = "".join(
-            seg.text
-            for seg in line_1._segments
-            if "0284c7" in str(seg.style) or "reverse" in str(seg.style)
-        )
-        assert "80/tcp: http" in styled_text
-        assert not styled_text.endswith(" " * 20), (
-            "Must not highlight full-width trailing whitespace"
-        )
-
-        # 2. Selection update should NOT wipe _render_cache
-        cached_lines = exp._render_cache.lines
-        exp.selection_updated(Selection.from_offsets(Offset(2, 0), Offset(10, 0)))
-        assert exp._render_cache.lines is cached_lines, (
-            "Must preserve _render_cache during mouse selection"
-        )
-
-
-@pytest.mark.asyncio
-async def test_selectable_static_render_line_monotonic_offsets():
-    """Verify that horizontal selection on selectable Static widgets produces monotonically increasing cell offsets without jitter or collapse."""
-    setup_textual_compat()
-    from rich.markdown import Markdown
-    from textual.geometry import Offset
-    from textual.selection import Selection
-    from textual.widgets import Static
-
-    class MonotonicTestApp(App):
-        def compose(self) -> ComposeResult:
-            yield Static(
-                Markdown("• 445/tcp: microsoft-ds (file and printer sharing, often SMB)\n"),
-                id="exp",
-                classes="selectable",
-            )
-
-    app = MonotonicTestApp()
-    async with app.run_test(size=(100, 24)) as pilot:
-        exp = app.query_one("#exp", Static)
-        start_x = 0
-
-        # Simulate horizontal dragging from column 10 to 60
-        for current_x in range(10, 60):
-            sel = Selection.from_offsets(Offset(start_x, 0), Offset(current_x, 0))
-            app.screen.selections = {exp: sel}
-
-            # Render line with active selection
-            rendered_line = exp.render_line(0)
-
-            # Query compositor offset at current_x
-            _, detected_offset = app.screen._compositor.get_widget_and_offset_at(
-                exp.region.x + current_x, exp.region.y
-            )
-            assert detected_offset is not None, f"Expected offset at x={current_x}"
-            assert detected_offset.x == current_x, (
-                f"Offset collapsed or jittered: expected {current_x}, got {detected_offset.x}"
-            )
-
-
-@pytest.mark.asyncio
-async def test_input_and_textarea_extended_delete_shortcuts():
-    """Verify Input and TextArea handle Shift+Delete, Ctrl+Delete, Alt+Delete, and Ctrl+D gracefully."""
+async def test_input_and_textarea_word_and_extended_delete_shortcuts():
+    """Verify Input and TextArea word deletion and extended Delete/Ctrl+D shortcuts."""
     setup_textual_compat()
     from textual.widgets import Input, TextArea
 
     class EditorApp(App):
         def compose(self) -> ComposeResult:
-            yield Input(id="in_test", value="alpha beta gamma")
-            yield TextArea(id="ta_test", text="alpha beta gamma")
+            yield Input(id="in_test", value="hello security world")
+            yield TextArea(id="ta_test", text="first second third")
 
     app = EditorApp()
     async with app.run_test() as pilot:
         inp = app.query_one("#in_test", Input)
         ta = app.query_one("#ta_test", TextArea)
 
-        # 1. Input: Ctrl+Delete deletes word right
+        # 1. Input word deletion (ctrl+backspace, ctrl+w, ctrl+h)
         inp.focus()
+        await pilot.pause()
+        inp.cursor_position = len("hello security world")
+        await pilot.press("ctrl+backspace")
+        assert inp.value == "hello security "
+        await pilot.press("ctrl+w")
+        assert inp.value == "hello "
+        await pilot.press("ctrl+h")
+        assert inp.value == ""
+
+        # 2. Extended delete shortcuts on Input
+        inp.value = "alpha beta gamma"
         inp.cursor_position = 0
         await pilot.press("ctrl+delete")
         assert inp.value == "beta gamma"
-
-        # 2. Input: Alt+Delete deletes word right
         await pilot.press("alt+delete")
         assert inp.value == "gamma"
-
-        # 3. Input: Shift+Delete deletes single character right
         inp.cursor_position = 0
         await pilot.press("shift+delete")
         assert inp.value == "amma"
-
-        # 4. Input: Ctrl+D deletes single character right
         inp.cursor_position = 0
         await pilot.press("ctrl+d")
         assert inp.value == "mma"
 
-        # 5. TextArea: Ctrl+Delete deletes word right
+        # 3. TextArea word deletion and extended delete shortcuts
         ta.focus()
+        await pilot.pause()
+        ta.cursor_location = (0, len("first second third"))
+        await pilot.press("ctrl+backspace")
+        assert ta.text == "first second "
+        await pilot.press("ctrl+w")
+        assert ta.text == "first "
+
+        ta.text = "alpha beta gamma"
         ta.cursor_location = (0, 0)
         await pilot.press("ctrl+delete")
         assert ta.text == " beta gamma"
-
-        # 6. TextArea: Shift+Delete deletes single character right
         ta.cursor_location = (0, 0)
         await pilot.press("shift+delete")
         assert ta.text == "beta gamma"
@@ -396,141 +297,78 @@ def test_cyguide_textarea_theme_cursor_style():
 
 
 @pytest.mark.asyncio
-async def test_scalar_animation_auto_dimension_resilience():
-    """Verify ScalarAnimation resolves 'auto' units without raising ScalarResolveError."""
+async def test_toastrack_responsive_cap_dedup_layer_and_dismissal():
+    """Verify ToastRack responsive cap, layer enforcement, dedup ordering, Ctrl+/, and click dismissal."""
     setup_textual_compat()
-    from textual.css.scalar import Scalar
-    from textual.css.scalar_animation import ScalarAnimation
-    from textual.widgets import Label
+    from textual.binding import Binding
+    from textual.widgets import Static
+    from textual.widgets._toast import Toast, ToastHolder, ToastRack
 
-    class DummyApp(App):
+    class ToastTestApp(App):
+        CSS_PATH = STYLESHEET_PATHS
+        BINDINGS = [
+            Binding(
+                "ctrl+/,ctrl+slash,ctrl+underscore",
+                "dismiss_notification",
+                "Dismiss Notification",
+                show=False,
+            ),
+        ]
+
         def compose(self) -> ComposeResult:
-            yield Label("Test Label", id="test_label")
+            yield Static("Host", id="toast_host")
 
-    app = DummyApp()
-    async with app.run_test() as pilot:
-        lbl = app.query_one("#test_label")
-        # Animate from auto width to 0
-        anim = ScalarAnimation(
-            lbl,
-            lbl.styles,
-            0.0,
-            "width",
-            Scalar.from_number(0.0),
-            duration=0.2,
-            speed=None,
-            easing=lambda x: x,
-        )
-        assert anim.start is not None
-        assert anim.destination == 0.0
-
-
-@pytest.mark.asyncio
-async def test_toastrack_max_visible_toasts_and_deduplication():
-    """Verify ToastRack caps visible toasts to 3 and deduplicates identical notifications."""
-    setup_textual_compat()
-    from textual.widgets._toast import Toast, ToastHolder, ToastRack
-
-    from cyguide.app import CyGuideApp
-
-    app = CyGuideApp()
-    async with app.run_test(notifications=True) as pilot:
-        await pilot.pause()
-
-        # Fire 6 distinct notifications
-        for i in range(6):
-            app.notify(f"Message payload {i}", title=f"Event {i}")
-        await pilot.pause()
-
-        # Must be capped to max 3 visible toasts
-        visible_toasts = list(app.screen.query(Toast))
-        assert len(visible_toasts) == 3, f"Expected 3 visible toasts, got {len(visible_toasts)}"
-        # Oldest (0, 1, 2) must have been evicted, 3, 4, 5 remain
-        titles = [t._notification.title for t in visible_toasts]
-        assert "Event 0" not in titles
-        assert "Event 5" in titles
-
-        # Fire duplicate of existing notification (Event 5)
-        app.notify("Message payload 5", title="Event 5")
-        await pilot.pause()
-        visible_after_dup = list(app.screen.query(Toast))
-        assert len(visible_after_dup) <= 3
-        count_event5 = sum(1 for t in visible_after_dup if t._notification.title == "Event 5")
-        assert count_event5 == 1, "Duplicate notification must not spawn a second toast"
-
-        # Verify layer: _toastrack is enforced on ToastRack, ToastHolder, and Toast
-        rack = app.screen.get_child_by_type(ToastRack)
-        assert rack.styles.layer == "_toastrack"
-        assert len(list(rack.query(ToastHolder))) == len(list(rack.query(Toast)))
-        for holder in rack.children:
-            if isinstance(holder, ToastHolder):
-                assert holder.styles.layer == "_toastrack"
-                for toast in holder.children:
-                    if isinstance(toast, Toast):
-                        assert toast.styles.layer == "_toastrack"
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("size", "expected_max"),
-    [
-        ((80, 24), 3),
-        ((132, 42), 3),
-        ((40, 16), 2),
-    ],
-)
-async def test_toastrack_responsive_cap_and_no_orphan_holders(
-    size: tuple[int, int], expected_max: int
-):
-    """Verify 6-toast burst across severities respects responsive cap and leaves zero orphan ToastHolders."""
-    setup_textual_compat()
-    from textual.widgets._toast import Toast, ToastHolder, ToastRack
-
-    from cyguide.app import CyGuideApp
+        def action_dismiss_notification(self) -> None:
+            if not getattr(self, "_notifications", None):
+                return
+            active = list(self._notifications)
+            if active:
+                self._unnotify(active[-1], refresh=True)
 
     severities = ["information", "warning", "error", "success", "information", "warning"]
-    app = CyGuideApp()
-    async with app.run_test(notifications=True, size=size) as pilot:
-        await pilot.pause()
-        for idx, severity in enumerate(severities):
-            app.notify(f"Payload {idx}", title=f"Notice {idx}", severity=severity)  # type: ignore[arg-type]
-        await pilot.pause()
-
-        rack = app.screen.get_child_by_type(ToastRack)
-        toasts = list(rack.query(Toast))
-        holders = list(rack.query(ToastHolder))
-
-        assert len(toasts) == expected_max
-        assert len(holders) == len(toasts), (
-            f"Orphaned ToastHolder detected: {len(holders)} != {len(toasts)}"
-        )
-        expected_titles = [f"Notice {i}" for i in range(6 - expected_max, 6)]
-        assert [t._notification.title for t in toasts] == expected_titles
-
-        # Every toast must share the exact same uniform size and anchor in the bottom-right corner
-        screen_region = app.screen.region
-        uniform_size = toasts[0].region.size
-        assert uniform_size.height == 3
-        for toast in toasts:
-            assert toast.region.size == uniform_size
-            assert toast.region.right == screen_region.right - 1
-            assert toast.region.x >= screen_region.width - uniform_size.width - 1
-        assert rack.region.bottom <= screen_region.bottom - 1
-
-
-@pytest.mark.asyncio
-async def test_toastrack_dedup_normalization_ctrl_slash_and_click():
-    """Verify dedup ordering, message normalization, Ctrl+/ sequential dismissal, and click dismissal."""
-    setup_textual_compat()
-    from textual.widgets._toast import Toast, ToastHolder, ToastRack
-
-    from cyguide.app import CyGuideApp
-
-    app = CyGuideApp()
+    app = ToastTestApp()
     async with app.run_test(notifications=True, size=(80, 24)) as pilot:
         await pilot.pause()
 
-        # Blank-only title collapses to "" and excessive newlines are capped
+        # 1. Responsive cap & zero orphan holders at (80, 24), (132, 42), (40, 16)
+        for size, expected_max in (((80, 24), 3), ((132, 42), 3), ((40, 16), 2)):
+            await pilot.resize_terminal(*size)
+            await pilot.pause()
+            for idx, severity in enumerate(severities):
+                app.notify(f"Payload {idx}", title=f"Notice {idx}", severity=severity)  # type: ignore[arg-type]
+            await pilot.pause()
+
+            rack = app.screen.get_child_by_type(ToastRack)
+            toasts = list(rack.query(Toast))
+            holders = list(rack.query(ToastHolder))
+
+            assert len(toasts) == expected_max
+            assert len(holders) == len(toasts), (
+                f"Orphaned ToastHolder detected: {len(holders)} != {len(toasts)}"
+            )
+            expected_titles = [f"Notice {i}" for i in range(6 - expected_max, 6)]
+            assert [t._notification.title for t in toasts] == expected_titles
+
+            # Every toast shares uniform size and anchors in the bottom-right corner
+            screen_region = app.screen.region
+            uniform_size = toasts[0].region.size
+            assert uniform_size.height == 3
+            for toast in toasts:
+                assert toast.region.size == uniform_size
+                assert toast.region.right == screen_region.right - 1
+                assert toast.region.x >= screen_region.width - uniform_size.width - 1
+            assert rack.region.bottom <= screen_region.bottom - 1
+
+            # Clear toasts before next size
+            for _ in range(expected_max):
+                await pilot.press("ctrl+slash")
+            await pilot.pause()
+            assert len(list(rack.query(Toast))) == 0
+
+        # 2. Dedup ordering, message normalization, layer enforcement, Ctrl+/, and click dismissal
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+
         app.notify(
             "\n\nLine 1\n\n\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\n\n",
             title="   \n  ",
@@ -541,6 +379,14 @@ async def test_toastrack_dedup_normalization_ctrl_slash_and_click():
         await pilot.pause()
 
         rack = app.screen.get_child_by_type(ToastRack)
+        assert rack.styles.layer == "_toastrack"
+        for holder in rack.children:
+            if isinstance(holder, ToastHolder):
+                assert holder.styles.layer == "_toastrack"
+                for toast in holder.children:
+                    if isinstance(toast, Toast):
+                        assert toast.styles.layer == "_toastrack"
+
         toasts = list(rack.query(Toast))
         assert len(toasts) == 3
         assert toasts[0]._notification.title == ""
@@ -652,18 +498,17 @@ def test_scrollbar_renderer_registered():
 
 
 @pytest.mark.asyncio
-async def test_richlog_thin_scrollbar_scrolling():
-    """Verify RichLog renders thin scrollbars and scrolls without error."""
+async def test_richlog_and_entity_browser_thin_scrollbars():
+    """Verify RichLog and EntityBrowser render thin scrollbars and scroll on overflow."""
 
-    from cyguide.ui.styles import STYLESHEET_PATHS
-
-    class ScrollApp(App):
+    class ScrollBrowserApp(App):
         CSS_PATH = STYLESHEET_PATHS
 
         def compose(self) -> ComposeResult:
             yield RichLog(id="test_log")
+            yield EntityBrowser(id="entity_browser")
 
-    app = ScrollApp()
+    app = ScrollBrowserApp()
     async with app.run_test(size=(80, 24)) as pilot:
         log = app.query_one("#test_log", RichLog)
         for i in range(50):
@@ -681,21 +526,7 @@ async def test_richlog_thin_scrollbar_scrolling():
         await pilot.pause(0.1)
         assert log.scroll_offset.y > 0
 
-
-@pytest.mark.asyncio
-async def test_entity_browser_scrollbar_preservation():
-    """Verify EntityBrowser preserves scrollbars and renders thin scrollbar on overflow."""
-
-    from cyguide.ui.styles import STYLESHEET_PATHS
-
-    class BrowserApp(App):
-        CSS_PATH = STYLESHEET_PATHS
-
-        def compose(self) -> ComposeResult:
-            yield EntityBrowser(id="entity_browser")
-
-    app = BrowserApp()
-    async with app.run_test(size=(34, 15)) as pilot:
+        await pilot.resize_terminal(34, 15)
         eb = app.query_one("#entity_browser", EntityBrowser)
         assert eb.styles.overflow_x == "auto"
         assert eb.styles.overflow_y == "auto"

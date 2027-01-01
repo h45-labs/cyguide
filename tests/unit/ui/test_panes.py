@@ -55,9 +55,10 @@ class _PaneHostApp(App[None]):
             )
 
 
-async def test_pane_header_preserves_classes_and_queries():
+async def test_pane_host_header_rows_status_and_empty_state():
     app = _PaneHostApp()
     async with app.run_test(size=(60, 20)):
+        # 1. PaneHeader preserves classes and queries
         header = app.query_one("#test_header", PaneHeader)
         assert header.has_class("pane_header")
         title = header.query_one("#test_header_title", Label)
@@ -73,10 +74,7 @@ async def test_pane_header_preserves_classes_and_queries():
         assert "ARCHIVED SESSIONS" in str(title.render())
         assert "History: 0" in str(badge.render())
 
-
-async def test_dashboard_row_hides_empty_meta_and_protects_meta():
-    app = _PaneHostApp()
-    async with app.run_test(size=(60, 20)):
+        # 2. DashboardRow hides empty meta and protects meta
         row_no_meta = app.query_one("#row_no_meta", DashboardRow)
         assert row_no_meta.has_class("dashboard_row")
         assert "Plain Workspace" in str(row_no_meta.query_one(Static).render())
@@ -92,10 +90,7 @@ async def test_dashboard_row_hides_empty_meta_and_protects_meta():
         assert not meta.display
         assert "ShortName" in str(row_with_meta.query_one(Static).render())
 
-
-async def test_pane_status_and_empty_state_render_meaningful_feedback():
-    app = _PaneHostApp()
-    async with app.run_test(size=(60, 20)):
+        # 3. PaneStatusItem and PaneEmptyState render meaningful feedback
         status_row = app.query_one("#row_status", PaneStatusItem)
         assert status_row.disabled is True
         assert "Ctrl+S" in str(status_row.query_one(Static).render())
@@ -120,19 +115,13 @@ class _PrimitivesHostApp(App[None]):
             hint="Ctrl+U clear",
             id="test_search_well",
         )
-        yield Vertical(id="test_surface_pane", classes="surface-pane")
-
-
-class _SearchWellNoHintApp(App[None]):
-    CSS_PATH = STYLESHEET_PATHS
-
-    def compose(self) -> ComposeResult:
         yield SearchWell(
             label="FIND",
             placeholder="No hint",
             input_id="test_search_input_no_hint",
             id="test_search_well_no_hint",
         )
+        yield Vertical(id="test_surface_pane", classes="surface-pane")
 
 
 async def test_screen_header_sidebar_brand_and_search_well_primitives():
@@ -164,9 +153,7 @@ async def test_screen_header_sidebar_brand_and_search_well_primitives():
         assert hint.has_class("search-well-hint")
         assert "Ctrl+U clear" in str(hint.render())
 
-    no_hint_app = _SearchWellNoHintApp()
-    async with no_hint_app.run_test(size=(60, 20)):
-        no_hint_well = no_hint_app.query_one("#test_search_well_no_hint", SearchWell)
+        no_hint_well = app.query_one("#test_search_well_no_hint", SearchWell)
         assert no_hint_well.query_one("#test_search_input_no_hint", Input)
         assert not no_hint_well.query("#search_hint")
 
@@ -199,7 +186,7 @@ async def test_home_unboxed_metrics_and_action_priority(tmp_path, monkeypatch):
     )
     monkeypatch.setattr("cyguide.app.load_registry", lambda tools_dir: registry)
 
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    app = CyGuideApp(data_dir=tmp_path, db_path=":memory:", chooser_enabled=True)
     async with app.run_test(size=(132, 42)) as pilot:
         home = app.screen
         # No redundant metric grid; one unboxed line in header at wide sizes.
@@ -251,10 +238,12 @@ async def test_home_unboxed_metrics_and_action_priority(tmp_path, monkeypatch):
 
 
 async def test_practice_panes_long_names_empty_states_and_keyboard(tmp_path):
+    from textual.geometry import Region
+
     from cyguide.app import CyGuideApp
 
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
-    async with app.run_test(size=(120, 36)) as pilot:
+    app = CyGuideApp(data_dir=tmp_path, db_path=":memory:", chooser_enabled=True)
+    async with app.run_test(size=(80, 24)) as pilot:
         await pilot.press("p")
         await pilot.pause()
 
@@ -262,6 +251,32 @@ async def test_practice_panes_long_names_empty_states_and_keyboard(tmp_path):
         ws_list = dash.query_one("#workspace_list", ListView)
         sess_list = dash.query_one("#session_list", ListView)
         act_list = dash.query_one("#activity_list", ListView)
+
+        # Empty state wraps without clipping at 80x24 and 132x42.
+        card = dash.query_one("#session_details_content .session_empty_card", PaneEmptyState)
+        empty_title = card.query_one(".session_empty_title", Label)
+        empty_hint = card.query_one(".session_empty_hint", Label)
+        assert empty_title.region.width > 0
+        assert empty_hint.region.width > 0
+        assert empty_title.virtual_size.width <= empty_title.region.width
+        assert empty_hint.virtual_size.width <= empty_hint.region.width
+        assert empty_title.region.height >= 2
+        assert empty_hint.region.height >= 2
+
+        placeholder = dash.query_one("#empty_sess_placeholder", PaneStatusItem)
+        placeholder_static = placeholder.query_one(Static)
+        assert placeholder_static.region.width > 0
+        assert placeholder_static.virtual_size.width <= placeholder_static.region.width
+        assert placeholder.region.height >= 2
+
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
+        assert empty_title.virtual_size.width <= empty_title.region.width
+        assert empty_hint.virtual_size.width <= empty_hint.region.width
+        assert empty_hint.region.height >= 2
+
+        await pilot.resize_terminal(120, 36)
+        await pilot.pause()
 
         # Shared PaneHeader preserved with IDs and classes.
         sessions_title = dash.query_one("#sessions_pane_title", Label)
@@ -311,7 +326,6 @@ async def test_practice_panes_long_names_empty_states_and_keyboard(tmp_path):
         assert dash.query_one("#view_audit_btn", Button).has_class("action-secondary")
 
         await pilot.resize_terminal(80, 24)
-        from textual.geometry import Region
 
         assert date_meta.region.right <= sess_row.region.right
         audit = dash.query_one("#view_audit_btn", Button)
@@ -327,10 +341,13 @@ async def test_practice_panes_long_names_empty_states_and_keyboard(tmp_path):
             assert str(button.label) in button.render_lines(bounds)[1].text
 
 
-async def test_practice_pane_bounds_and_visible_content_on_resize(tmp_path):
+async def test_practice_pane_bounds_and_live_activity(tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
     from cyguide.app import CyGuideApp
 
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    app = CyGuideApp(data_dir=tmp_path, db_path=":memory:", chooser_enabled=True)
     async with app.run_test(size=(80, 24)) as pilot:
         await pilot.press("p")
         dash = app.screen
@@ -380,21 +397,13 @@ async def test_practice_pane_bounds_and_visible_content_on_resize(tmp_path):
             else:
                 assert any("JOBS" in line and "CLOSED" in line for line in lines)
 
-
-async def test_practice_live_activity_uses_selected_workspace(tmp_path):
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
-
-    from cyguide.app import CyGuideApp
-
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
-    async with app.run_test(size=(132, 42)) as pilot:
-        await pilot.press("p")
-        dash = app.screen
+        # Live activity uses selected workspace
+        await pilot.resize_terminal(132, 42)
+        await pilot.pause()
         workspace = dash.selected_ws_id
         session = await app.workspaces.create_session(workspace, "Local notes")
         await dash.refresh_session_list()
-        await pilot.press("right")
+        await dash.show_session_details(session)
         assert dash.selected_session_id == session
         stats = AsyncMock(wraps=app.workspaces.get_stats)
         app.workspaces.get_stats = stats
@@ -413,7 +422,7 @@ async def test_practice_live_activity_uses_selected_workspace(tmp_path):
 async def test_practice_discovered_entities_layout_and_incremental_refresh(tmp_path, monkeypatch):
     from cyguide.app import CyGuideApp
 
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    app = CyGuideApp(data_dir=tmp_path, db_path=":memory:", chooser_enabled=True)
     async with app.run_test(size=(118, 35)) as pilot:
         await pilot.press("p")
         dash = app.screen
@@ -471,10 +480,12 @@ async def test_practice_discovered_entities_layout_and_incremental_refresh(tmp_p
         assert "4" in str(dash.query(".entity_stat_badge").first(Static).render())
 
 
-async def test_practice_sidebar_drag_and_divider_joins(tmp_path):
+async def test_practice_sidebar_drag_divider_joins_and_minimum_size_recovery(tmp_path):
     from cyguide.app import CyGuideApp
+    from cyguide.ui.screens.dashboard import DashboardScreen
+    from cyguide.ui.screens.home import HomeScreen
 
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
+    app = CyGuideApp(data_dir=tmp_path, db_path=":memory:", chooser_enabled=True)
     async with app.run_test(size=(132, 42)) as pilot:
         await pilot.press("p")
         screen = app.screen
@@ -518,65 +529,8 @@ async def test_practice_sidebar_drag_and_divider_joins(tmp_path):
         await pilot.press("ctrl+b")
         assert sidebar.display and handle.region.x == start + 6
 
-
-async def test_practice_dashboard_applies_responsive_width_before_first_async_render(
-    tmp_path, monkeypatch
-):
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.dashboard import DashboardScreen
-
-    observed_before_async: list[tuple[int, frozenset[str]]] = []
-    orig_refresh = DashboardScreen.refresh_workspaces
-
-    async def spy_refresh(self):
-        sb = self.query_one("#workspace_sidebar")
-        mgr = self.query_one("#workspace_manager")
-        observed_before_async.append((int(sb.styles.width.value), frozenset(mgr.classes)))
-        return await orig_refresh(self)
-
-    monkeypatch.setattr(DashboardScreen, "refresh_workspaces", spy_refresh)
-
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
-    async with app.run_test(size=(90, 35)) as pilot:
-        await pilot.press("p")
-        await pilot.pause()
-        dash = app.screen
-        assert isinstance(dash, DashboardScreen)
-        assert observed_before_async[0][0] == 19
-        assert {"compact", "narrow", "compact_metrics"}.issubset(observed_before_async[0][1])
-        assert dash.query_one("#workspace_sidebar").region.width == 19
-
-        # Resizing while away updates layout immediately on resume before async refresh.
-        await pilot.press("escape")
-        await pilot.resize_terminal(132, 42)
-        await pilot.press("p")
-        await pilot.pause()
-        assert observed_before_async[-1][0] == 33
-        assert not ({"compact", "narrow", "compact_metrics"} & observed_before_async[-1][1])
-        assert dash.query_one("#workspace_sidebar").region.width == 33
-
-    pref_app = CyGuideApp(data_dir=tmp_path / "pref", chooser_enabled=True)
-    pref_app.preferences.update({"practice_sidebar_width": 27})
-    pref_app.settings = pref_app.preferences.all()
-    observed_before_async.clear()
-    async with pref_app.run_test(size=(100, 35)) as pilot:
-        await pilot.press("p")
-        await pilot.pause()
-        assert observed_before_async[0][0] == 27
-        assert pref_app.screen.query_one("#workspace_sidebar").region.width == 27
-
-
-@pytest.mark.asyncio
-async def test_practice_dashboard_minimum_size_and_recovery(tmp_path):
-    from textual.widgets import Label
-
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.dashboard import DashboardScreen
-    from cyguide.ui.screens.home import HomeScreen
-
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
-    async with app.run_test(size=(40, 16)) as pilot:
-        await pilot.press("p")
+        # Minimum size (40x16) and recovery
+        await pilot.resize_terminal(40, 16)
         await pilot.pause()
         dash = app.screen
         assert isinstance(dash, DashboardScreen)
@@ -619,38 +573,48 @@ async def test_practice_dashboard_minimum_size_and_recovery(tmp_path):
             assert dash.focused is not None
 
 
-@pytest.mark.asyncio
-async def test_practice_empty_state_wraps_without_clipping(tmp_path):
-    from textual.widgets import Label, Static
-
+async def test_practice_dashboard_applies_responsive_width_before_first_async_render(
+    tmp_path, monkeypatch
+):
     from cyguide.app import CyGuideApp
     from cyguide.ui.screens.dashboard import DashboardScreen
 
-    app = CyGuideApp(data_dir=tmp_path, chooser_enabled=True)
-    async with app.run_test(size=(80, 24)) as pilot:
+    observed_before_async: list[tuple[int, frozenset[str]]] = []
+    orig_refresh = DashboardScreen.refresh_workspaces
+
+    async def spy_refresh(self):
+        sb = self.query_one("#workspace_sidebar")
+        mgr = self.query_one("#workspace_manager")
+        observed_before_async.append((int(sb.styles.width.value), frozenset(mgr.classes)))
+        return await orig_refresh(self)
+
+    monkeypatch.setattr(DashboardScreen, "refresh_workspaces", spy_refresh)
+
+    app = CyGuideApp(data_dir=tmp_path, db_path=":memory:", chooser_enabled=True)
+    async with app.run_test(size=(90, 35)) as pilot:
         await pilot.press("p")
         await pilot.pause()
         dash = app.screen
         assert isinstance(dash, DashboardScreen)
+        assert observed_before_async[0][0] == 19
+        assert {"compact", "narrow", "compact_metrics"}.issubset(observed_before_async[0][1])
+        assert dash.query_one("#workspace_sidebar").region.width == 19
 
-        card = dash.query_one("#session_details_content .session_empty_card", PaneEmptyState)
-        title = card.query_one(".session_empty_title", Label)
-        hint = card.query_one(".session_empty_hint", Label)
-        assert title.region.width > 0
-        assert hint.region.width > 0
-        assert title.virtual_size.width <= title.region.width
-        assert hint.virtual_size.width <= hint.region.width
-        assert title.region.height >= 2
-        assert hint.region.height >= 2
-
-        placeholder = dash.query_one("#empty_sess_placeholder", PaneStatusItem)
-        placeholder_static = placeholder.query_one(Static)
-        assert placeholder_static.region.width > 0
-        assert placeholder_static.virtual_size.width <= placeholder_static.region.width
-        assert placeholder.region.height >= 2
-
+        # Resizing while away updates layout immediately on resume before async refresh.
+        await pilot.press("escape")
         await pilot.resize_terminal(132, 42)
+        await pilot.press("p")
         await pilot.pause()
-        assert title.virtual_size.width <= title.region.width
-        assert hint.virtual_size.width <= hint.region.width
-        assert hint.region.height >= 2
+        assert observed_before_async[-1][0] == 33
+        assert not ({"compact", "narrow", "compact_metrics"} & observed_before_async[-1][1])
+        assert dash.query_one("#workspace_sidebar").region.width == 33
+
+    pref_app = CyGuideApp(data_dir=tmp_path / "pref", db_path=":memory:", chooser_enabled=True)
+    pref_app.preferences.update({"practice_sidebar_width": 27})
+    pref_app.settings = pref_app.preferences.all()
+    observed_before_async.clear()
+    async with pref_app.run_test(size=(100, 35)) as pilot:
+        await pilot.press("p")
+        await pilot.pause()
+        assert observed_before_async[0][0] == 27
+        assert pref_app.screen.query_one("#workspace_sidebar").region.width == 27

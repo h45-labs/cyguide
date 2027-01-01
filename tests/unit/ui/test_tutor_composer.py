@@ -35,11 +35,23 @@ class ComposerTestApp(App):
 
 
 @pytest.mark.asyncio
-async def test_composer_mount_value_placeholder_and_autogrow():
+async def test_tutor_composer_lifecycle_submission_and_slash_popup():
     app = ComposerTestApp()
     async with app.run_test(size=(60, 24)) as pilot:
         dock = app.query_one("#chat_dock", TutorComposer)
         chat_input = app.query_one("#chat_input", TutorInput)
+        next_btn = app.query_one("#next_focus", Button)
+        popup = dock.query_one("#tutor_slash_popup", OptionList)
+
+        async def reset_state() -> None:
+            dock.dismiss_suggestions()
+            chat_input.value = ""
+            app.submitted_values.clear()
+            app.back_calls = 0
+            chat_input.focus()
+            await pilot.pause()
+
+        # 1. Mount, value, placeholder, and autogrow
         assert dock.tutor_input is chat_input
         assert chat_input.size.height == 1
 
@@ -59,15 +71,8 @@ async def test_composer_mount_value_placeholder_and_autogrow():
         await pilot.pause()
         assert chat_input.size.height == 1
 
-
-@pytest.mark.asyncio
-async def test_enter_submits_and_ctrl_j_inserts_newline():
-    app = ComposerTestApp()
-    async with app.run_test(size=(60, 24)) as pilot:
-        chat_input = app.query_one("#chat_input", TutorInput)
-        chat_input.focus()
-        await pilot.pause()
-
+        # 2. Enter submits and Ctrl+J inserts newline
+        await reset_state()
         await pilot.press("h", "i", "ctrl+j", "t", "h", "e", "r", "e")
         await pilot.pause()
         assert chat_input.value == "hi\nthere"
@@ -78,17 +83,8 @@ async def test_enter_submits_and_ctrl_j_inserts_newline():
         await pilot.pause()
         assert app.submitted_values == ["hi\nthere"]
 
-
-@pytest.mark.asyncio
-async def test_tab_focus_traversal_when_popup_hidden():
-    app = ComposerTestApp()
-    async with app.run_test(size=(60, 24)) as pilot:
-        dock = app.query_one("#chat_dock", TutorComposer)
-        chat_input = app.query_one("#chat_input", TutorInput)
-        next_btn = app.query_one("#next_focus", Button)
-
-        chat_input.focus()
-        await pilot.pause()
+        # 3. Tab focus traversal when popup hidden
+        await reset_state()
         assert app.focused is chat_input
         assert dock.suggestions_visible is False
 
@@ -96,25 +92,14 @@ async def test_tab_focus_traversal_when_popup_hidden():
         await pilot.pause()
         assert app.focused is next_btn
 
-
-@pytest.mark.asyncio
-async def test_slash_popup_navigation_tab_complete_and_no_partial_submit():
-    app = ComposerTestApp()
-    async with app.run_test(size=(60, 24)) as pilot:
-        dock = app.query_one("#chat_dock", TutorComposer)
-        chat_input = app.query_one("#chat_input", TutorInput)
-        popup = dock.query_one("#tutor_slash_popup", OptionList)
-        chat_input.focus()
-        await pilot.pause()
-
-        # Type "/" to open all commands
+        # 4. Slash popup navigation, Tab complete, and no partial submit
+        await reset_state()
         await pilot.press("slash")
         await pilot.pause()
         assert dock.suggestions_visible is True
         assert popup.option_count == len(TUTOR_SLASH_COMMANDS)
         assert popup.highlighted == 0
 
-        # Navigate Down / Up
         await pilot.press("down")
         await pilot.pause()
         assert popup.highlighted == 1
@@ -151,16 +136,8 @@ async def test_slash_popup_navigation_tab_complete_and_no_partial_submit():
         assert app.focused is chat_input
         assert app.submitted_values == ["/summary"]
 
-
-@pytest.mark.asyncio
-async def test_slash_popup_enter_on_exact_command_while_visible_submits():
-    app = ComposerTestApp()
-    async with app.run_test(size=(60, 24)) as pilot:
-        dock = app.query_one("#chat_dock", TutorComposer)
-        chat_input = app.query_one("#chat_input", TutorInput)
-        chat_input.focus()
-        await pilot.pause()
-
+        # 5. Enter on exact command while popup visible submits
+        await reset_state()
         chat_input.value = "/help"
         await pilot.pause()
         assert dock.suggestions_visible is True
@@ -170,16 +147,8 @@ async def test_slash_popup_enter_on_exact_command_while_visible_submits():
         assert dock.suggestions_visible is False
         assert app.submitted_values == ["/help"]
 
-
-@pytest.mark.asyncio
-async def test_dismiss_suggestions_and_priority_escape():
-    app = ComposerTestApp()
-    async with app.run_test(size=(60, 24)) as pilot:
-        dock = app.query_one("#chat_dock", TutorComposer)
-        chat_input = app.query_one("#chat_input", TutorInput)
-        chat_input.focus()
-        await pilot.pause()
-
+        # 6. Dismiss suggestions and priority Escape
+        await reset_state()
         assert dock.dismiss_suggestions() is False
 
         chat_input.value = "/fl"
@@ -197,16 +166,8 @@ async def test_dismiss_suggestions_and_priority_escape():
         await pilot.pause()
         assert app.back_calls == 1
 
-
-@pytest.mark.asyncio
-async def test_slash_popup_mouse_select_completes_command():
-    app = ComposerTestApp()
-    async with app.run_test(size=(60, 24)) as pilot:
-        dock = app.query_one("#chat_dock", TutorComposer)
-        chat_input = app.query_one("#chat_input", TutorInput)
-        chat_input.focus()
-        await pilot.pause()
-
+        # 7. Mouse select completes command
+        await reset_state()
         chat_input.value = "/c"
         await pilot.pause()
         assert dock.suggestions_visible is True

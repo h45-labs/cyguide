@@ -2,17 +2,18 @@
 
 import pytest
 from textual.app import App
-from textual.widgets import Button, Input, Label, TabbedContent
+from textual.widgets import Button, Input, Label, Switch, TabbedContent
 
 pytestmark = pytest.mark.fast
 
 
 @pytest.mark.asyncio
-async def test_confirmation_dialog_defaults_classes_and_safe_escape():
-    """Verify destructive/non-destructive focus defaults, action classes, and Escape=False."""
-    from cyguide.ui.dialogs import ConfirmationDialog
+async def test_confirmation_and_rename_dialogs():
+    """Verify ConfirmationDialog and RenameDialog focus defaults, validation, and Escape=cancel."""
+    from cyguide.ui.dialogs import ConfirmationDialog, RenameDialog
 
-    results = []
+    confirm_results = []
+    rename_results = []
 
     class DummyApp(App):
         def compose(self):
@@ -20,10 +21,11 @@ async def test_confirmation_dialog_defaults_classes_and_safe_escape():
 
     app = DummyApp()
     async with app.run_test() as pilot:
+        # 1. ConfirmationDialog destructive & non-destructive
         destructive = ConfirmationDialog(
             "Delete session?", confirm_label="Delete", cancel_label="Cancel", is_destructive=True
         )
-        app.push_screen(destructive, results.append)
+        app.push_screen(destructive, confirm_results.append)
         await pilot.pause()
 
         assert app.focused.id == "cancel"
@@ -35,35 +37,22 @@ async def test_confirmation_dialog_defaults_classes_and_safe_escape():
 
         await pilot.press("escape")
         await pilot.pause()
-        assert results == [False]
+        assert confirm_results == [False]
 
         non_destructive = ConfirmationDialog(
             "Apply preset?", confirm_label="Apply", cancel_label="Cancel", is_destructive=False
         )
-        app.push_screen(non_destructive, results.append)
+        app.push_screen(non_destructive, confirm_results.append)
         await pilot.pause()
         assert app.focused.id == "confirm"
         assert non_destructive.query_one("#confirm", Button).has_class("action-primary")
         await pilot.press("escape")
         await pilot.pause()
-        assert results == [False, False]
+        assert confirm_results == [False, False]
 
-
-@pytest.mark.asyncio
-async def test_rename_dialog_validation_preserves_value_focuses_invalid_and_clears_on_edit():
-    """Verify RenameDialog keeps typed value, shows inline error, focuses input, and allows Escape."""
-    from cyguide.ui.dialogs import RenameDialog
-
-    results = []
-
-    class DummyApp(App):
-        def compose(self):
-            yield Label("Root")
-
-    app = DummyApp()
-    async with app.run_test() as pilot:
+        # 2. RenameDialog validation preserves value, focuses invalid, clears on edit
         dialog = RenameDialog("Rename Workspace", "Original")
-        app.push_screen(dialog, results.append)
+        app.push_screen(dialog, rename_results.append)
         await pilot.pause()
 
         inp = dialog.query_one("#rename_input", Input)
@@ -98,113 +87,118 @@ async def test_rename_dialog_validation_preserves_value_focuses_invalid_and_clea
         await pilot.press("escape")
         await pilot.pause()
         assert app.screen is not dialog
-        assert results == [None]
+        assert rename_results == [None]
 
 
 @pytest.mark.asyncio
-async def test_config_modal_shared_validation_focuses_first_invalid_and_preserves_values(tmp_path):
-    """Verify ConfigModal marks invalid fields, preserves typed text, and focuses first invalid."""
+async def test_config_modal_validation_layout_status_tools_and_feedback(tmp_path, monkeypatch):
+    """Verify ConfigModal layout at 80x24 & 132x42, action bar, validation, status, tools, and banner."""
     from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.config_modal import ConfigModal
+    from cyguide.ui.screens import config_modal as cm_mod
 
     bad_tools = tmp_path / "not_a_dir.txt"
     bad_tools.write_text("file", encoding="utf-8")
 
     app = CyGuideApp(db_path=":memory:")
     async with app.run_test(size=(80, 24)) as pilot:
-        modal = ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
+        # 1. All tabs visible and unclipped at (80, 24) and (132, 42)
+        for size in ((80, 24), (132, 42)):
+            await pilot.resize_terminal(*size)
+            await pilot.pause()
 
-        url_inp = modal.query_one("#cfg_ollama_base_url", Input)
-        tools_inp = modal.query_one("#cfg_tools_dir", Input)
+            opener = (
+                app.screen.query_one("#nav_settings_item")
+                if app.screen.query("#nav_settings_item")
+                else app.focused
+            )
+            if opener is not None and hasattr(opener, "focus"):
+                opener.focus()
+                await pilot.pause()
+            prev_focused = app.focused
 
-        # Enter invalid values in two different tabs
-        url_inp.value = "ftp://bad host"
-        tools_inp.value = str(bad_tools)
-        modal.query_one("#config_tabs", TabbedContent).active = "tab_tools"
-        await pilot.pause()
+            modal = cm_mod.ConfigModal()
+            await app.push_screen(modal)
+            await pilot.pause()
 
-        await pilot.click("#cfg_save_btn")
-        await app.workers.wait_for_complete()
-        await pilot.pause()
+            card = modal.query_one("#config_card")
+            tabs = modal.query_one("#config_tabs", TabbedContent)
+            card_height = card.size.height
+            assert modal.is_dirty is False
+            assert "Unsaved changes" not in str(modal.query_one("#config_feedback_banner").render())
 
-        # Both typed values preserved, both marked invalid, first invalid focused on its tab
-        assert url_inp.value == "ftp://bad host"
-        assert tools_inp.value == str(bad_tools)
-        assert url_inp.has_class("field-invalid")
-        assert tools_inp.has_class("field-invalid")
-        assert not modal.query_one("#cfg_ollama_base_url_error", Label).has_class("hidden")
-        assert not modal.query_one("#cfg_tools_dir_error", Label).has_class("hidden")
-        assert modal.query_one("#config_tabs", TabbedContent).active == "tab_ollama"
-        assert app.focused is url_inp
+            # Tab 1: Ollama
+            ollama_pane = modal.query_one("#tab_ollama")
+            for field_id in ("#cfg_ollama_model", "#cfg_ollama_base_url"):
+                inp = modal.query_one(field_id, Input)
+                assert inp.size.height == 1
+                assert inp.region.bottom <= ollama_pane.region.bottom
+                assert inp.region.right <= card.region.right
 
-        # Editing the invalid field clears its error state
-        url_inp.value = "http://localhost:11434"
-        await pilot.pause()
-        assert not url_inp.has_class("field-invalid")
-        assert modal.query_one("#cfg_ollama_base_url_error", Label).has_class("hidden")
+            # Tab 2: Database
+            tabs.active = "tab_db"
+            await pilot.pause()
+            assert card.size.height == card_height
+            db_pane = modal.query_one("#tab_db")
+            db_inp = modal.query_one("#cfg_db_path", Input)
+            exports_inp = modal.query_one("#cfg_exports_dir", Input)
+            reports_inp = modal.query_one("#cfg_reports_dir", Input)
+            for inp in (db_inp, exports_inp, reports_inp):
+                assert inp.size.height == 1
+                assert inp.region.bottom <= db_pane.region.bottom
+                assert inp.region.right <= card.region.right
+            assert exports_inp.region.y - db_inp.region.bottom >= 1
+            assert reports_inp.region.y - exports_inp.region.bottom >= 1
 
+            # Tab 3: Tools
+            tabs.active = "tab_tools"
+            await pilot.pause()
+            assert card.size.height == card_height
+            tools_pane = modal.query_one("#tab_tools")
+            tools_inp = modal.query_one("#cfg_tools_dir", Input)
+            assert tools_inp.size.height == 1
+            assert tools_inp.region.bottom <= tools_pane.region.bottom
 
-@pytest.mark.asyncio
-async def test_config_modal_duplicate_key_validation_never_exposes_credentials():
-    """Verify duplicate API key validation focuses #cfg_api_key and never leaks the secret."""
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.config_modal import ConfigModal
+            # Tab 4: Cloud AI
+            tabs.active = "tab_cloud"
+            await pilot.pause()
+            assert card.size.height == card_height
+            await pilot.click("#cfg_key_add_btn")
+            await pilot.pause()
+            tab_cloud = modal.query_one("#tab_cloud")
+            assert tab_cloud.max_scroll_y == 0
+            editor_labels = [
+                str(lbl.render()) for lbl in modal.query("#cfg_key_editor .cfg_inline_label")
+            ]
+            assert editor_labels == ["Profile Name", "Provider", "API Key", "Model", "Base URL"]
+            for field_id in (
+                "#cfg_key_name",
+                "#cfg_api_type",
+                "#cfg_api_key",
+                "#cfg_api_model",
+                "#cfg_api_base",
+            ):
+                inp = modal.query_one(field_id, Input)
+                assert inp.region.bottom <= tab_cloud.region.bottom
+            key_enabled = modal.query_one("#cfg_key_enabled")
+            assert key_enabled.region.bottom <= tab_cloud.region.bottom
+            editor_footer = modal.query_one("#cfg_editor_footer_row")
+            assert editor_footer.region.bottom <= tab_cloud.region.bottom
+            for btn_id in ("#cfg_editor_save_btn", "#cfg_editor_cancel_btn", "#cfg_key_del_btn"):
+                btn = modal.query_one(btn_id, Button)
+                assert btn.region.width > 0
+                assert btn.region.right <= editor_footer.region.right
+                assert btn.region.bottom <= tab_cloud.region.bottom
 
-    secret_token = "sk-secret-duplicate-token-998877"
-    app = CyGuideApp(db_path=":memory:")
-    app.cloud_keys = [
-        {
-            "id": "k1",
-            "name": "Primary",
-            "provider": "openai",
-            "api_key": secret_token,
-            "model": "gpt-4o",
-            "base_url": "",
-        },
-        {
-            "id": "k2",
-            "name": "Backup",
-            "provider": "openai",
-            "api_key": secret_token,
-            "model": "gpt-4o",
-            "base_url": "",
-        },
-    ]
-    app.active_key_id = "k1"
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.screen is not modal
+            if prev_focused is not None:
+                assert app.focused is prev_focused
 
-    async with app.run_test(size=(80, 24)) as pilot:
-        modal = ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
-
-        await pilot.click("#cfg_save_btn")
-        await app.workers.wait_for_complete()
-        await pilot.pause()
-
-        api_inp = modal.query_one("#cfg_api_key", Input)
-        api_err = modal.query_one("#cfg_api_key_error", Label)
-        banner = modal.query_one("#config_feedback_banner", Label)
-
-        assert modal.query_one("#config_tabs", TabbedContent).active == "tab_cloud"
-        assert app.focused is api_inp
-        assert api_inp.has_class("field-invalid")
-        assert not api_err.has_class("hidden")
-        assert secret_token not in str(api_err.render())
-        assert secret_token not in str(banner.render())
-
-
-@pytest.mark.asyncio
-async def test_config_modal_action_bar_fits_80_cols_and_keyboard_flow():
-    """Verify ConfigModal action bar fits 80x24, exposes action classes, and supports arrow/Escape flow."""
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.config_modal import ConfigModal
-
-    app = CyGuideApp(db_path=":memory:")
-    app.ollama_model = "gemma"
-    async with app.run_test(size=(80, 24)) as pilot:
-        modal = ConfigModal()
+        # 2. Action bar fits 80 cols & keyboard flow
+        await pilot.resize_terminal(80, 24)
+        app.ollama_model = "gemma"
+        modal = cm_mod.ConfigModal()
         await app.push_screen(modal)
         await pilot.pause()
 
@@ -229,7 +223,6 @@ async def test_config_modal_action_bar_fits_80_cols_and_keyboard_flow():
                 assert btn.region.width > 0
                 assert btn.region.right <= row.region.right
 
-        # Keyboard flow across action bar buttons
         buttons[0].focus()
         await pilot.pause()
         await pilot.press("right")
@@ -242,160 +235,114 @@ async def test_config_modal_action_bar_fits_80_cols_and_keyboard_flow():
         await pilot.pause()
         assert app.focused is buttons[1]
 
-        # Dirty edit + Escape safely discards without mutating app state
         modal.query_one("#cfg_ollama_model", Input).value = "unsaved-model"
         await pilot.press("escape")
         await pilot.pause()
         assert app.screen is not modal
         assert app.ollama_model == "gemma"
 
-
-@pytest.mark.parametrize("address", ["http://[invalid", "http://:80", "https://host:99999"])
-def test_malformed_endpoint_gives_recoverable_feedback(address):
-    from cyguide.ui.widgets.forms import validate_http_url
-
-    assert (
-        validate_http_url(address, "API Base URL")
-        == "Enter a valid host and port for API Base URL."
-    )
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("size", [(80, 24), (132, 42)])
-async def test_config_modal_all_tabs_visible_and_unclipped_at_review_sizes(size):
-    """Verify 1-row inputs, key editor, tools banner, and footer buttons fit without clipping."""
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.config_modal import ConfigModal
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=size) as pilot:
-        opener = (
-            app.screen.query_one("#nav_settings_item")
-            if app.screen.query("#nav_settings_item")
-            else app.focused
-        )
-        if opener is not None and hasattr(opener, "focus"):
-            opener.focus()
-            await pilot.pause()
-        prev_focused = app.focused
-
-        modal = ConfigModal()
+        # 3. Shared validation focuses first invalid and preserves values
+        modal = cm_mod.ConfigModal()
         await app.push_screen(modal)
         await pilot.pause()
 
-        card = modal.query_one("#config_card")
-        tabs = modal.query_one("#config_tabs", TabbedContent)
-        card_height = card.size.height
-        assert modal.is_dirty is False
-        assert "Unsaved changes" not in str(modal.query_one("#config_feedback_banner").render())
-
-        # Tab 1: Ollama — both inputs visible inside TabPane without clipping
-        ollama_pane = modal.query_one("#tab_ollama")
-        for field_id in ("#cfg_ollama_model", "#cfg_ollama_base_url"):
-            inp = modal.query_one(field_id, Input)
-            assert inp.size.height == 1
-            assert inp.region.bottom <= ollama_pane.region.bottom
-            assert inp.region.right <= card.region.right
-
-        # Tab 2: Database — all 3 inputs visible inside TabPane without clipping, with >=1 row gap
-        tabs.active = "tab_db"
-        await pilot.pause()
-        assert card.size.height == card_height
-        db_pane = modal.query_one("#tab_db")
-        db_inp = modal.query_one("#cfg_db_path", Input)
-        exports_inp = modal.query_one("#cfg_exports_dir", Input)
-        reports_inp = modal.query_one("#cfg_reports_dir", Input)
-        for inp in (db_inp, exports_inp, reports_inp):
-            assert inp.size.height == 1
-            assert inp.region.bottom <= db_pane.region.bottom
-            assert inp.region.right <= card.region.right
-        assert exports_inp.region.y - db_inp.region.bottom >= 1
-        assert reports_inp.region.y - exports_inp.region.bottom >= 1
-
-        # Tab 3: Tools — banner and input visible
-        tabs.active = "tab_tools"
-        await pilot.pause()
-        assert card.size.height == card_height
-        tools_pane = modal.query_one("#tab_tools")
+        url_inp = modal.query_one("#cfg_ollama_base_url", Input)
         tools_inp = modal.query_one("#cfg_tools_dir", Input)
-        assert tools_inp.size.height == 1
-        assert tools_inp.region.bottom <= tools_pane.region.bottom
 
-        # Tab 4: Cloud AI — list view & key editor fit with zero vertical scroll and clean labels
-        tabs.active = "tab_cloud"
+        url_inp.value = "ftp://bad host"
+        tools_inp.value = str(bad_tools)
+        modal.query_one("#config_tabs", TabbedContent).active = "tab_tools"
         await pilot.pause()
-        assert card.size.height == card_height
-        await pilot.click("#cfg_key_add_btn")
-        await pilot.pause()
-        tab_cloud = modal.query_one("#tab_cloud")
-        assert tab_cloud.max_scroll_y == 0
-        editor_labels = [
-            str(lbl.render()) for lbl in modal.query("#cfg_key_editor .cfg_inline_label")
-        ]
-        assert editor_labels == ["Profile Name", "Provider", "API Key", "Model", "Base URL"]
-        for field_id in (
-            "#cfg_key_name",
-            "#cfg_api_type",
-            "#cfg_api_key",
-            "#cfg_api_model",
-            "#cfg_api_base",
-        ):
-            inp = modal.query_one(field_id, Input)
-            assert inp.region.bottom <= tab_cloud.region.bottom
-        key_enabled = modal.query_one("#cfg_key_enabled")
-        assert key_enabled.region.bottom <= tab_cloud.region.bottom
-        editor_footer = modal.query_one("#cfg_editor_footer_row")
-        assert editor_footer.region.bottom <= tab_cloud.region.bottom
-        for btn_id in ("#cfg_editor_save_btn", "#cfg_editor_cancel_btn", "#cfg_key_del_btn"):
-            btn = modal.query_one(btn_id, Button)
-            assert btn.region.width > 0
-            assert btn.region.right <= editor_footer.region.right
-            assert btn.region.bottom <= tab_cloud.region.bottom
 
-        # Dismiss restores focus to opener
+        await pilot.click("#cfg_save_btn")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert url_inp.value == "ftp://bad host"
+        assert tools_inp.value == str(bad_tools)
+        assert url_inp.has_class("field-invalid")
+        assert tools_inp.has_class("field-invalid")
+        assert not modal.query_one("#cfg_ollama_base_url_error", Label).has_class("hidden")
+        assert not modal.query_one("#cfg_tools_dir_error", Label).has_class("hidden")
+        assert modal.query_one("#config_tabs", TabbedContent).active == "tab_ollama"
+        assert app.focused is url_inp
+
+        url_inp.value = "http://localhost:11434"
+        await pilot.pause()
+        assert not url_inp.has_class("field-invalid")
+        assert modal.query_one("#cfg_ollama_base_url_error", Label).has_class("hidden")
+
         await pilot.press("escape")
         await pilot.pause()
-        assert app.screen is not modal
-        if prev_focused is not None:
-            assert app.focused is prev_focused
 
+        # 4. Duplicate key validation never exposes credentials
+        secret_token = "sk-secret-duplicate-token-998877"
+        app.cloud_keys = [
+            {
+                "id": "k1",
+                "name": "Primary",
+                "provider": "openai",
+                "api_key": secret_token,
+                "model": "gpt-4o",
+                "base_url": "",
+            },
+            {
+                "id": "k2",
+                "name": "Backup",
+                "provider": "openai",
+                "api_key": secret_token,
+                "model": "gpt-4o",
+                "base_url": "",
+            },
+        ]
+        app.active_key_id = "k1"
 
-@pytest.mark.asyncio
-async def test_config_modal_active_status_distinguishes_enabled_configured_reachable(monkeypatch):
-    """Verify _get_active_status_text distinguishes enabled, configured, and reachable states."""
-    from textual.widgets import Switch
+        modal = cm_mod.ConfigModal()
+        await app.push_screen(modal)
+        await pilot.pause()
 
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens import config_modal as cm_mod
+        await pilot.click("#cfg_save_btn")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
 
-    app = CyGuideApp(db_path=":memory:")
-    app.use_ollama = False
-    app.use_cloud_api = False
-    app.cloud_keys = []
+        api_inp = modal.query_one("#cfg_api_key", Input)
+        api_err = modal.query_one("#cfg_api_key_error", Label)
+        banner = modal.query_one("#config_feedback_banner", Label)
 
-    async def fake_check_ollama(url, model):
-        return (True, "● Ollama Online · Model 'gemma' ready")
+        assert modal.query_one("#config_tabs", TabbedContent).active == "tab_cloud"
+        assert app.focused is api_inp
+        assert api_inp.has_class("field-invalid")
+        assert not api_err.has_class("hidden")
+        assert secret_token not in str(api_err.render())
+        assert secret_token not in str(banner.render())
 
-    monkeypatch.setattr(cm_mod, "check_ollama_status", fake_check_ollama)
+        await pilot.press("escape")
+        await pilot.pause()
 
-    async with app.run_test(size=(80, 24)) as pilot:
+        # 5. Active status distinguishes enabled, configured, and reachable
+        app.use_ollama = False
+        app.use_cloud_api = False
+        app.cloud_keys = []
+
+        async def fake_check_ollama(url, model):
+            return (True, "● Ollama Online · Model 'gemma' ready")
+
+        monkeypatch.setattr(cm_mod, "check_ollama_status", fake_check_ollama)
+
         modal = cm_mod.ConfigModal()
         await app.push_screen(modal)
         await pilot.pause()
         await app.workers.wait_for_complete()
 
         status_lbl = modal.query_one("#config_status_label", Label)
-        # Both disabled -> AI-free mode
         assert "No AI Engine Active" in str(status_lbl.render())
         assert "disabled" in str(status_lbl.render()).lower()
 
-        # Cloud enabled, no key -> No AI Engine Active
         modal.query_one("#cfg_use_cloud_api", Switch).value = True
         await pilot.pause()
         assert "No AI Engine Active" in str(status_lbl.render())
         assert "No Cloud key configured" in str(status_lbl.render())
 
-        # Cloud enabled with valid active key -> Enabled · Configured
         modal.cloud_keys = [
             {
                 "id": "k1",
@@ -410,7 +357,6 @@ async def test_config_modal_active_status_distinguishes_enabled_configured_reach
         status_lbl.update(modal._get_active_status_text())
         assert "Cloud AI (Enabled · Configured)" in str(status_lbl.render())
 
-        # Active profile missing key, fallback key configured
         modal.cloud_keys.insert(
             0,
             {
@@ -426,7 +372,6 @@ async def test_config_modal_active_status_distinguishes_enabled_configured_reach
         status_lbl.update(modal._get_active_status_text())
         assert "Fallback key configured" in str(status_lbl.render())
 
-        # Ollama enabled + reachable + cloud fallback
         await modal.probe_status_async()
         modal.query_one("#cfg_use_ollama", Switch).value = True
         await pilot.pause()
@@ -434,12 +379,10 @@ async def test_config_modal_active_status_distinguishes_enabled_configured_reach
             status_lbl.render()
         )
 
-        # Changing Ollama URL resets reachability to Checking…
         modal.query_one("#cfg_ollama_base_url", Input).value = "http://127.0.0.1:11435"
         await pilot.pause()
         assert "Checking…" in str(status_lbl.render())
 
-        # Offline probe updates status to Offline
         async def fake_check_offline(url, model):
             return (False, "▲ Ollama Offline")
 
@@ -447,16 +390,10 @@ async def test_config_modal_active_status_distinguishes_enabled_configured_reach
         await modal.probe_status_async()
         assert "Local Ollama (Enabled · Offline" in str(status_lbl.render())
 
+        await pilot.press("escape")
+        await pilot.pause()
 
-@pytest.mark.asyncio
-async def test_config_modal_tools_tab_distinguishes_loaded_vs_ready_binaries(monkeypatch):
-    """Verify Tools tab distinguishes loaded manifests from missing binaries on PATH."""
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens.config_modal import ConfigModal
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=(80, 24)) as pilot:
-        # Simulate 3 loaded tools, 1 ready, 2 missing
+        # 6. Tools tab distinguishes loaded manifests vs ready binaries
         monkeypatch.setattr(
             "cyguide.ui.screens.config_modal.tool_names",
             lambda _reg: ["nmap", "whois", "nikto"],
@@ -466,7 +403,7 @@ async def test_config_modal_tools_tab_distinguishes_loaded_vs_ready_binaries(mon
             "whois": {"healthy": False},
             "nikto": {"healthy": False},
         }
-        modal = ConfigModal(focus_target="tools")
+        modal = cm_mod.ConfigModal(focus_target="tools")
         await app.push_screen(modal)
         await pilot.pause()
 
@@ -482,7 +419,6 @@ async def test_config_modal_tools_tab_distinguishes_loaded_vs_ready_binaries(mon
         assert "tools" in test_msg.lower()
         assert "2 missing on PATH" in test_msg
 
-        # Now all 3 ready
         app._cached_tool_health = {
             "nmap": {"healthy": True},
             "whois": {"healthy": True},
@@ -493,12 +429,50 @@ async def test_config_modal_tools_tab_distinguishes_loaded_vs_ready_binaries(mon
         assert "3/3 binaries available" in txt_ready
         assert tools_lbl.has_class("status_ok")
 
+        await pilot.press("escape")
+        await pilot.pause()
+
+        # 7. Feedback banner no duplicate glyph or truncation at (80, 24) and (132, 42)
+        async def fake_check_offline_url(url, model):
+            return (False, f"▲ Ollama Offline (Cannot connect to {url})")
+
+        monkeypatch.setattr(cm_mod, "check_ollama_status", fake_check_offline_url)
+        for size in ((80, 24), (132, 42)):
+            await pilot.resize_terminal(*size)
+            modal = cm_mod.ConfigModal()
+            await app.push_screen(modal)
+            await pilot.pause()
+
+            banner = modal.query_one("#config_feedback_banner", Label)
+            assert banner.has_class("hidden")
+
+            await pilot.click("#cfg_test_btn")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+
+            assert not banner.has_class("hidden")
+            text = str(banner.render())
+            assert text.count("▲") == 1
+            assert "Cannot connect to http://localhost:11434" in text
+            assert banner.size.height >= 1
+
+            await pilot.press("escape")
+            await pilot.pause()
+
+
+@pytest.mark.parametrize("address", ["http://[invalid", "http://:80", "https://host:99999"])
+def test_malformed_endpoint_gives_recoverable_feedback(address):
+    from cyguide.ui.widgets.forms import validate_http_url
+
+    assert (
+        validate_http_url(address, "API Base URL")
+        == "Enter a valid host and port for API Base URL."
+    )
+
 
 @pytest.mark.asyncio
 async def test_config_modal_long_paths_and_persistence_across_restart(tmp_path):
     """Verify long paths render cleanly and saved preferences persist across CyGuideApp restart."""
-    from textual.widgets import Switch
-
     from cyguide.app import CyGuideApp
     from cyguide.ui.screens.config_modal import ConfigModal
 
@@ -539,35 +513,3 @@ async def test_config_modal_long_paths_and_persistence_across_restart(tmp_path):
     assert app2.use_cloud_api is False
     assert app2.exports_dir == exports_dir
     assert app2.reports_dir == reports_dir
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("size", [(80, 24), (132, 42)])
-async def test_config_modal_feedback_banner_no_duplicate_glyph_or_truncation(monkeypatch, size):
-    """Verify diagnostic feedback banner is hidden initially, avoids duplicate '▲', and wraps cleanly."""
-    from cyguide.app import CyGuideApp
-    from cyguide.ui.screens import config_modal as cm_mod
-
-    async def fake_check_offline(url, model):
-        return (False, f"▲ Ollama Offline (Cannot connect to {url})")
-
-    monkeypatch.setattr(cm_mod, "check_ollama_status", fake_check_offline)
-
-    app = CyGuideApp(db_path=":memory:")
-    async with app.run_test(size=size) as pilot:
-        modal = cm_mod.ConfigModal()
-        await app.push_screen(modal)
-        await pilot.pause()
-
-        banner = modal.query_one("#config_feedback_banner", Label)
-        assert banner.has_class("hidden")
-
-        await pilot.click("#cfg_test_btn")
-        await app.workers.wait_for_complete()
-        await pilot.pause()
-
-        assert not banner.has_class("hidden")
-        text = str(banner.render())
-        assert text.count("▲") == 1
-        assert "Cannot connect to http://localhost:11434" in text
-        assert banner.size.height >= 1
