@@ -1,10 +1,20 @@
 """Centralized path resolution and data directory management for CyGuide."""
 
 import os
+from dataclasses import dataclass
 from typing import Optional
 
 ENV_DATA_DIR = "CYGUIDE_DATA_DIR"
 DEFAULT_DATA_DIR_NAME = ".cyguide"
+
+
+def _ensure_private_dir(path: str) -> str:
+    """Create a private directory (0700) when missing, ignoring OS errors."""
+    try:
+        os.makedirs(path, mode=0o700, exist_ok=True)
+    except OSError:
+        pass
+    return path
 
 
 def get_default_data_dir() -> str:
@@ -117,6 +127,108 @@ def get_wordlist_path(name: str, data_dir: Optional[str] = None) -> str:
     wordlists_dir = get_default_wordlists_dir(data_dir)
     filename = name if name.endswith(".txt") else f"{name}.txt"
     return os.path.join(wordlists_dir, filename)
+
+
+@dataclass(frozen=True)
+class StoragePaths:
+    """Resolved storage paths anchored to a database path and optional data directory."""
+
+    settings_path: Optional[str]
+    scratchpad_path: str
+    exports_dir: str
+    reports_dir: str
+    checkpoints_dir: str
+
+    @classmethod
+    def for_database(
+        cls,
+        db_path: Optional[str],
+        *,
+        data_dir: Optional[str] = None,
+        settings_path: Optional[str] = None,
+        scratchpad_path: Optional[str] = None,
+        exports_dir: Optional[str] = None,
+        reports_dir: Optional[str] = None,
+        checkpoints_dir: Optional[str] = None,
+    ) -> "StoragePaths":
+        """Resolve settings, scratchpad, and export directories for a database location."""
+        if db_path == ":memory:":
+            return cls(
+                settings_path=settings_path,
+                scratchpad_path=scratchpad_path if scratchpad_path is not None else ":memory:",
+                exports_dir=(
+                    _ensure_private_dir(exports_dir)
+                    if exports_dir
+                    else get_default_exports_dir(data_dir)
+                ),
+                reports_dir=(
+                    _ensure_private_dir(reports_dir)
+                    if reports_dir
+                    else get_default_reports_dir(data_dir)
+                ),
+                checkpoints_dir=(
+                    _ensure_private_dir(checkpoints_dir)
+                    if checkpoints_dir
+                    else get_default_checkpoints_dir(data_dir)
+                ),
+            )
+
+        is_default_db = db_path is None or (
+            bool(data_dir)
+            and os.path.abspath(db_path) == os.path.abspath(get_default_db_path(data_dir))
+        )
+        if is_default_db:
+            return cls(
+                settings_path=(
+                    settings_path
+                    if settings_path is not None
+                    else get_default_settings_path(data_dir)
+                ),
+                scratchpad_path=(
+                    scratchpad_path
+                    if scratchpad_path is not None
+                    else get_default_scratchpad_path(data_dir)
+                ),
+                exports_dir=(
+                    _ensure_private_dir(exports_dir)
+                    if exports_dir
+                    else get_default_exports_dir(data_dir)
+                ),
+                reports_dir=(
+                    _ensure_private_dir(reports_dir)
+                    if reports_dir
+                    else get_default_reports_dir(data_dir)
+                ),
+                checkpoints_dir=(
+                    _ensure_private_dir(checkpoints_dir)
+                    if checkpoints_dir
+                    else get_default_checkpoints_dir(data_dir)
+                ),
+            )
+
+        assert db_path is not None
+        base_dir = os.path.dirname(os.path.abspath(db_path))
+        try:
+            os.makedirs(base_dir, exist_ok=True)
+        except OSError:
+            pass
+        return cls(
+            settings_path=(
+                settings_path
+                if settings_path is not None
+                else os.path.join(base_dir, "settings.json")
+            ),
+            scratchpad_path=(
+                scratchpad_path
+                if scratchpad_path is not None
+                else os.path.join(base_dir, "scratchpad.md")
+            ),
+            exports_dir=_ensure_private_dir(exports_dir or os.path.join(base_dir, "exports")),
+            reports_dir=_ensure_private_dir(reports_dir or os.path.join(base_dir, "reports")),
+            checkpoints_dir=_ensure_private_dir(
+                checkpoints_dir or os.path.join(base_dir, "checkpoints")
+            ),
+        )
 
 
 def get_git_branch(target_dir: Optional[str] = None) -> str:

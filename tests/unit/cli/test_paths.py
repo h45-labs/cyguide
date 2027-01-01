@@ -4,6 +4,7 @@ import os
 
 from cyguide.app import CyGuideApp
 from cyguide.paths import (
+    StoragePaths,
     get_action_log_path,
     get_default_data_dir,
     get_default_db_path,
@@ -134,3 +135,61 @@ def test_get_git_branch_no_repo(tmp_path):
 
     branch = get_git_branch(str(empty_dir))
     assert branch == ""
+
+
+def test_storage_paths_memory_db(tmp_path):
+    """Verify StoragePaths.for_database handles :memory: and scopes dirs to data_dir."""
+    data_dir = str(tmp_path / "mem_data")
+    paths = StoragePaths.for_database(":memory:", data_dir=data_dir)
+
+    assert paths.settings_path is None
+    assert paths.scratchpad_path == ":memory:"
+    assert paths.exports_dir == os.path.join(data_dir, "exports")
+    assert paths.reports_dir == os.path.join(data_dir, "reports")
+    assert paths.checkpoints_dir == os.path.join(data_dir, "checkpoints")
+    assert os.path.isdir(paths.exports_dir)
+    assert os.path.isdir(paths.reports_dir)
+    assert os.path.isdir(paths.checkpoints_dir)
+
+
+def test_storage_paths_default_db_and_custom_data_dir(tmp_path, monkeypatch):
+    """Verify StoragePaths.for_database resolves default DB path and custom data_dir."""
+    env_dir = str(tmp_path / "env_data")
+    monkeypatch.setenv("CYGUIDE_DATA_DIR", env_dir)
+
+    default_paths = StoragePaths.for_database(None)
+    assert default_paths.settings_path == os.path.join(env_dir, "settings.json")
+    assert default_paths.scratchpad_path == os.path.join(env_dir, "scratchpad.md")
+    assert default_paths.exports_dir == os.path.join(env_dir, "exports")
+    assert default_paths.reports_dir == os.path.join(env_dir, "reports")
+    assert default_paths.checkpoints_dir == os.path.join(env_dir, "checkpoints")
+
+    custom_data_dir = str(tmp_path / "custom_data")
+    custom_default_db = os.path.join(custom_data_dir, "cyguide.db")
+    custom_paths = StoragePaths.for_database(custom_default_db, data_dir=custom_data_dir)
+    assert custom_paths.settings_path == os.path.join(custom_data_dir, "settings.json")
+    assert custom_paths.scratchpad_path == os.path.join(custom_data_dir, "scratchpad.md")
+    assert custom_paths.exports_dir == os.path.join(custom_data_dir, "exports")
+    assert custom_paths.reports_dir == os.path.join(custom_data_dir, "reports")
+    assert custom_paths.checkpoints_dir == os.path.join(custom_data_dir, "checkpoints")
+
+
+def test_storage_paths_custom_db_and_overrides(tmp_path):
+    """Verify StoragePaths.for_database anchors to custom db_path and honors overrides."""
+    custom_dir = tmp_path / "engagement"
+    custom_db = str(custom_dir / "session.db")
+    override_exports = str(tmp_path / "override_exports")
+
+    paths = StoragePaths.for_database(
+        custom_db,
+        data_dir=str(tmp_path / "ignored_data_dir"),
+        exports_dir=override_exports,
+    )
+    assert paths.settings_path == str(custom_dir / "settings.json")
+    assert paths.scratchpad_path == str(custom_dir / "scratchpad.md")
+    assert paths.exports_dir == override_exports
+    assert paths.reports_dir == str(custom_dir / "reports")
+    assert paths.checkpoints_dir == str(custom_dir / "checkpoints")
+    assert os.path.isdir(override_exports)
+    assert os.path.isdir(paths.reports_dir)
+    assert os.path.isdir(paths.checkpoints_dir)

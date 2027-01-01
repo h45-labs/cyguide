@@ -15,13 +15,9 @@ from cyguide.coordination.config_service import ConfigService
 from cyguide.coordination.ether.discovery import load_registry
 from cyguide.coordination.runtime import RuntimeCoordinator
 from cyguide.paths import (
-    get_default_checkpoints_dir,
+    StoragePaths,
     get_default_data_dir,
     get_default_db_path,
-    get_default_exports_dir,
-    get_default_reports_dir,
-    get_default_scratchpad_path,
-    get_default_settings_path,
 )
 from cyguide.ui.styles import STYLESHEET_PATHS
 from cyguide.ui.widgets.command_palette import (
@@ -303,75 +299,33 @@ class CyGuideApp(App):
             self.reload_explainer()
         self.notify(f"Switched active AI key to: {target_name}", title="AI Key Switcher")
 
+    def _storage_paths(self) -> StoragePaths:
+        return StoragePaths.for_database(
+            getattr(self, "db_path", None),
+            data_dir=getattr(self, "data_dir", None),
+            exports_dir=getattr(self, "exports_dir", None),
+            reports_dir=getattr(self, "reports_dir", None),
+            checkpoints_dir=getattr(self, "checkpoints_dir", None),
+        )
+
     def _get_settings_path(self) -> Optional[str]:
-        if self.db_path == ":memory:":
-            return None
-        if hasattr(self, "data_dir") and self.data_dir:
-            default_db = get_default_db_path(self.data_dir)
-            if os.path.abspath(self.db_path) == os.path.abspath(default_db):
-                return get_default_settings_path(self.data_dir)
-        base_dir = os.path.dirname(os.path.abspath(self.db_path))
-        os.makedirs(base_dir, exist_ok=True)
-        return os.path.join(base_dir, "settings.json")
+        return self._storage_paths().settings_path
 
     def get_scratchpad_path(self) -> str:
         """Return the path to the operator note-taking scratchpad file."""
-        if self.db_path == ":memory:":
-            return ":memory:"
-        if hasattr(self, "data_dir") and self.data_dir:
-            default_db = get_default_db_path(self.data_dir)
-            if os.path.abspath(self.db_path) == os.path.abspath(default_db):
-                return get_default_scratchpad_path(self.data_dir)
-        base_dir = os.path.dirname(os.path.abspath(self.db_path))
-        return os.path.join(base_dir, "scratchpad.md")
+        return self._storage_paths().scratchpad_path
 
     def get_exports_dir(self) -> str:
         """Return the directory path for exported database archives."""
-        if getattr(self, "exports_dir", None):
-            os.makedirs(self.exports_dir, mode=0o700, exist_ok=True)
-            return self.exports_dir
-        if getattr(self, "db_path", None) == ":memory:":
-            return get_default_exports_dir(getattr(self, "data_dir", None))
-        if hasattr(self, "data_dir") and self.data_dir:
-            default_db = get_default_db_path(self.data_dir)
-            if os.path.abspath(self.db_path) == os.path.abspath(default_db):
-                return get_default_exports_dir(self.data_dir)
-        base_dir = os.path.dirname(os.path.abspath(self.db_path))
-        exports_dir = os.path.join(base_dir, "exports")
-        os.makedirs(exports_dir, mode=0o700, exist_ok=True)
-        return exports_dir
+        return self._storage_paths().exports_dir
 
     def get_reports_dir(self) -> str:
         """Return the directory path for exported markdown reports."""
-        if getattr(self, "reports_dir", None):
-            os.makedirs(self.reports_dir, mode=0o700, exist_ok=True)
-            return self.reports_dir
-        if getattr(self, "db_path", None) == ":memory:":
-            return get_default_reports_dir(getattr(self, "data_dir", None))
-        if hasattr(self, "data_dir") and self.data_dir:
-            default_db = get_default_db_path(self.data_dir)
-            if os.path.abspath(self.db_path) == os.path.abspath(default_db):
-                return get_default_reports_dir(self.data_dir)
-        base_dir = os.path.dirname(os.path.abspath(self.db_path))
-        reports_dir = os.path.join(base_dir, "reports")
-        os.makedirs(reports_dir, mode=0o700, exist_ok=True)
-        return reports_dir
+        return self._storage_paths().reports_dir
 
     def get_checkpoints_dir(self) -> str:
         """Return the directory path for learning mode lab checkpoints."""
-        if getattr(self, "checkpoints_dir", None):
-            os.makedirs(self.checkpoints_dir, mode=0o700, exist_ok=True)
-            return self.checkpoints_dir
-        if getattr(self, "db_path", None) == ":memory:":
-            return get_default_checkpoints_dir(getattr(self, "data_dir", None))
-        if hasattr(self, "data_dir") and self.data_dir:
-            default_db = get_default_db_path(self.data_dir)
-            if os.path.abspath(self.db_path) == os.path.abspath(default_db):
-                return get_default_checkpoints_dir(self.data_dir)
-        base_dir = os.path.dirname(os.path.abspath(self.db_path))
-        checkpoints_dir = os.path.join(base_dir, "checkpoints")
-        os.makedirs(checkpoints_dir, mode=0o700, exist_ok=True)
-        return checkpoints_dir
+        return self._storage_paths().checkpoints_dir
 
     def _load_settings(self) -> Dict[str, Any]:
         path = self._get_settings_path()

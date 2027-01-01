@@ -202,7 +202,7 @@ $$\text{Node ID} = \text{SHA-256}\left(\text{schema\_type} + \text{":"} + \text{
 
 ### 5.3. Learning Mode `.cyglab` Checkpoints
 
-Learning Mode checkpoints (`.cyglab`) extend `GraphStore.export_session(..., redact_credentials=True)` with CyGuide's `learning_state` table, owned by [`cyguide/coordination/checkpoints.py`](../../cyguide/coordination/checkpoints.py) (with [`cyguide/coordination/migrations.py`](../../cyguide/coordination/migrations.py) retained as a compatibility re-export shim) and consumed by [`cyguide/pedagogy/learning.py`](../../cyguide/pedagogy/learning.py):
+Learning Mode checkpoints (`.cyglab`) extend `GraphStore.export_session(..., redact_credentials=True)` with CyGuide's `learning_state` table, owned by [`cyguide/coordination/checkpoints.py`](../../cyguide/coordination/checkpoints.py) and consumed by [`cyguide/pedagogy/learning.py`](../../cyguide/pedagogy/learning.py):
 
 ```sql
 CREATE TABLE IF NOT EXISTS learning_state (
