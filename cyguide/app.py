@@ -3,29 +3,39 @@
 import asyncio
 import json
 import os
-from typing import TYPE_CHECKING, Any
-from uuid import UUID
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from textual import events, work
-from textual.app import App, ComposeResult, SystemCommand
+from textual import work
+from textual.app import App, SystemCommand
 from textual.binding import Binding
-from textual.command import (
-    CommandInput,
-    CommandList,
-    CommandPalette,
-    DiscoveryHit,
-    Hits,
-    SearchIcon,
-)
-from textual.containers import Horizontal, Vertical
-from textual.message import Message
-from textual.system_commands import SystemCommandsProvider
-from textual.widgets import Button, Label, LoadingIndicator
+from textual.command import SearchIcon
 
-from cyguide.common import is_placeholder_key
-from cyguide.ui.presentation import build_wordmark
+from cyguide.common.preferences import PreferencesStore
+from cyguide.coordination.config_service import ConfigService
+from cyguide.coordination.ether.discovery import load_registry
+from cyguide.coordination.runtime import RuntimeCoordinator
+from cyguide.paths import (
+    get_default_checkpoints_dir,
+    get_default_data_dir,
+    get_default_db_path,
+    get_default_exports_dir,
+    get_default_reports_dir,
+    get_default_scratchpad_path,
+    get_default_settings_path,
+)
 from cyguide.ui.styles import STYLESHEET_PATHS
-from cyguide.ui.widgets.controls import ShortcutHints
+from cyguide.ui.widgets.command_palette import (
+    CyGuideCommandInput as CyGuideCommandInput,
+)
+from cyguide.ui.widgets.command_palette import (
+    CyGuideCommandPalette as CyGuideCommandPalette,
+)
+from cyguide.ui.widgets.command_palette import (
+    CyGuideSystemCommandsProvider as CyGuideSystemCommandsProvider,
+)
+from cyguide.ui.widgets.command_palette import (
+    ToolHealthChanged as ToolHealthChanged,
+)
 
 if TYPE_CHECKING:
     from cyguide.coordination.dashboard import HomeItem
@@ -41,241 +51,6 @@ from cyguide.ui.compat import setup_textual_compat, setup_thin_scrollbars
 
 setup_thin_scrollbars()
 setup_textual_compat()
-
-
-class ToolHealthChanged(Message):
-    """Event emitted when tool health status changes."""
-
-    def __init__(self, health: dict) -> None:
-        super().__init__()
-        self.health = health
-
-
-class CyGuideSystemCommandsProvider(SystemCommandsProvider):
-    """Command palette provider that preserves natural menu order without alphabetical sorting."""
-
-    async def discover(self) -> Hits:
-        for name, help_text, callback, discover in self.app.get_system_commands(self.screen):
-            if discover:
-                yield DiscoveryHit(
-                    name,
-                    callback,
-                    help=help_text,
-                )
-
-
-class CyGuideCommandInput(CommandInput):
-    """Command input that delegates left/right arrow navigation to the palette."""
-
-    def action_cursor_right(self, select: bool = False) -> None:
-        if self.cursor_position >= len(self.value) and not self._suggestion:
-            palette = self.screen
-            if isinstance(palette, CyGuideCommandPalette):
-                palette.handle_right_arrow()
-                return
-        super().action_cursor_right(select)
-
-    def action_cursor_left(self, select: bool = False) -> None:
-        if self.cursor_position <= 0 and not self.value:
-            palette = self.screen
-            if isinstance(palette, CyGuideCommandPalette):
-                palette.handle_left_arrow()
-                return
-        super().action_cursor_left(select)
-
-
-class CyGuideCommandPalette(CommandPalette):
-    """Command palette with left/right arrow sub-menu navigation and highlight memory."""
-
-    def __init__(
-        self,
-        providers=None,
-        *,
-        placeholder: str = "Search for commands…",
-        is_sub_palette: bool = False,
-        parent_action=None,
-        name: str | None = None,
-        id: str | None = None,
-        classes: str | None = None,
-    ) -> None:
-        super().__init__(
-            providers=providers,
-            placeholder=placeholder,
-            name=name,
-            id=id,
-            classes=classes,
-        )
-        self.is_sub_palette = is_sub_palette
-        self.parent_action = parent_action
-        self._previous_focus: Any = None
-
-    def compose(self) -> ComposeResult:
-        with Vertical(id="--container"):
-            yield Label(
-                "Command Palette needs 80 × 24.\nResize or press Esc to close.",
-                id="palette_minimum",
-                markup=False,
-            )
-            with Horizontal(id="palette_header_row"):
-                yield Label(
-                    build_wordmark("  /  Command Palette"),
-                    id="palette_header_title",
-                    markup=False,
-                )
-                yield ShortcutHints(
-                    "[Esc] Close",
-                    "[Up/Down] Select",
-                    "[Right] Open",
-                    id="palette_nav_hint",
-                )
-            with Horizontal(id="--input"):
-                yield SearchIcon()
-                yield CyGuideCommandInput(placeholder=self._placeholder, select_on_focus=False)
-                if not self.run_on_select:
-                    yield Button("\u25b6")
-            with Vertical(id="--results"):
-                yield CommandList()
-                yield Label(
-                    "No matching commands. Press Esc to close or clear your search.",
-                    id="palette_empty_label",
-                    classes="hidden",
-                    markup=False,
-                )
-                yield LoadingIndicator()
-
-    def _refresh_command_list(
-        self, command_list: CommandList, commands: list, clear_current: bool
-    ) -> None:
-        super()._refresh_command_list(
-            command_list, commands, clear_current
-        )  # codeguard: ignore[PRIVATE_STATE_LEAK,PRIVATE_STATE_LEAK_REGEX]
-        try:
-            empty_label = self.query_one("#palette_empty_label", Label)
-            cmd_input = self.query_one(CyGuideCommandInput)
-            has_query = bool(cmd_input.value.strip())
-            empty_label.set_class(
-                not (has_query and command_list.option_count == 0),
-                "hidden",
-            )
-        except Exception:
-            pass
-        last = getattr(self.app, "last_palette_highlight", None)
-        if last is not None and command_list.option_count > 0:
-            if isinstance(last, int) and 0 <= last < command_list.option_count:
-                command_list.highlighted = last
-            elif isinstance(last, str):
-                for i, o in enumerate(command_list.options):
-                    if last.lower() in str(o.prompt).lower():
-                        command_list.highlighted = i
-                        break
-
-    def on_mount(self) -> None:
-        self._apply_responsive_layout(self.size)
-
-        def sync_focus() -> None:
-            if self.has_class("too-small"):
-                self.set_focus(None)
-
-        self.call_after_refresh(sync_focus)
-
-    def on_resize(self, event: events.Resize) -> None:
-        self._apply_responsive_layout(event.size)
-
-    def _apply_responsive_layout(self, size: Any) -> None:
-        was_small = self.has_class("too-small")
-        small = size.width < 80 or size.height < 24
-        if small and not was_small:
-            if self.focused is not None:
-                self._previous_focus = self.focused
-            self.set_focus(None)
-        self.set_class(small, "too-small")
-        if small:
-            self.set_focus(None)
-        elif was_small and not small:
-            target = self._previous_focus
-            if target is None or not target.is_mounted or not target.display:
-                try:
-                    target = self.query_one(CyGuideCommandInput)
-                except Exception:
-                    target = None
-            if target is not None:
-                target.focus()
-
-    def handle_right_arrow(self) -> None:
-        if self.has_class("too-small"):
-            return
-        try:
-            command_list = self.query_one(CommandList)
-            if command_list.option_count > 0:
-                if command_list.highlighted is None:
-                    command_list.highlighted = 0
-                opt = command_list.options[command_list.highlighted]
-                prompt_str = str(opt.prompt)
-                clean_title = prompt_str.split("  ")[0].strip()
-                self.app.last_palette_highlight = clean_title
-                self.app.navigating_sub_palette = True
-                self._action_command_list("select")
-        except Exception:
-            pass
-
-    def handle_left_arrow(self) -> None:
-        if self.has_class("too-small"):
-            return
-        if self.is_sub_palette:
-            self.dismiss()
-            if self.parent_action is not None:
-                self.parent_action()
-            else:
-                self.app.action_command_palette(preserve_highlight=True)
-        else:
-            self._action_escape()
-
-    def on_unmount(self) -> None:
-        if not self.is_sub_palette and not getattr(self.app, "navigating_sub_palette", False):
-            self.app.last_palette_highlight = None
-
-    async def on_tool_health_changed(self, event: Any) -> None:
-        """Refresh command list in real time when tool health status changes."""
-        try:
-            cmd_input = self.query_one(CyGuideCommandInput)
-            self._search_for(cmd_input.value)
-        except Exception:
-            pass
-
-    async def on_cy_guide_app_tool_health_changed(self, event: Any) -> None:
-        await self.on_tool_health_changed(event)
-
-    def on_key(self, event: events.Key) -> None:
-        if self.has_class("too-small"):
-            if event.key in ("right", "left", "up", "down", "enter", "pageup", "pagedown"):
-                event.stop()
-            return
-        if event.key == "right":
-            event.stop()
-            self.handle_right_arrow()
-        elif event.key == "left":
-            event.stop()
-            self.handle_left_arrow()
-
-
-import subprocess
-from typing import Any, Dict, List, Optional
-
-from cyguide.common.preferences import PreferencesStore
-from cyguide.coordination.config_service import ConfigService
-from cyguide.coordination.ether.discovery import load_registry
-from cyguide.coordination.ether.execution import local_caller
-from cyguide.coordination.ether.persistence import initialized_store, learning_sandbox
-from cyguide.coordination.power_facade import PowerWorkspaceFacade
-from cyguide.paths import (
-    get_default_checkpoints_dir,
-    get_default_data_dir,
-    get_default_db_path,
-    get_default_exports_dir,
-    get_default_reports_dir,
-    get_default_scratchpad_path,
-    get_default_settings_path,
-)
 
 
 def _load_dashboard() -> Any:
@@ -395,13 +170,10 @@ class CyGuideApp(App):
         self.chooser_enabled = chooser_enabled
         self.selected_session_id: Optional[str] = None
         self.selected_workspace_id: Optional[str] = None
-        self.user_env: Dict[str, str] = os.environ.copy()
-        self.user_shell: str = "/bin/bash"
 
         from cyguide.ui.widgets.markdown import CYGUIDE_MARKDOWN_THEME
 
         self.console.push_theme(CYGUIDE_MARKDOWN_THEME)
-        self._cached_tool_health: Dict[str, Dict[str, Any]] = {}
         self._home_refresh_needed: bool = False
         self.navigating_sub_palette: bool = False
         self.last_palette_highlight: Optional[Any] = None
@@ -442,6 +214,69 @@ class CyGuideApp(App):
         # Multi-key profiles and active key configuration
         self.use_cloud_api: bool = self.settings.get("use_cloud_api", True)
         self.cloud_keys, self.active_key_id = self.config_service.load_cloud_key_state()
+
+        self.runtime = RuntimeCoordinator(
+            data_dir=self.data_dir,
+            db_path=self.db_path,
+            tools_dir=self.tools_dir,
+            use_ollama=self.use_ollama,
+            ollama_model=self.ollama_model,
+            use_cloud_api=self.use_cloud_api,
+            cloud_keys=self.cloud_keys,
+            active_key_id=self.active_key_id,
+            course_source=self._course_source,
+            capture_shell_env=self.capture_shell_env,
+            on_health_changed=self._broadcast_tool_health_changed,
+            registry_loader=lambda tools_dir: load_registry(tools_dir),
+        )
+
+    @property
+    def store(self) -> Any:
+        return self.runtime.store
+
+    @store.setter
+    def store(self, value: Any) -> None:
+        self.runtime.store = value
+
+    @property
+    def registry(self) -> Any:
+        return self.runtime.registry
+
+    @registry.setter
+    def registry(self, value: Any) -> None:
+        self.runtime.registry = value
+
+    @property
+    def explainer(self) -> Any:
+        return self.runtime.explainer
+
+    @explainer.setter
+    def explainer(self, value: Any) -> None:
+        self.runtime.explainer = value
+
+    @property
+    def _cached_tool_health(self) -> Dict[str, Dict[str, Any]]:
+        return self.runtime.cached_tool_health
+
+    @_cached_tool_health.setter
+    def _cached_tool_health(self, value: Dict[str, Dict[str, Any]]) -> None:
+        self.runtime.cached_tool_health = value
+
+    @property
+    def user_env(self) -> Dict[str, str]:
+        return self.runtime.user_env
+
+    @user_env.setter
+    def user_env(self, value: Dict[str, str]) -> None:
+        self.runtime.user_env = value
+
+    @property
+    def user_shell(self) -> str:
+        return self.runtime.user_shell
+
+    @user_shell.setter
+    def user_shell(self, value: str) -> None:
+        self.runtime.user_shell = value
 
     def get_active_cloud_key(self) -> Optional[Dict[str, Any]]:
         """Return the active cloud key profile dictionary."""
@@ -587,46 +422,12 @@ class CyGuideApp(App):
 
     def detect_user_shell(self) -> str:
         """Find the user's default shell."""
-        return os.environ.get("SHELL", "/bin/bash")
+        return self.runtime.detect_user_shell()
 
     def get_shell_environment(self, *, force_subshell: bool = False) -> Dict[str, str]:
-        """Capture the full shell environment.
-
-        If already running within an active user environment (PATH contains user/home bins),
-        returns a copy of os.environ immediately without forking an expensive login subshell.
-        When ``capture_shell_env`` is False and ``force_subshell`` is False, returns a copy
-        of ``os.environ`` without spawning a login subshell.
-        """
-        current_env = os.environ.copy()
-        if not self.capture_shell_env and not force_subshell:
-            return current_env
-
-        if not force_subshell:
-            path = current_env.get("PATH", "")
-            home = current_env.get("HOME", "")
-            if home and (
-                home in path
-                or "/Users" in path
-                or "/home" in path
-                or "/opt" in path
-                or "/usr/local/bin" in path
-            ):
-                return current_env
-
-        shell = self.detect_user_shell()
-        try:
-            # Run a login shell to capture the fully resolved environment
-            result = subprocess.run(
-                [shell, "-l", "-c", "env"], capture_output=True, text=True, timeout=2
-            )
-            env = {}
-            for line in result.stdout.splitlines():
-                if "=" in line:
-                    key, _, val = line.partition("=")
-                    env[key] = val
-            return env if env else current_env
-        except Exception:
-            return current_env
+        """Capture the full shell environment."""
+        self.runtime.capture_shell_env = self.capture_shell_env
+        return self.runtime.get_shell_environment(force_subshell=force_subshell)
 
     @work(exclusive=True, group="shell_env")
     async def _async_load_shell_env(self) -> None:
@@ -640,49 +441,17 @@ class CyGuideApp(App):
         except Exception:
             pass
 
+    def _broadcast_tool_health_changed(self, new_health: Dict[str, Dict[str, Any]]) -> None:
+        msg = ToolHealthChanged(new_health)
+        for s in list(getattr(self, "screen_stack", [])):
+            try:
+                s.post_message(msg)
+            except Exception:
+                pass
+
     def check_and_update_tool_health(self) -> Dict[str, Dict[str, Any]]:
         """Check current tool health against registered tools, update cache, and broadcast changes if any."""
-        reg = getattr(self, "registry", None)
-        if not reg:
-            return getattr(self, "_cached_tool_health", {}) or {}
-
-        try:
-            from cyguide.coordination.diagnostics import DiagnosticEngine
-
-            new_health = DiagnosticEngine.check_tool_health(reg)
-        except Exception:
-            return getattr(self, "_cached_tool_health", {}) or {}
-
-        old_health = getattr(self, "_cached_tool_health", {}) or {}
-
-        changed = False
-        if not old_health or len(old_health) != len(new_health):
-            changed = True
-        else:
-            for k, v in new_health.items():
-                if k not in old_health:
-                    changed = True
-                    break
-                old_v = old_health[k]
-                if (
-                    old_v.get("status") != v.get("status")
-                    or old_v.get("healthy") != v.get("healthy")
-                    or old_v.get("binary") != v.get("binary")
-                ):
-                    changed = True
-                    break
-
-        self._cached_tool_health = new_health
-
-        if changed:
-            msg = ToolHealthChanged(new_health)
-            for s in list(getattr(self, "screen_stack", [])):
-                try:
-                    s.post_message(msg)
-                except Exception:
-                    pass
-
-        return new_health
+        return self.runtime.check_and_update_tool_health()
 
     def _async_refresh_tool_health_cache(self) -> None:
         """Cache tool health diagnostics and broadcast any state changes."""
@@ -690,17 +459,11 @@ class CyGuideApp(App):
 
     async def on_mount(self) -> None:
         """Initialize the core components and open the requested start screen."""
-        self.user_shell = self.detect_user_shell()
-        self.user_env = os.environ.copy()
+        self.learning_mode_tool = "nmap"  # Default
+        await self.runtime.initialize(settings=self.settings)
         if self.capture_shell_env:
             self._async_load_shell_env()
 
-        self.learning_mode_tool = "nmap"  # Default
-        # 1. Initialize Engines
-        self.registry = load_registry(self.tools_dir)
-
-        # Initial tool health check and start real-time periodic watcher
-        self.check_and_update_tool_health()
         if self.tool_health_interval is not None and self.tool_health_interval > 0:
             self._tool_health_timer = self.set_interval(
                 self.tool_health_interval,
@@ -708,38 +471,15 @@ class CyGuideApp(App):
                 name="tool_health_watcher",
             )
 
-        self.store = await initialized_store(self.db_path)
-
-        # Ensure singleton Learning Sandbox exists
-        (
-            self.learning_ws_id,
-            self.learning_session_id,
-        ) = await learning_sandbox(self.store)
-
-        # Setup Explainer
-        self.reload_explainer()
-
-        self.local_caller = local_caller()
-        self.power_facade = PowerWorkspaceFacade.for_store(self.store, self.registry)
-        self.executor = self.power_facade.executor
-        self.power_facade.user_env = self.user_env
-        self.power_facade.user_shell = self.user_shell
-        self.workspace_repo = self.power_facade.workspaces
+        self.learning_ws_id = self.runtime.learning_ws_id
+        self.learning_session_id = self.runtime.learning_session_id
+        self.explainer_backend = self.runtime.explainer
+        self.local_caller = self.runtime.local_caller
+        self.power_facade = self.runtime.power_facade
+        self.executor = self.power_facade.executor if self.power_facade else None
+        self.workspace_repo = self.power_facade.workspaces if self.power_facade else None
         self.workspaces = self.workspace_repo
-
-        from cyguide.pedagogy.learning import LearningSession
-
-        self.learning_session = LearningSession(
-            course_source=self._course_source,
-            course_progress_dir=None if self.db_path == ":memory:" else self.data_dir,
-            store=self.store,
-            registry=self.registry,
-            execution=self.power_facade.execution,
-            caller=self.local_caller,
-            explainer=getattr(self, "explainer", None),
-            session_id=UUID(self.learning_session_id) if self.learning_session_id else None,
-            workspace_id=UUID(self.learning_ws_id) if self.learning_ws_id else None,
-        )
+        self.learning_session = self.runtime.learning_session
 
         # 2. Setup UI
         self._configure_dashboard()
@@ -830,45 +570,20 @@ class CyGuideApp(App):
 
     def reload_explainer(self) -> None:
         """Setup or reload explanation backend based on current settings and environment."""
-        ollama_base_url = self.settings.get("ollama_base_url", "http://localhost:11434")
-        from cyguide.pedagogy.explainer import CloudKeyProfile, ExplanationTutor, OllamaBackend
-
-        profiles: List[CloudKeyProfile] = []
-        if hasattr(self, "cloud_keys") and self.cloud_keys:
-            for k in self.cloud_keys:
-                raw_k = k.get("api_key")
-                if raw_k and not is_placeholder_key(raw_k):
-                    profiles.append(CloudKeyProfile.from_dict(k))
-
-        ollama_fallback = (
-            OllamaBackend(model=self.ollama_model, base_url=ollama_base_url)
-            if self.use_ollama
-            else None
-        )
-        self.explainer_backend = ExplanationTutor(
-            profiles=profiles,
+        self.explainer_backend = self.runtime.reload_explainer(
+            settings=self.settings,
+            use_ollama=self.use_ollama,
+            ollama_model=self.ollama_model,
+            use_cloud_api=getattr(self, "use_cloud_api", True),
+            cloud_keys=getattr(self, "cloud_keys", None),
             active_key_id=getattr(self, "active_key_id", None),
-            fallback_to_ollama=self.use_ollama,
-            ollama_backend=ollama_fallback,
-            prefer_ollama=self.use_ollama,
-            cloud_enabled=getattr(self, "use_cloud_api", True),
         )
-
-        self.explainer = self.explainer_backend
-        if hasattr(self, "learning_session") and self.learning_session:
-            self.learning_session.reload_explainer(self.explainer)
-        if hasattr(self, "power_facade") and self.power_facade:
-            self.power_facade.explainer = self.explainer
 
     def reload_registry(self) -> None:
         """Reload the tool registry if tools_dir changed."""
-        self.registry = load_registry(self.tools_dir)
+        self.runtime.reload_registry(tools_dir=self.tools_dir)
         if hasattr(self, "power_facade") and self.power_facade is not None:
-            self.power_facade.replace_registry(self.registry)
             self._configure_dashboard()
-        if hasattr(self, "learning_session") and self.learning_session is not None:
-            self.learning_session.replace_registry(self.registry)
-        self._async_refresh_tool_health_cache()
 
     async def on_unmount(self) -> None:
         """Cleanup resources before exit."""
@@ -883,12 +598,7 @@ class CyGuideApp(App):
         except Exception:
             pass
         self.flush_settings()
-        if hasattr(self, "power_facade") and self.power_facade is not None:
-            await self.power_facade.shutdown()
-        if hasattr(self, "executor") and self.executor is not None:
-            await self.executor.shutdown()
-        if hasattr(self, "store") and self.store is not None:
-            await self.store.close()
+        await self.runtime.shutdown()
 
     def action_toggle_animations(self) -> None:
         """Toggle UI animations on or off via the command palette."""
@@ -938,54 +648,28 @@ class CyGuideApp(App):
 
     async def switch_database(self, new_db_path: str) -> None:
         """Safely switch to a new database file, migrating schemas and rebinding engines."""
-        if not new_db_path:
+        switched = await self.runtime.switch_database(
+            new_db_path,
+            on_before_swap=lambda old_power: old_power.remove_job_status_change(
+                self._home_job_changed
+            ),
+        )
+        if not switched:
             return
-        if (
-            getattr(self, "db_path", None) == new_db_path
-            and getattr(self, "store", None) is not None
-        ):
-            return
 
-        if new_db_path != ":memory:":
-            os.makedirs(os.path.dirname(os.path.abspath(new_db_path)), mode=0o700, exist_ok=True)
-
-        from cyguide.pedagogy.learning import LearningSession
-
-        new_store = await initialized_store(new_db_path)
-        try:
-            workspace, session = await learning_sandbox(new_store)
-            power = PowerWorkspaceFacade.for_store(new_store, self.registry)
-            learning = LearningSession(
-                new_store,
-                self.registry,
-                power.execution,
-                course_source=self._course_source,
-                course_progress_dir=None if new_db_path == ":memory:" else self.data_dir,
-                explainer=self.explainer,
-                session_id=UUID(session),
-                workspace_id=UUID(workspace),
-                caller=self.local_caller,
-            )
-            if self.learning_session.scan_in_progress or self.power_facade.get_active_jobs_count():
-                raise RuntimeError("Finish active jobs before switching databases.")
-        except BaseException:
-            await new_store.close()
-            raise
-
-        old_store, old_power = self.store, self.power_facade
-        self.db_path, self.store = new_db_path, new_store
-        self.learning_ws_id, self.learning_session_id = workspace, session
-        self.learning_session = learning
-        self.power_facade, self.executor = power, power.executor
-        old_power.remove_job_status_change(self._home_job_changed)
-        self.workspace_repo = self.workspaces = power.workspaces
+        self.db_path = self.runtime.db_path
+        self.learning_ws_id = self.runtime.learning_ws_id
+        self.learning_session_id = self.runtime.learning_session_id
+        self.learning_session = self.runtime.learning_session
+        self.power_facade = self.runtime.power_facade
+        self.executor = self.power_facade.executor if self.power_facade else None
+        self.workspace_repo = self.workspaces = (
+            self.power_facade.workspaces if self.power_facade else None
+        )
         self._configure_dashboard()
         self.selected_session_id = self.selected_workspace_id = None
         self.save_settings({"db_path": new_db_path})
         self.mark_home_refresh_needed()
-        await old_power.shutdown()
-        await old_power.executor.shutdown()
-        await old_store.close()
 
     def action_toggle_ollama(self) -> None:
         """Toggle local Ollama LLM mode on or off."""

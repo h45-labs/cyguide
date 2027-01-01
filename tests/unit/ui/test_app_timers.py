@@ -146,7 +146,7 @@ def test_get_shell_environment_path_heuristic_skips_subshell(monkeypatch):
     monkeypatch.setenv("PATH", "/home/alice/.local/bin:/usr/bin")
 
     app = CyGuideApp(db_path=":memory:", capture_shell_env=True)
-    with patch("cyguide.app.subprocess.run") as mock_run:
+    with patch("cyguide.coordination.runtime.subprocess.run") as mock_run:
         env = app.get_shell_environment()
 
     mock_run.assert_not_called()
@@ -164,12 +164,15 @@ def test_get_shell_environment_captures_subshell_even_under_ci_env_vars(monkeypa
 
     app = CyGuideApp(db_path=":memory:", capture_shell_env=True)
     fake_proc = MagicMock(stdout="PATH=/custom/bin:/usr/bin\nFOO=bar=baz\n")
-    with patch("cyguide.app.subprocess.run", return_value=fake_proc) as mock_run:
+    with patch("cyguide.coordination.runtime.subprocess.run", return_value=fake_proc) as mock_run:
         env = app.get_shell_environment()
 
-    mock_run.assert_called_once_with(
-        ["/bin/sh", "-l", "-c", "env"], capture_output=True, text=True, timeout=2
-    )
+    mock_run.assert_called_once()
+    assert mock_run.call_args.args == (["/bin/sh", "-l", "-c", "env"],)
+    assert mock_run.call_args.kwargs["capture_output"] is True
+    assert mock_run.call_args.kwargs["text"] is True
+    assert mock_run.call_args.kwargs["timeout"] == 2
+    assert "env" in mock_run.call_args.kwargs
     assert env == {"PATH": "/custom/bin:/usr/bin", "FOO": "bar=baz"}
 
 
@@ -180,13 +183,13 @@ def test_get_shell_environment_respects_capture_flag_and_force_subshell(monkeypa
     monkeypatch.setenv("SHELL", "/bin/bash")
 
     app = CyGuideApp(db_path=":memory:", capture_shell_env=False)
-    with patch("cyguide.app.subprocess.run") as mock_run:
+    with patch("cyguide.coordination.runtime.subprocess.run") as mock_run:
         env = app.get_shell_environment()
     mock_run.assert_not_called()
     assert env["PATH"] == "/usr/bin:/bin"
 
     fake_proc = MagicMock(stdout="CAPTURED=1\n")
-    with patch("cyguide.app.subprocess.run", return_value=fake_proc) as mock_run:
+    with patch("cyguide.coordination.runtime.subprocess.run", return_value=fake_proc) as mock_run:
         env = app.get_shell_environment(force_subshell=True)
     mock_run.assert_called_once()
     assert env == {"CAPTURED": "1"}
@@ -198,7 +201,10 @@ def test_get_shell_environment_falls_back_on_subprocess_error(monkeypatch):
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
 
     app = CyGuideApp(db_path=":memory:", capture_shell_env=True)
-    with patch("cyguide.app.subprocess.run", side_effect=subprocess.TimeoutExpired("sh", 2)):
+    with patch(
+        "cyguide.coordination.runtime.subprocess.run",
+        side_effect=subprocess.TimeoutExpired("sh", 2),
+    ):
         env = app.get_shell_environment()
 
     assert env["PATH"] == "/usr/bin:/bin"

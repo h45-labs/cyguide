@@ -10,6 +10,7 @@ from uuid import UUID
 
 from ether import ActionValidationError as ActionValidationError
 from ether import ExecutionSession, SupervisedExecutionService
+from ether import sanitize_subprocess_env as sanitize_subprocess_env
 from ether.schemas.power import ActionRequest, ActionSource
 
 if TYPE_CHECKING:
