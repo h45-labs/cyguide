@@ -66,6 +66,41 @@ Tool output and imported content are untrusted. Keep subprocesses out of widgets
 
 Keep new general-purpose adapters, execution features, schema definitions and graph migrations in [Ether](https://github.com/h45-labs/ether). For a dependency change, update the verified source, refresh the [schema registry](SCHEMA_REGISTRY.md) and repeat the [wheel and invocation checks](ROADMAP.md#integration-and-rollback). Check [repository protection tiers](../../AGENTS.md#file-protection-tiers) before changing coordination or pedagogy.
 
+## Target architecture
+
+Agreed on 2027-01-01 for Phase 1.5 ([#78](https://github.com/h45-labs/cyguide/issues/78)) from the [#77](https://github.com/h45-labs/cyguide/issues/77) read-only audit. Existing modules (`CourseSource`, `PowerWorkspaceFacade`, `WorkspaceRepository`, `cyguide/coordination/ether/*`) stay in place where separation adds no value; upstream execution, adapters, schemas and graph storage remain in Ether.
+
+### Call paths
+
+- **CLI (`cyguide/cli/`):** `router.py` and command modules call `cyguide/coordination/` (`checkpoints.py`, `config_service.py`, `diagnostics.py`, `reporter.py`, `ether/*`) and `LearningSession` without importing Textual screens or executing import-time UI patches.
+- **Textual UI (`cyguide/app.py`, `cyguide/ui/screens/`):** `CyGuideApp` hosts navigation and screen lifecycles and delegates runtime state (shell-env probing, tool-health cache, store/registry/explainer hot-swap) to `cyguide/coordination/runtime.py`. Screens route all state changes through `LearningSession`, `PowerWorkspaceFacade`, `DashboardService`, `CourseSource`, `config_service.py`, `checkpoints.py`, and `reporter.py`.
+
+### Responsibility ownership
+
+| Concern | Target owner | Notes |
+| --- | --- | --- |
+| Session transitions & screen routing | `CyGuideApp` (`cyguide/app.py`) + `DashboardService` | Preserves shortcuts, resume-without-replay and CLI compatibility. |
+| Lab checkpoint storage & `.cyglab` decoding | `cyguide/coordination/checkpoints.py` | Single decoder, schema migration (absorbs `migrations.py`), `0o600` atomic write, symlink rejection, corrupt-file isolation. `LearningSession` hydrates/extracts live state through it; UI modals and CLI call it directly. |
+| Configuration, key profiles & validation | `cyguide/coordination/config_service.py` + `PreferencesStore` | Absorbs `KeyProfileManager`, `PROVIDER_PRESETS`, path/probe validation and atomic apply/reset; `ConfigModal` stays pure UI. Deletes 6 unused `*ConfigProvider` classes and 7 dead `CyGuideApp` palette forwarders. |
+| Runtime lifecycle, shell-env & tool health | `cyguide/coordination/runtime.py` | Moves subprocess shell probing, tool-health polling and store/registry/explainer hot-swap off `CyGuideApp`. `CyGuideApp` retains read-through properties (`store`, `registry`, `explainer`) during migration. |
+| Rendering & styles | `cyguide/ui/screens/`, `cyguide/ui/widgets/`, `cyguide/ui/presentation.py`, `cyguide/ui/styles/` | Pure presentation/schema-order formatting moves to `presentation.py`; export naming/writing moves to `reporter.py`; `style.css` splits into per-screen TCSS loaded via `CSS_PATH`; `ThinScrollBarRender` moves to `cyguide/ui/widgets/scrollbar.py`. |
+| Textual compatibility patches | `cyguide/ui/compat.py` | Explicit single bootstrap call at TUI entry (no import-time side effects); internal helpers named per upstream Textual issue. |
+| Background tasks & cancellation | `LearningSession` (Learning) / `PowerWorkspaceFacade` (Power) / Textual `@work(exclusive=True)` (UI) | Long work never blocks the UI loop; cancellation propagates to the owning Ether execution handle. |
+| Execution, adapters, schemas & graph storage | Upstream [Ether](https://github.com/h45-labs/ether) (`ether-core`) | Accessed only through `cyguide/coordination/ether/` and `PowerWorkspaceFacade` (enforced by `tests/unit/test_ether_boundary.py`). |
+
+### Planned extractions for [#79](https://github.com/h45-labs/cyguide/issues/79)
+
+Each slice lands independently with behavior tests and is reversible via a single PR revert:
+
+| Slice | Problem | Target interface & compatibility | Verification | Rollback |
+| --- | --- | --- | --- | --- |
+| **Repo & naming hygiene** | Untracked root clutter (`output/`, `tmp/`, `scratchpad.md`, `.scratch/`, `examples/`), tracked generated `docs/benchmarks/preview.html`, inverted screen filenames (`home.py`=`DashboardScreen`, `learner_home.py`=`HomeScreen`), unused `pyperclip`, `command_pallete.png` typo. | Clean `.gitignore`, rename `home.py` → `dashboard.py` & `learner_home.py` → `home.py` (updating `SCREENS` and `_SCREEN_MAP`), drop `pyperclip`. | `ruff`, `tier0`, `verify_wheel.py`, link check. | Revert commit; no data-format impact. |
+| **Lab checkpoint archive** | Dual sync/async `.cyglab` decoders, `UnboundLocalError` in `list_checkpoints` on corrupt files, shadowed `_resolve_tool_context` in `learning.py`, UI/CLI coupled to `LearningSession` statics. | `cyguide/coordination/checkpoints.py` exposes save/load/list/rename/delete; preserves `.cyglab` schema & legacy column fallbacks; removes shadowed `_resolve_tool_context`. | Checkpoint unit/corrupt-file/symlink tests + `learning` suite. | Revert commit; `.cyglab` format unchanged. |
+| **Configuration & dead providers** | `ConfigModal` (2,236 LOC) owns `KeyProfileManager`, apply/reset, and 278 LOC of dead `*ConfigProvider` classes. | `config_service.py` owns profile/preset/apply/reset interface; `ConfigModal` delegates to it; deletes dead providers and `CyGuideApp` forwarders. | Settings/config unit + pilot tests. | Revert commit; `preferences.json` schema unchanged. |
+| **Textual compat & scrollbar** | Importing `ThinScrollBarRender` triggers 1,100 LOC of import-time Textual monkeypatches; 3 redundant explicit calls. | Pure `cyguide/ui/widgets/scrollbar.py`; explicit `setup_textual_compat()` called once at TUI startup. | `tests/unit/ui/test_textual_compat.py` + startup tests. | Revert commit. |
+| **App shell & runtime** | `cyguide/app.py` (1,235 LOC, #1 Python churn hotspot) mixes palette UI, subprocess shell probing, tool health and store/explainer hot-swap. | `ui/widgets/command_palette.py` + `coordination/runtime.py`; `CyGuideApp` preserves read-through `store`/`registry`/`explainer` properties. | Startup, palette, diagnostics & `proof` tests. | Revert commit. |
+| **Screen helpers & TCSS** | Duplicated export slugging in `learning.py`/`power.py`, inline schema formatting in `home.py`, 4,638-LOC `style.css` monolith. | `reporter.py` owns export naming/writing; `presentation.py` owns schema ordering/formatting; `cyguide/ui/styles/` per-screen TCSS via `CSS_PATH`. | `tier0`, `fast`, `proof`, wheel packaging check (CSS included). | Revert commit. |
+
 ## Architectural decisions
 
 [ADR-01 through ADR-19 and original diagrams](https://github.com/h45-labs/cyguide/blob/b22bd204f7b71106237d8c41ae1df2c0c9827f5f/docs/developer/ARCHITECTURE.md#10-architectural-decision-records-adrs) preserve the original design rationale. Some refer to a bundled engine, older paths and proposed investigation features. For current responsibilities, see [Current application](#current-application) and the [decision map](planning-decisions.md).

@@ -4,8 +4,9 @@ These terms describe the [accepted design](docs/developer/planning-decisions.md)
 
 ## Learning
 
+- **Home** — Personal landing screen for opening Learn or Practice and resuming recent work without replaying actions.
 - **Learn** — Dashboard for finding a tool, previewing recipes and opening Learning Mode or Courses.
-- **Practice** — Planned label for Power Mode, preserving independent tool use.
+- **Practice** — Dashboard for organizing personal workspaces and opening sessions in Power Mode.
 - **Provider** — A named group of courses in the [local course model](docs/developer/ARCHITECTURE.md#local-courses).
 - **Course** — An ordered sequence of lessons. Course data determines the order independently of the tool registry.
 - **Lesson** — A title and plain-text reading with optional tool references. Reading a lesson never runs a tool.
