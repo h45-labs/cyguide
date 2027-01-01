@@ -3,8 +3,7 @@
 Tool execution, adapters, finding schemas, and `GraphStore` live upstream in `ether-core` (`h45-labs/ether`, pinned at `0.1.5` in `pyproject.toml`). CyGuide integrates with Ether through `cyguide/coordination/ether/` (`discovery.py`, `execution.py`, `persistence.py`, `evidence.py`), `cyguide/coordination/power_facade.py`, and `cyguide/pedagogy/`. Direct `ether.*` imports are pinned in `tests/unit/test_ether_boundary.py`. Do not recreate legacy `cyguide/engine/` modules.
 
 ## 1. Core Architecture & Lifecycles
-- **Deep Modules**: Execution and gateway complexity live in `ether-core` (`ether.ExecutionSession`, `ether.ActionGateway`, `ether.Executor`) behind CyGuide's coordination facades: `PowerWorkspaceFacade` (`cyguide/coordination/power_facade.py`), `InvestigationSession` (`cyguide/coordination/session.py`), and `cyguide/coordination/ether/execution.py`.
-   - *Failure mode* — Loading optional clients eagerly increases app import latency.
+- **Deep Modules**: Execution and gateway complexity live in `ether-core` (`ether.ExecutionSession`, `ether.ActionGateway`, `ether.Executor`) behind CyGuide's coordination facades: `PowerWorkspaceFacade` (`cyguide/coordination/power_facade.py`), `InvestigationSession` (`cyguide/coordination/session.py`), `RuntimeCoordinator` (`cyguide/coordination/runtime.py`), and `cyguide/coordination/ether/execution.py`.
 - **Decoupled Startup Network Stacks**: Never import heavy HTTP clients (`httpx`, `openai`, `anthropic`, `dotenv`) at root package level or during app startup. Primitives like `is_placeholder_key` live in `cyguide/common/__init__.py`.
 - **On-Demand Screen Loading & Dynamic PEP 562 Symbol Re-Exporting**:
   - Secondary screens are registered via callables in `CyGuideApp.SCREENS` (`cyguide/app.py`).

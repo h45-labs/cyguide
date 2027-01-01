@@ -9,11 +9,10 @@ This directory houses CyGuide's internal agent intelligence system powered by `e
 ```text
 .agents/
 ├── README.md               # Directory overview & agent navigation guide
-├── hooks/                  # Dynamic lifecycle hooks (pre_inherit, etc.)
 ├── threads/                # Staging area for per-thread raw retrospectives (git-ignored)
 │   ├── TEMPLATE.md         # 4-pillar retrospective template used by threads
 │   └── thread_*.md         # Historical thread archives (Tier 3)
-└── knowledge/              # Compact domain knowledge bases & routing index (Tier 2)
+└── knowledge/              # Operational gotchas, domain notes & scripts/agg.py routing (Tier 2)
     ├── index.json          # Knowledge routing table & fast anti-pattern registry
     ├── ui.md               # UI & Textual presentation invariants & lifecycles
     ├── engine.md           # Ether integration, coordination, diagnostics & sanitization
@@ -25,7 +24,7 @@ This directory houses CyGuide's internal agent intelligence system powered by `e
     └── invariants.md       # Quantitative runtime & benchmark contracts
 ```
 
-> For repo-level directives, layer boundaries, and the Ether split, see [`AGENTS.md`](../AGENTS.md) and [`docs/developer/planning-decisions.md`](../docs/developer/planning-decisions.md).
+> `.agents/knowledge/` holds operational gotchas and `scripts/agg.py` routing. [`AGENTS.md`](../AGENTS.md) owns repo rules and layer boundaries, while [`docs/developer/`](../docs/developer/) owns architecture, roadmap, and storage specifications.
 
 ---
 

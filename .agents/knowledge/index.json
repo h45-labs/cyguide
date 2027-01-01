@@ -17,6 +17,8 @@
       ],
       "file_patterns": [
         "cyguide/coordination/**",
+        "cyguide/coordination/runtime.py",
+        "cyguide/coordination/config_service.py",
         "cyguide/common/**",
         "cyguide/app.py",
         "scripts/generate_benchmark_report.py"
@@ -39,7 +41,7 @@
       "file_patterns": [
         "cyguide/coordination/ether/persistence.py",
         "cyguide/coordination/workspace_repository.py",
-        "cyguide/coordination/migrations.py",
+        "cyguide/coordination/checkpoints.py",
         "cyguide/paths.py",
         "cyguide/common/preferences.py"
       ]
@@ -60,6 +62,9 @@
       ],
       "file_patterns": [
         "cyguide/ui/**",
+        "cyguide/ui/styles/*.tcss",
+        "cyguide/ui/widgets/scrollbar.py",
+        "cyguide/ui/widgets/command_palette.py",
         "cyguide/cli/**",
         "cyguide/app.py"
       ]

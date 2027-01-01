@@ -1,7 +1,7 @@
 # Domain Knowledge: Security Boundaries & Attack Surface Defense (Tier 2)
 
 ## 1. Gateway & SSRF Immunization
-- **Deterministic Gateway Invariants**: All security commands dispatched by tools or operators must pass through `ether.ActionGateway` (`ether-core`), coordinated via `cyguide/coordination/power_facade.py` and `cyguide/coordination/ether/execution.py`.
+- **Deterministic Gateway Invariants**: All security commands dispatched by tools or operators must pass through `ether.ActionGateway` (`ether-core`), coordinated via `cyguide/coordination/power_facade.py` and `cyguide/coordination/ether/execution.py`. Interactive `PowerWorkspaceFacade` defaults to `GatePolicy.UNRESTRICTED` while preserving explicit `GatePolicy.SAFE` / `EngagementScope` enforcement when configured.
 - **Blocked Targets**: `ether.ActionGateway.BLOCKED_TARGETS` must never weaken SSRF filtering against:
   - IPv4 link-local ranges: `169.254.0.0/16`
   - AWS IMDSv2 metadata endpoints: `fd00:ec2::254`, `http://169.254.169.254`
